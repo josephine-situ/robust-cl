@@ -1377,7 +1377,7 @@ def screen_net(hidden, make_model, y, sigma, solve, name, seed=0):
     master with NN_SCREEN_COPIES copies must solve to optimality within
     SCREEN_LIMIT s on each of the first SCREEN_COSTS cost vectors.
     solve(model, thetas, j) -> _solve's dict."""
-    from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT
+    from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT, SOLVED
     t0 = time.time()
     model = make_model(hidden, 1.0)
     th0, _ = model.cold_fit(y, seed=seed)
@@ -1391,11 +1391,11 @@ def screen_net(hidden, make_model, y, sigma, solve, name, seed=0):
             res = solve(model, thetas[:c], j)
             times.append(res["time_s"])
             status.append(res["status"])
-            if res["status"] != GRB.OPTIMAL or res["time_s"] > SCREEN_LIMIT:
+            if res["status"] not in SOLVED or res["time_s"] > SCREEN_LIMIT:
                 break
-        if status[-1] != GRB.OPTIMAL or times[-1] > SCREEN_LIMIT:
+        if status[-1] not in SOLVED or times[-1] > SCREEN_LIMIT:
             break
-    ok = (len(times) == 2 * SCREEN_COSTS and all(s == GRB.OPTIMAL for s in status)
+    ok = (len(times) == 2 * SCREEN_COSTS and all(s in SOLVED for s in status)
           and max(times) <= SCREEN_LIMIT)
     out = {"hidden": list(hidden), "ok": bool(ok), "n_params": int(model.p),
            "n_relu": int(sum(hidden)), "max_time": max(times), "median_time": float(np.median(times)),
@@ -1450,7 +1450,7 @@ def chosen_net(prefix):
 def stage_screen_net(args):
     inst, md, sigma = setup()
     lb, ub = inst.variable_lb, inst.variable_ub
-    from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT
+    from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT, SOLVED
     costs = cost_vectors("paper", SCREEN_COSTS, inst)
 
     def make_model(hidden, alpha):

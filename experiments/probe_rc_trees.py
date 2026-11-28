@@ -100,7 +100,8 @@ OVALLE = {      # Ovalle et al.'s fixed settings ("as published"; --hp ovalle)
 #   1. MIO screen (--stage screen): a size point (trees, depth) is admissible if,
 #      fit at SCREEN_AT (its largest-leaf member), the nominal and the RC (g = 1,
 #      R = SCREEN_R sigma) solve to optimality within SCREEN_LIMIT s on each of
-#      the first SCREEN_COSTS cost vectors: the method must solve in reasonable time.
+#      the first SCREEN_COSTS cost vectors (or are proved infeasible: SOLVED): the
+#      method must solve in reasonable time.
 #   2. 5-fold CV (--stage cv) over the admissible sizes x OTHER_GRID, argmin of
 #      the CV MSE (the rule used for the network's alpha).
 SIZE_GRID = {
@@ -117,6 +118,7 @@ SCREEN_AT = {"rf": dict(min_samples_leaf=1, max_features=1.0),
              "gbm": dict(learning_rate=0.1, min_samples_leaf=1),
              "lineardt": dict(min_samples_leaf=0.02, max_bins=40)}
 SCREEN_COSTS, SCREEN_LIMIT, SCREEN_R = 5, 60.0, 3.5
+SOLVED = (GRB.OPTIMAL, GRB.INFEASIBLE)   # solved to completion: an optimum or a proof of infeasibility
 CV_FOLDS, CV_DRAW = 5, 9999     # the pilot noise draw: k = 9999, outside the redraws
 
 
@@ -174,11 +176,11 @@ def screen_sizes(family, depth, fit_map, solve, name):
                     res = solve(tm, g, j)
                     times.append(res["time_s"])
                     status.append(res["status"])
-                    if res["status"] != GRB.OPTIMAL or res["time_s"] > SCREEN_LIMIT:
+                    if res["status"] not in SOLVED or res["time_s"] > SCREEN_LIMIT:
                         break
-                if status[-1] != GRB.OPTIMAL or times[-1] > SCREEN_LIMIT:
+                if status[-1] not in SOLVED or times[-1] > SCREEN_LIMIT:
                     break
-            ok = (len(times) == 2 * SCREEN_COSTS and all(s == GRB.OPTIMAL for s in status)
+            ok = (len(times) == 2 * SCREEN_COSTS and all(s in SOLVED for s in status)
                   and max(times) <= SCREEN_LIMIT)
             row.update(ok=bool(ok), n_leaves=_n_leaves(tm), max_time=max(times),
                        median_time=float(np.median(times)), status=status, wall_s=time.time() - t0)
