@@ -1098,6 +1098,10 @@ trees and for the network's architecture (until now fixed at (32, 32)):
 
 ## 2026-11-28: Tree surrogates at Ovalle et al.'s settings: the error is bias, not label noise
 
+**Superseded (same night): these runs had an embedding bug** (next-but-one entry,
+"Tree embedding misrouted"). The numbers below are kept for the record; reruns are
+30887155/57 (reactor) and 30887160/63 (WFP LinearDT).
+
 Reactor SS1 (σ = 2, their 100 costs, 100 redraws) and WFP (σ = 0.05, T = 0.5, 100
 redraws), RF, GBM and LinearDT at Ovalle et al.'s settings (15 trees, depth 5),
 standard and honest splits. Feasibility is judged two ways: against the clean-label
@@ -1155,8 +1159,11 @@ a size enters the CV if the nominal MIO solves within 60 s on 5 costs.
   reactor to the noise level; on WFP the network fits best, then GBM.
 - **Grid ends.** RF's tree count stopped at 100, short of Maragno et al.'s 250 to
   500, and the reactor CV chose that corner. Extended to 500 (commit d4db510); the
-  RF screen, CV and runs were rerun (reactor 30882785/86/87, WFP 30882788/89/90;
-  cancelled outputs in `superseded_rfgrid/`). GBM's choice of 500 trees and WFP's
+  RF screen and CV were rerun (reactor 30882785/86, WFP 30882788/89; cancelled
+  outputs in `superseded_rfgrid/`). The choice did not move: 100 trees × depth 8
+  on the reactor, 50 × 8 on WFP (same MSE). More trees are inadmissible at depth 6
+  to 8 (250 trees miss the 60 s screen) and do not help at depth ≤ 5; the binding
+  end is now depth 8, the top of Maragno et al.'s range. GBM's choice of 500 trees and WFP's
   rate of 0.2 sit at the ends of the declared ranges, which are Maragno et al.'s
   largest.
 - Fixed on the way: the LinearDT map check required our SSE to be no worse than
@@ -1166,3 +1173,35 @@ a size enters the CV if the nominal MIO solves within 60 s on 5 costs.
 Jobs: screens and CVs 30868608/10, 30868615/17, 30868619/22, 30868623/25. Runs on
 the CV settings: reactor 30868613 + 30882217 (+ RF 30882787), WFP 30882218 (+ RF
 30882790).
+
+## 2026-11-28: Tree embedding misrouted the reactor's solutions (fixed, rerunning)
+
+Checking why the RC on RF and GBM fell short of 0.9 against the clean-label model
+found an embedding bug, not a radius problem.
+
+- **What.** The MIP's leaf for a solution x differed from the leaf sklearn routes
+  x to. sklearn casts x to float32; the reactor's trees split on raw inputs
+  (450-1500 K, pressures to 1350), where float32's spacing (~6e-5) exceeds the
+  shared split band (`SPLIT_EPS` = 1e-5, sized for scaled features). The MIP put
+  x at threshold + 1e-5, which rounds back onto the threshold and goes left.
+  Second, the band is meant in scaled units: the reactor master works in u in
+  [-1, 1], and Gurobi's tolerance on u is up to 5e-4 in x. LinearDT's left
+  edge had no margin at all.
+- **How much.** At Ovalle et al.'s settings, 40 to 60% of RF and GBM solutions
+  (nominal, RC, margin alike) failed their own constraint once routed by
+  sklearn, by up to 5 units of product; LinearDT 3 to 18% of nominals (reactor)
+  and 22/200 (WFP). WFP's RF and GBM were unaffected (small-valued features).
+  Nearly every RC solution infeasible against the clean-label model was one of
+  these; in the traced cases the noise term was well inside the radius. So the
+  earlier "RC short of 0.9 on RF/GBM" and every reactor tree number are void.
+- **Fix** (commit 2cb7488, `probe_rc_trees.py` only; `src/models/embed.py`
+  untouched): split edges at least one float32 step past the threshold, and a
+  band of `SPLIT_EPS` times the feature's half-span. Re-solving 16 redraws ×
+  (nominal, RC) × 4 variants: 0/128 below the constraint under sklearn routing
+  (`experiments/verify_tree_routing.py`); LinearDT exact.
+- **Not affected:** the networks (F2, WFP FO-CP), the screens' and CVs'
+  choices (CV does not solve the MIP; screen times move by tolerance-level
+  band changes only).
+- **Reruns:** reactor trees at Ovalle et al.'s settings 30887155 and at the CV
+  settings 30887157; WFP LinearDT 30887160 (Ovalle) and 30887163 (CV). Old
+  outputs in `results/paper_a/prelim/superseded_f32/` on the cluster.

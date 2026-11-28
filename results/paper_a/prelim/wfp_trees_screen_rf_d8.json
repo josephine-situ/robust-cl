@@ -77,6 +77,18 @@
     9
    ],
    "wall_s": 113.95514225959778
+  },
+  {
+   "n_estimators": 250,
+   "max_depth": 8,
+   "ok": false,
+   "skipped": "a smaller ensemble at this depth failed"
+  },
+  {
+   "n_estimators": 500,
+   "max_depth": 8,
+   "ok": false,
+   "skipped": "a smaller ensemble at this depth failed"
   }
  ],
  "family": "rf",

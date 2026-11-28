@@ -79,6 +79,38 @@
     2
    ],
    "wall_s": 1.4474921226501465
+  },
+  {
+   "n_estimators": 250,
+   "max_depth": 3,
+   "ok": true,
+   "n_leaves": 2000,
+   "max_time": 0.2559540271759033,
+   "median_time": 0.21882295608520508,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 2.209834337234497
+  },
+  {
+   "n_estimators": 500,
+   "max_depth": 3,
+   "ok": true,
+   "n_leaves": 4000,
+   "max_time": 1.4057841300964355,
+   "median_time": 0.6550018787384033,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 6.176452875137329
   }
  ],
  "family": "rf",

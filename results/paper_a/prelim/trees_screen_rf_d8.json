@@ -79,6 +79,24 @@
     2
    ],
    "wall_s": 176.172283411026
+  },
+  {
+   "n_estimators": 250,
+   "max_depth": 8,
+   "ok": false,
+   "n_leaves": 48247,
+   "max_time": 60.02352237701416,
+   "median_time": 60.02352237701416,
+   "status": [
+    9
+   ],
+   "wall_s": 73.45002245903015
+  },
+  {
+   "n_estimators": 500,
+   "max_depth": 8,
+   "ok": false,
+   "skipped": "a smaller ensemble at this depth failed"
   }
  ],
  "family": "rf",
