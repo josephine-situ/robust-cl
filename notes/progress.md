@@ -1041,8 +1041,12 @@ trees, depth 5) stay as an "as published" row.
   2–5; LinearDT depth 1–6, min leaf 2–10%. The grids stop at an embeddable size; a
   choice on a grid edge is flagged. The CV scores the whole pipeline, including the
   honest variant's half-sample leaf refit.
-- Jobs: reactor CV 30864643 (12 family × variant × arm), reactor runs 30864645
-  (100 redraws each, after the CV), WFP CV 30864644; WFP runs to follow.
+- Jobs: reactor CV 30864643 (12 family × variant × arm), reactor runs 30865032
+  (100 redraws each, after the CV), WFP CV 30864644, WFP runs 30865033.
+- First CV read: nothing fits the reactor to the noise (σ² = 4): RF 15–21 at the
+  grid edge (50 trees, depth 8; underfits even there), GBM 7.7–8.3 (200 trees,
+  depth 3; 1-SE at 100), LinearDT 7.1–8.1 (depth 3). WFP (σ² = 0.0025): RF 0.013,
+  LinearDT 0.0095. Misfit stays in the trees' results; RF is reported as capped.
 - Open for DB: a practitioner CVs on the same labels they fit. The pilot draw keeps
   the hyperparameters independent of each redraw's noise, as Theorem 1 needs;
   whether the guarantee should cover selection on the same labels is open.

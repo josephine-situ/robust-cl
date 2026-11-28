@@ -651,7 +651,7 @@ Proposed to DB, not adopted (open since 2026-11-16):
   random forest and gradient boosting, and the (32, 32) MLP. The tree
   families are affine in the labels once splits are fixed. Built (I6), run
   first at Ovalle et al.'s settings (15 trees, depth 5; job 30850123), now
-  with CV-chosen settings (jobs 30864643, 30864645; WFP 30864644). The CV
+  with CV-chosen settings (CV jobs 30864643, WFP 30864644; runs 30865032, WFP 30865033). The CV
   grids stop at an embeddable size (RF ≤ 50 trees, depth 8; GBM ≤ 200
   trees, depth 5; LinearDT depth ≤ 6); a choice on a grid edge is flagged.
 
