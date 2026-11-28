@@ -5,7 +5,7 @@
 #SBATCH --partition=mit_preemptable
 #SBATCH --requeue
 #SBATCH --time=2-00:00:00
-#SBATCH --mem=8G
+#SBATCH --mem=12G
 #SBATCH --cpus-per-task=1
 #SBATCH --output=logs/wfp_%x_%A_%a.out
 #SBATCH --error=logs/wfp_%x_%A_%a.err
@@ -16,7 +16,10 @@
 #               the network's L2 penalty, one alpha per task (CV_ALPHAS)
 #   STAGE=trees sbatch --array=0-59 -J wfp-trees experiments/submit_wfp.sh
 #               family {lineardt, rf, gbm}[T / 20] x variant {standard, honest}
-#               [(T / 10) % 2] x chunk T % 10 of 10 redraws
+#               [(T / 10) % 2] x chunk T % 10 of 10 redraws; HP=cv uses the tree_cv
+#               choice (tags _cv), HP=ovalle (default) Ovalle et al.'s settings
+#   STAGE=tree_cv sbatch --array=0-5 -J wfp-tcv ...  the trees' hyperparameters by
+#               CV: family FAMS[T / 2] x variant VARS[T % 2]
 #   STAGE=focp  sbatch --array=0-99 -J wfp-focp --dependency=afterok:<cv job> ...
 #               FO-CP and its network baselines, redraw T
 # mit_preemptable with --requeue: fits are stored, rows and FO-CP cuts resume.
@@ -36,14 +39,17 @@ export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 
 T="${SLURM_ARRAY_TASK_ID:-0}"
-case "${STAGE:?set STAGE=cv|trees|focp}" in
+case "${STAGE:?set STAGE=cv|tree_cv|trees|focp}" in
   cv)
     ALPHAS=(0.01 0.1 0.3 1 3 10)
     python experiments/probe_wfp.py --stage cv --alpha "${ALPHAS[$T]}" ;;
   trees)
     FAMS=(lineardt rf gbm); VARS=(standard honest)
     python experiments/probe_wfp.py --stage trees --family "${FAMS[$(( T / 20 ))]}" \
-        --variant "${VARS[$(( (T / 10) % 2 ))]}" --first $(( 10 * (T % 10) )) --n-redraws 10 ;;
+        --variant "${VARS[$(( (T / 10) % 2 ))]}" --hp "${HP:-ovalle}" --first $(( 10 * (T % 10) )) --n-redraws 10 ;;
+  tree_cv)
+    FAMS=(lineardt rf gbm); VARS=(standard honest)
+    python experiments/probe_wfp.py --stage tree_cv --family "${FAMS[$(( T / 2 ))]}" --variant "${VARS[$(( T % 2 ))]}" ;;
   focp)
     python experiments/probe_wfp.py --stage focp --redraw "$T" --threads 1 ;;
 esac

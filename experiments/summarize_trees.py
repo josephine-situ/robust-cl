@@ -1,7 +1,8 @@
 """Summarize the RC on Ovalle et al.'s tree surrogates (probe_rc_trees.py, reactor
 SS1) and the WFP first look (probe_wfp.py). Read-only.
 
-Per (family, split variant, arm or trust region) and method setting: runs solved,
+Per (family, split variant, arm or trust region, hyperparameters: ovalle or cv)
+and method setting: runs solved,
 feasibility against the clean-label model (same splits, leaves on the noise-free
 labels) and the truth, cost over the run's nominal as % of the objective range
 (reactor) or of the nominal objective (WFP), and the equal-feasibility read at
@@ -25,11 +26,14 @@ def load(wfp):
     pat = "wfp_*.json" if wfp else "trees_*.json"
     for p in glob.glob(os.path.join(D, pat)):
         f = json.load(open(p))
+        if "runs" not in f or "family" not in f:          # CV tables, the network's FO-CP files
+            continue
+        hp = f.get("hp", "ovalle")
         thr = f.get("T", 50.0)
         if wfp:
-            key = (f["family"], f["variant"], "hull" if f.get("trust_region", True) else "none")
+            key = (f["family"], f["variant"], "hull" if f.get("trust_region", True) else "none", hp)
         else:
-            key = (f["family"], f["variant"], f["arm"])
+            key = (f["family"], f["variant"], f["arm"], hp)
         for k, rec in f["runs"].items():
             if not rec.get("done"):
                 continue
@@ -39,7 +43,7 @@ def load(wfp):
             denom = rec.get("obj_range") or abs(nom["obj"])
             for r in rec["rows"]:
                 solved = r.get("obj") == r.get("obj") and "truth" in r
-                rows.append({"family": key[0], "variant": key[1], "setting": key[2],
+                rows.append({"family": key[0], "variant": key[1], "setting": key[2], "hp": key[3],
                              "kind": r["kind"], "param": r["param"], "redraw": int(k),
                              "solved": solved, "status": r["status"], "time_s": r["time_s"],
                              "clean": (r["clean"] >= thr - 1e-6) if solved else np.nan,
@@ -70,7 +74,7 @@ def main():
     if df.empty:
         print("no finished runs")
         return
-    keys = ["family", "variant", "setting"]
+    keys = ["family", "variant", "setting", "hp"]
     for key, g in df.groupby(keys):
         n = g.redraw.nunique()
         R = g.drop_duplicates("redraw").R.mean()

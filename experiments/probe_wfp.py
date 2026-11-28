@@ -59,7 +59,8 @@ import gurobipy as gp
 from gurobipy import GRB
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from probe_rc_trees import TreeMap, build_map, check_map, fit_family, sim_radius  # noqa: E402
+from probe_rc_trees import (OVALLE, TreeMap, build_map, check_map, cv_trees, fit_family,  # noqa: E402
+                            load_params, sim_radius)
 from src.methods.cmicl import conformal_quantile  # noqa: E402
 
 OUT_DIR = os.path.join("results", "paper_a", "prelim")
@@ -232,9 +233,11 @@ def stage_trees(args):
     costs = w.costs(last)
     Xs = np.vstack([X, w.domain_sample(args.n_sample)])
     hull = X if args.trust_region else None
-    st = Recorder(f"wfp_{args.family}_{args.variant}{'_tr' if args.trust_region else ''}_{args.first:03d}",
+    params = OVALLE[args.family] if args.hp == "ovalle" else load_params(f"wfp_trees_cv_{args.family}_{args.variant}.json")
+    hp_tag = "_cv" if args.hp == "cv" else ""
+    st = Recorder(f"wfp_{args.family}_{args.variant}{'_tr' if args.trust_region else ''}{hp_tag}_{args.first:03d}",
                   dict(family=args.family, variant=args.variant, sigma=SIGMA, T=T_PAL, n_rows=n,
-                       design="ovalle", trust_region=bool(args.trust_region)))
+                       design="ovalle", trust_region=bool(args.trust_region), hp=args.hp, params=params))
     pos = {r: i for i, r in enumerate(w.rest)}
     tr_i, cal_i = np.array([pos[r] for r in w.train]), np.array([pos[r] for r in w.cal])
     for k in range(args.first, last):
@@ -244,7 +247,7 @@ def stage_trees(args):
         ybar, ystar = labels(w, w.rest, args.seed, k)
         cost = costs[k]
         t0 = time.time()
-        tm = build_map(args.family, args.variant, X, ybar, args.seed, k)
+        tm = build_map(args.family, args.variant, X, ybar, args.seed, k, params=params)
         if args.variant == "standard":
             rec["map_check"] = check_map(tm, X, ybar)
         yR, ysR = ybar[tm.rows], ystar[tm.rows]
@@ -278,7 +281,7 @@ def stage_trees(args):
                 add("margin", mg, solve_tree(tm, yR, shift=mg))
         if args.variant == "standard":
             Xt, yt = X[tr_i], ybar[tr_i]
-            hmap = TreeMap(args.family, fit_family(args.family, Xt, yt, args.seed), X[tr_i], np.arange(len(tr_i)))
+            hmap = TreeMap(args.family, fit_family(args.family, Xt, yt, args.seed, params), X[tr_i], np.arange(len(tr_i)))
             r_cal = np.abs(ybar[cal_i] - hmap.predict(X[cal_i], yt))
             resid = np.abs(yt - hmap.predict(Xt, yt))
             um, th_u = width_net(Xt, resid, w.lb, w.ub_s, seed=k)
@@ -304,6 +307,15 @@ def stage_trees(args):
         rec.update(done=True, fit_s=time.time() - t0)
         st.save()
         _report(st.tag, k, rec)
+
+
+def stage_tree_cv(args):
+    """The trees' hyperparameters by 5-fold CV on the network's CV draw
+    (probe_rc_trees.cv_trees, CV_GRID); --stage trees --hp cv uses the choice."""
+    w = WFP()
+    X = w.X_all[w.rest]
+    y, _ = labels(w, w.rest, 1, 9999)
+    cv_trees(args.family, args.variant, X, y, args.seed, f"wfp_trees_cv_{args.family}_{args.variant}.json")
 
 
 # --------------------------------------------------------------------------
@@ -516,7 +528,9 @@ def _save(name, obj):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["trees", "cv", "focp"], required=True)
+    ap.add_argument("--stage", choices=["trees", "tree_cv", "cv", "focp"], required=True)
+    ap.add_argument("--hp", choices=["ovalle", "cv"], default="ovalle",
+                    help="trees: Ovalle et al.'s fixed settings or the tree_cv choice (tags _cv)")
     ap.add_argument("--family", choices=["rf", "gbm", "lineardt"], default="rf")
     ap.add_argument("--variant", choices=["standard", "honest"], default="standard")
     ap.add_argument("--first", type=int, default=0)
@@ -534,4 +548,4 @@ if __name__ == "__main__":
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--trust-region", action="store_true", help="trees: OptiCL's convex hull")
     args = ap.parse_args()
-    {"trees": stage_trees, "cv": stage_cv, "focp": stage_focp}[args.stage](args)
+    {"trees": stage_trees, "tree_cv": stage_tree_cv, "cv": stage_cv, "focp": stage_focp}[args.stage](args)

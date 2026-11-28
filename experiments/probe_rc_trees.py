@@ -4,7 +4,9 @@ A probe for Paper A: it imports no runner and writes only under
 results/paper_a/prelim/. Same SS1 redraws, noise stream, cost vectors and judges
 as probe_focp.py's F2 (redraw k uses Ovalle et al.'s cost vector k).
 
-Families, at Ovalle et al.'s grid points (src/methods/cmicl.py, DIFFERENCES #2):
+Families. --hp cv (the default to report): hyperparameters chosen by 5-fold CV
+(--stage cv, CV_GRID). --hp ovalle: Ovalle et al.'s fixed settings, "as published"
+(src/methods/cmicl.py, DIFFERENCES #2):
     lineardt  linear-tree's LinearTreeRegressor(LinearRegression), depth 5,
               min_samples_split 10, max_bins 40 (other settings: the package's)
     rf        RandomForestRegressor, 15 trees, depth 5, min_samples_split 3,
@@ -45,6 +47,7 @@ noise-free labels y*) and the arm's truth.
     python experiments/probe_rc_trees.py --family rf --variant standard --arm ode --first 0 --n-redraws 10
 """
 import argparse
+import itertools
 import json
 import os
 import sys
@@ -83,20 +86,90 @@ def _lineartree():
     return lineartree.LinearTreeRegressor
 
 
-def fit_family(family, X, y, seed):
+OVALLE = {      # Ovalle et al.'s fixed settings ("as published"; --hp ovalle)
+    "rf": dict(n_estimators=15, max_depth=5, min_samples_split=3, max_features=0.6),
+    "gbm": dict(n_estimators=15, learning_rate=0.2, max_depth=5, min_samples_split=5,
+                max_features=0.6),
+    "lineardt": dict(max_depth=5, min_samples_split=10, max_bins=40),
+}
+# --hp cv: what a practitioner would do, 5-fold CV over these grids (argmin of
+# the CV MSE, the rule used for the network's alpha). The grids stop where the
+# MIP embedding gets large (<= 50 x 2^8 leaves for rf, 200 x 2^5 for gbm); a
+# choice on a grid edge is flagged in the output. Unlisted settings: library defaults.
+CV_GRID = {
+    "rf": dict(n_estimators=[10, 25, 50], max_depth=[3, 4, 5, 6, 8], min_samples_leaf=[1, 5],
+               max_features=[0.6, 1.0]),
+    "gbm": dict(n_estimators=[25, 50, 100, 200], learning_rate=[0.05, 0.1, 0.2],
+                max_depth=[2, 3, 4, 5], min_samples_leaf=[1, 5]),
+    "lineardt": dict(max_depth=[1, 2, 3, 4, 5, 6], min_samples_leaf=[0.02, 0.05, 0.1],
+                     max_bins=[40]),
+}
+CV_FOLDS, CV_DRAW = 5, 9999     # the CV's noise draw: k = 9999, outside the redraws
+
+
+def fit_family(family, X, y, seed, params=None):
+    p = dict(OVALLE[family] if params is None else params)
     if family == "rf":
         from sklearn.ensemble import RandomForestRegressor
-        m = RandomForestRegressor(n_estimators=15, max_depth=5, min_samples_split=3,
-                                  max_features=0.6, random_state=seed)
+        m = RandomForestRegressor(**p, random_state=seed)
     elif family == "gbm":
         from sklearn.ensemble import GradientBoostingRegressor
-        m = GradientBoostingRegressor(n_estimators=15, learning_rate=0.2, max_depth=5,
-                                      min_samples_split=5, max_features=0.6, random_state=seed)
+        m = GradientBoostingRegressor(**p, random_state=seed)
     else:
         from sklearn.linear_model import LinearRegression
-        m = _lineartree()(base_estimator=LinearRegression(), max_depth=5,
-                          min_samples_split=10, max_bins=40)
+        m = _lineartree()(base_estimator=LinearRegression(), **p)
     return m.fit(X, y)
+
+
+def _grid(family):
+    keys = list(CV_GRID[family])
+    return [dict(zip(keys, v)) for v in itertools.product(*CV_GRID[family].values())]
+
+
+def _size(family, p):
+    """Leaf-count bound (the MIP's size): trees x 2^depth."""
+    return int(p.get("n_estimators", 1) * 2 ** p["max_depth"])
+
+
+def cv_trees(family, variant, X, y, seed, name):
+    """5-fold CV of the whole fitting pipeline (build_map: the splits, and for
+    honest the half-sample leaf refit) over CV_GRID[family]; resumable per
+    setting. Writes the table and the choice (argmin; the 1-SE choice too)."""
+    path = os.path.join(OUT_DIR, name)
+    out = json.load(open(path)) if os.path.exists(path) else {"rows": []}
+    out.update(family=family, variant=variant, n=len(X), folds=CV_FOLDS, grid=CV_GRID[family])
+    done = {json.dumps(r["params"], sort_keys=True) for r in out["rows"]}
+    folds = np.array_split(np.random.default_rng(2026).permutation(len(X)), CV_FOLDS)
+    for p in _grid(family):
+        if json.dumps(p, sort_keys=True) in done:
+            continue
+        t0, mse = time.time(), []
+        for f, te in enumerate(folds):
+            trn = np.setdiff1d(np.arange(len(X)), te)
+            tm = build_map(family, variant, X[trn], y[trn], seed, f, params=p)
+            mse.append(float(np.mean((tm.predict(X[te], y[trn][tm.rows]) - y[te]) ** 2)))
+        out["rows"].append({"params": p, "cv_mse": float(np.mean(mse)), "fold_mse": mse,
+                            "se": float(np.std(mse, ddof=1) / np.sqrt(CV_FOLDS)),
+                            "size": _size(family, p), "time_s": time.time() - t0})
+        _save(name, out)
+        print(f"{name} {p}: MSE {np.mean(mse):.4g} ({time.time() - t0:.0f}s)", flush=True)
+    best = min(out["rows"], key=lambda r: r["cv_mse"])
+    one_se = min((r for r in out["rows"] if r["cv_mse"] <= best["cv_mse"] + best["se"]),
+                 key=lambda r: (r["size"], r["cv_mse"]))
+    out["chosen"], out["chosen_1se"] = best["params"], one_se["params"]
+    out["on_edge"] = sorted(k for k, v in best["params"].items()
+                            if len(CV_GRID[family][k]) > 2 and v in (CV_GRID[family][k][0], CV_GRID[family][k][-1]))
+    _save(name, out)
+    print(f"{name}: chosen {best['params']} (MSE {best['cv_mse']:.4g}); 1-SE {one_se['params']}; "
+          f"on grid edge: {out['on_edge'] or 'none'}", flush=True)
+    return out
+
+
+def load_params(name):
+    path = os.path.join(OUT_DIR, name)
+    if not os.path.exists(path) or "chosen" not in json.load(open(path)):
+        raise SystemExit(f"run the CV first: {name} has no choice")
+    return json.load(open(path))["chosen"]
 
 
 class TreeMap:
@@ -286,16 +359,16 @@ def _bootstrap_counts(random_state, n, max_samples):
     return np.bincount(idx, minlength=n).astype(float)
 
 
-def build_map(family, variant, X, ybar, seed, k):
+def build_map(family, variant, X, ybar, seed, k, params=None):
     """(TreeMap, the rows whose labels it uses)."""
     n = len(ybar)
     if variant == "standard":
-        model = fit_family(family, X, ybar, seed)
+        model = fit_family(family, X, ybar, seed, params)
         tm = TreeMap(family, model, X, np.arange(n))
     else:
         perm = np.random.default_rng([seed, k, 1]).permutation(n)
         A, B = np.sort(perm[: n // 2]), np.sort(perm[n // 2:])
-        model = fit_family(family, X[A], ybar[A], seed)
+        model = fit_family(family, X[A], ybar[A], seed, params)
         tm = TreeMap(family, model, X, B, Xsplit_rows=A)
     return tm
 
@@ -337,13 +410,21 @@ def run(args):
     X = md.X_train
     n = len(X)
     ystar, truth = arm_truth(args.arm, inst, md)
+    cv_name = f"trees_cv_{args.family}_{args.variant}_{args.arm}.json"
+    if args.stage == "cv":
+        y = ystar + sigma * np.random.default_rng([args.seed, CV_DRAW]).standard_normal(n)
+        cv_trees(args.family, args.variant, X, y, args.seed, cv_name)
+        return
+    params = OVALLE[args.family] if args.hp == "ovalle" else load_params(cv_name)
     last = args.first + args.n_redraws
     costs = cost_vectors("paper", last, inst)
     Xs = domain_sample(lb, ub, inst, args.n_sample, seed=0)
-    tag = f"trees_{args.family}_{args.variant}_{args.arm}_{args.first:03d}"
+    hp_tag = "_cv" if args.hp == "cv" else ""
+    tag = f"trees_{args.family}_{args.variant}_{args.arm}{hp_tag}_{args.first:03d}"
     path = os.path.join(OUT_DIR, tag + ".json")
     out = json.load(open(path)) if os.path.exists(path) else {"runs": {}}
-    out.update(family=args.family, variant=args.variant, arm=args.arm, sigma=sigma, eps=args.eps)
+    out.update(family=args.family, variant=args.variant, arm=args.arm, sigma=sigma, eps=args.eps,
+               hp=args.hp, params=params)
 
     for k in range(args.first, last):
         rec = out["runs"].get(str(k), {"rows": []})
@@ -354,7 +435,7 @@ def run(args):
         cost = costs[k]
         obj_range = float(np.abs(cost) @ (ub - lb))
         t0 = time.time()
-        tm = build_map(args.family, args.variant, X, ybar, args.seed, k)
+        tm = build_map(args.family, args.variant, X, ybar, args.seed, k, params=params)
         if args.variant == "standard":
             rec["map_check"] = check_map(tm, X, ybar)
         yR, ysR = ybar[tm.rows], ystar[tm.rows]
@@ -400,7 +481,7 @@ def run(args):
             perm = np.random.default_rng([args.seed, k, 2]).permutation(n)
             n_cal = int(round(CAL_FRAC * n))
             cal, tr = perm[:n_cal], perm[n_cal:]
-            hmap = TreeMap(args.family, fit_family(args.family, X[tr], ybar[tr], args.seed), X, tr)
+            hmap = TreeMap(args.family, fit_family(args.family, X[tr], ybar[tr], args.seed, params), X, tr)
             yT = ybar[tr]
             resid = np.abs(ybar[tr] - hmap.predict(X[tr], yT))
             um, th_u = width_net(X[tr], resid, lb, ub, seed=k)
@@ -460,4 +541,8 @@ if __name__ == "__main__":
     ap.add_argument("--n-draws", type=int, default=200)
     ap.add_argument("--n-sample", type=int, default=20000)
     ap.add_argument("--eps", type=float, default=0.1)
+    ap.add_argument("--stage", choices=["run", "cv"], default="run",
+                    help="cv: choose the hyperparameters (one per family x variant x arm)")
+    ap.add_argument("--hp", choices=["ovalle", "cv"], default="ovalle",
+                    help="ovalle: their fixed settings; cv: the CV choice (tags _cv)")
     run(ap.parse_args())
