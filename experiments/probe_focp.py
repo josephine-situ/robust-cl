@@ -1360,7 +1360,6 @@ def stage_cv_alpha(args):
 # Maragno et al. (OptiCL's default (10,), (20,), (50,), (100,); their WFP
 # picked (50,); their gastric grid (5,), (10,), (20,), (10, 5), (20, 5)).
 NN_ARCHS = [(5,), (10,), (20,), (50,), (100,), (10, 5), (20, 5), (32, 32), (64, 64), (64, 64, 64)]
-NN_SCREEN_COPIES = 5      # FO-CP's master after 4 cuts: theta0 and 4 refits on ybar + e
 
 
 def arch_tag(hidden):
@@ -1371,35 +1370,28 @@ def parse_arch(s):
     return tuple(int(v) for v in s.split("x"))
 
 
-def screen_net(hidden, make_model, y, sigma, solve, name, seed=0):
+def screen_net(hidden, make_model, y, solve, name, seed=0):
     """MIO screen of one architecture (the trees' rule, probe_rc_trees): fit at
-    alpha = 1 on the pilot labels y, then the nominal (theta0 alone) and the FO-CP
-    master with NN_SCREEN_COPIES copies must solve to optimality within
-    SCREEN_LIMIT s on each of the first SCREEN_COSTS cost vectors.
-    solve(model, thetas, j) -> _solve's dict."""
+    alpha = 1 on the pilot labels y; the NOMINAL problem must solve to optimality
+    (or be proved infeasible) within SCREEN_LIMIT s on each of the first
+    SCREEN_COSTS cost vectors. Nominal only, so the model does not depend on the
+    robust method; FO-CP's master solve times are a result. solve(model, theta, j)."""
     from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT, SOLVED
     t0 = time.time()
     model = make_model(hidden, 1.0)
     th0, _ = model.cold_fit(y, seed=seed)
-    thetas = [th0]
-    for i in range(NN_SCREEN_COPIES - 1):
-        e = sigma * np.random.default_rng([seed, 9999, 17, i]).standard_normal(len(y))
-        thetas.append(model.train(y + e, th0)[0])
     times, status = [], []
     for j in range(SCREEN_COSTS):
-        for c in (1, NN_SCREEN_COPIES):
-            res = solve(model, thetas[:c], j)
-            times.append(res["time_s"])
-            status.append(res["status"])
-            if res["status"] not in SOLVED or res["time_s"] > SCREEN_LIMIT:
-                break
-        if status[-1] not in SOLVED or times[-1] > SCREEN_LIMIT:
+        res = solve(model, th0, j)
+        times.append(res["time_s"])
+        status.append(res["status"])
+        if res["status"] not in SOLVED or res["time_s"] > SCREEN_LIMIT:
             break
-    ok = (len(times) == 2 * SCREEN_COSTS and all(s in SOLVED for s in status)
+    ok = (len(times) == SCREEN_COSTS and all(s in SOLVED for s in status)
           and max(times) <= SCREEN_LIMIT)
     out = {"hidden": list(hidden), "ok": bool(ok), "n_params": int(model.p),
            "n_relu": int(sum(hidden)), "max_time": max(times), "median_time": float(np.median(times)),
-           "status": status, "copies": NN_SCREEN_COPIES, "limit_s": SCREEN_LIMIT,
+           "status": status, "problem": "nominal", "limit_s": SCREEN_LIMIT,
            "costs": SCREEN_COSTS, "wall_s": time.time() - t0}
     _save(name, out)
     print(f"{name}: {'ok' if ok else 'OUT'} ({sum(hidden)} ReLUs), max {max(times):.1f}s, "
@@ -1450,20 +1442,19 @@ def chosen_net(prefix):
 def stage_screen_net(args):
     inst, md, sigma = setup()
     lb, ub = inst.variable_lb, inst.variable_ub
-    from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT, SOLVED
+    from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT
     costs = cost_vectors("paper", SCREEN_COSTS, inst)
 
     def make_model(hidden, alpha):
         return MLPModel(md.X_train, lb, ub, md.y_train, alpha=alpha, hidden=hidden)
 
-    def solve(model, thetas, j):
+    def solve(model, theta, j):
         m, u, x = _master(inst, lb, ub)
         m.Params.TimeLimit = SCREEN_LIMIT
-        for th in thetas:
-            m.addConstr(model.gurobi_out(m, u, th) >= PRODUCT_FLOOR)
+        m.addConstr(model.gurobi_out(m, u, theta) >= PRODUCT_FLOOR)
         return _solve(m, u, x, costs[j], lb, ub)
     hidden = parse_arch(args.arch)
-    screen_net(hidden, make_model, md.y_train, sigma, solve, f"net_screen_{arch_tag(hidden)}.json")
+    screen_net(hidden, make_model, md.y_train, solve, f"net_screen_{arch_tag(hidden)}.json")
 
 
 def stage_cv_net(args):

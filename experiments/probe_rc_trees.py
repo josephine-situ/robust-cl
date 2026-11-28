@@ -98,10 +98,11 @@ OVALLE = {      # Ovalle et al.'s fixed settings ("as published"; --hp ovalle)
 # 0.01-0.2 depth 2-5, cart depth 3-10; their gastric: gbm 250-500 trees depth
 # 5-8). Two steps, both on the pilot draw (k = CV_DRAW, outside the redraws):
 #   1. MIO screen (--stage screen): a size point (trees, depth) is admissible if,
-#      fit at SCREEN_AT (its largest-leaf member), the nominal and the RC (g = 1,
-#      R = SCREEN_R sigma) solve to optimality within SCREEN_LIMIT s on each of
-#      the first SCREEN_COSTS cost vectors (or are proved infeasible: SOLVED): the
-#      method must solve in reasonable time.
+#      fit at SCREEN_AT (its largest-leaf member), the NOMINAL problem solves to
+#      optimality (or is proved infeasible: SOLVED) within SCREEN_LIMIT s on each
+#      of the first SCREEN_COSTS cost vectors. Nominal only: the model is chosen
+#      before, and independently of, the robust method (one model for every
+#      method); the methods' own solve times are results, not a filter.
 #   2. 5-fold CV (--stage cv) over the admissible sizes x OTHER_GRID, argmin of
 #      the CV MSE (the rule used for the network's alpha).
 SIZE_GRID = {
@@ -117,7 +118,7 @@ OTHER_GRID = {
 SCREEN_AT = {"rf": dict(min_samples_leaf=1, max_features=1.0),
              "gbm": dict(learning_rate=0.1, min_samples_leaf=1),
              "lineardt": dict(min_samples_leaf=0.02, max_bins=40)}
-SCREEN_COSTS, SCREEN_LIMIT, SCREEN_R = 5, 60.0, 3.5
+SCREEN_COSTS, SCREEN_LIMIT = 5, 60.0
 SOLVED = (GRB.OPTIMAL, GRB.INFEASIBLE)   # solved to completion: an optimum or a proof of infeasibility
 CV_FOLDS, CV_DRAW = 5, 9999     # the pilot noise draw: k = 9999, outside the redraws
 
@@ -150,12 +151,13 @@ def _n_leaves(tm):
 def screen_sizes(family, depth, fit_map, solve, name):
     """Step 1 at one depth: the trees go up and stop at the first failure (a
     larger ensemble at the same depth is a harder MIP). fit_map(params) -> the
-    TreeMap on the pilot draw; solve(tm, g, j) -> _solve's dict for cost j.
+    TreeMap on the pilot draw; solve(tm, j) -> _solve's dict for the nominal
+    problem at cost j.
     Resumable; one file per (family, depth) so the depths run in parallel."""
     path = os.path.join(OUT_DIR, name)
     out = json.load(open(path)) if os.path.exists(path) else {"rows": []}
     out.update(family=family, max_depth=depth, limit_s=SCREEN_LIMIT, costs=SCREEN_COSTS,
-               R=SCREEN_R, at=SCREEN_AT[family])
+               problem="nominal", at=SCREEN_AT[family])
     done = {r["n_estimators"] for r in out["rows"]}
     failed = any(not r["ok"] for r in out["rows"])
     for nt in SIZE_GRID[family].get("n_estimators", [1]):
@@ -172,15 +174,12 @@ def screen_sizes(family, depth, fit_map, solve, name):
             tm = fit_map(p)
             times, status = [], []
             for j in range(SCREEN_COSTS):
-                for g in (0.0, 1.0):
-                    res = solve(tm, g, j)
-                    times.append(res["time_s"])
-                    status.append(res["status"])
-                    if res["status"] not in SOLVED or res["time_s"] > SCREEN_LIMIT:
-                        break
-                if status[-1] not in SOLVED or times[-1] > SCREEN_LIMIT:
+                res = solve(tm, j)
+                times.append(res["time_s"])
+                status.append(res["status"])
+                if res["status"] not in SOLVED or res["time_s"] > SCREEN_LIMIT:
                     break
-            ok = (len(times) == 2 * SCREEN_COSTS and all(s in SOLVED for s in status)
+            ok = (len(times) == SCREEN_COSTS and all(s in SOLVED for s in status)
                   and max(times) <= SCREEN_LIMIT)
             row.update(ok=bool(ok), n_leaves=_n_leaves(tm), max_time=max(times),
                        median_time=float(np.median(times)), status=status, wall_s=time.time() - t0)
@@ -514,11 +513,11 @@ def run(args):
         def fit_map(p):
             return TreeMap(args.family, fit_family(args.family, X, y, args.seed, p), X, np.arange(n))
 
-        def solve(tm, g, j):
+        def solve(tm, j):
             m, u, x = _master(inst, lb, ub)
             m.Params.TimeLimit = SCREEN_LIMIT
-            f, t = tm.embed(m, x, lb, ub, y[tm.rows], need_norm=g > 0)
-            m.addConstr((f - g * SCREEN_R * sigma * t if g > 0 else f) >= PRODUCT_FLOOR)
+            f, _ = tm.embed(m, x, lb, ub, y[tm.rows], need_norm=False)
+            m.addConstr(f >= PRODUCT_FLOOR)
             return _solve(m, u, x, scosts[j], lb, ub)
         for d in args.depths or SIZE_GRID[args.family]["max_depth"]:
             screen_sizes(args.family, d, fit_map, solve, f"{screen}_d{d}.json")
@@ -654,7 +653,7 @@ if __name__ == "__main__":
     ap.add_argument("--n-sample", type=int, default=20000)
     ap.add_argument("--eps", type=float, default=0.1)
     ap.add_argument("--stage", choices=["run", "screen", "cv"], default="run",
-                    help="screen: the MIO screen of the size grid (arm ode); cv: choose the "
+                    help="screen: the nominal MIO screen of the size grid (arm ode); cv: choose the "
                          "hyperparameters among the admissible (one per family x variant x arm)")
     ap.add_argument("--depths", type=int, nargs="*", default=None, help="screen: these depths only")
     ap.add_argument("--hp", choices=["ovalle", "cv"], default="ovalle",

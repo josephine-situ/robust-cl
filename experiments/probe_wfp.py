@@ -59,7 +59,7 @@ import gurobipy as gp
 from gurobipy import GRB
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from probe_rc_trees import (OVALLE, SCREEN_COSTS, SCREEN_LIMIT, SCREEN_R, SIZE_GRID,  # noqa: E402
+from probe_rc_trees import (OVALLE, SCREEN_COSTS, SCREEN_LIMIT, SIZE_GRID,  # noqa: E402
                             TreeMap, admissible_configs, build_map, check_map, cv_trees,
                             fit_family, load_params, screen_sizes, sim_radius)
 from src.methods.cmicl import conformal_quantile  # noqa: E402
@@ -312,7 +312,7 @@ def stage_trees(args):
 
 def stage_tree_screen(args):
     """The trees' MIO screen (probe_rc_trees.screen_sizes) on the pilot draw:
-    nominal and RC (g = 1) on the first SCREEN_COSTS cost vectors."""
+    the nominal problem on the first SCREEN_COSTS cost vectors."""
     w = WFP()
     X = w.X_all[w.rest]
     y, _ = labels(w, w.rest, 1, 9999)
@@ -321,11 +321,11 @@ def stage_tree_screen(args):
     def fit_map(p):
         return TreeMap(args.family, fit_family(args.family, X, y, args.seed, p), X, np.arange(len(X)))
 
-    def solve(tm, g, j):
+    def solve(tm, j):
         m, x = w.master()
         m.Params.TimeLimit = SCREEN_LIMIT
-        f, t = tm.embed(m, x, w.lb, w.ub, y[tm.rows], need_norm=g > 0)
-        m.addConstr((f - g * SCREEN_R * SIGMA * t if g > 0 else f) >= T_PAL)
+        f, _ = tm.embed(m, x, w.lb, w.ub, y[tm.rows], need_norm=False)
+        m.addConstr(f >= T_PAL)
         return w.solve(m, x, costs[j])
     for d in args.depths or SIZE_GRID[args.family]["max_depth"]:
         screen_sizes(args.family, d, fit_map, solve, f"wfp_trees_screen_{args.family}_d{d}.json")
@@ -363,7 +363,7 @@ def stage_cv(args):
 
 def stage_net_screen(args):
     """The network architecture's MIO screen (probe_focp.screen_net) on the pilot
-    draw: the nominal and FO-CP's master with 5 copies, first SCREEN_COSTS costs."""
+    draw: the nominal problem, first SCREEN_COSTS costs."""
     from probe_focp import MLPModel, arch_tag, parse_arch, screen_net
     w = WFP()
     X = w.X_all[w.rest]
@@ -373,15 +373,13 @@ def stage_net_screen(args):
     def make_model(hidden, alpha):
         return MLPModel(X, w.lb, w.ub_s, y, alpha=alpha, hidden=hidden)
 
-    def solve(model, thetas, j):
+    def solve(model, theta, j):
         m, x = w.master()
         m.Params.TimeLimit = SCREEN_LIMIT
-        u = w.u_of(x)
-        for th in thetas:
-            m.addConstr(model.gurobi_out(m, u, th) >= T_PAL)
+        m.addConstr(model.gurobi_out(m, w.u_of(x), theta) >= T_PAL)
         return w.solve(m, x, costs[j])
     hidden = parse_arch(args.arch)
-    screen_net(hidden, make_model, y, SIGMA, solve, f"wfp_net_screen_{arch_tag(hidden)}.json")
+    screen_net(hidden, make_model, y, solve, f"wfp_net_screen_{arch_tag(hidden)}.json")
 
 
 def stage_net_cv(args):
