@@ -1095,3 +1095,71 @@ trees and for the network's architecture (until now fixed at (32, 32)):
   `superseded_screen2/`): reactor trees screen 30868608, CV 30868610, runs 30868613;
   WFP trees screen 30868615, CV 30868617; networks reactor 30868619/30868622, WFP
   30868623/30868625.
+
+## 2026-11-28: Tree surrogates at Ovalle et al.'s settings: the error is bias, not label noise
+
+Reactor SS1 (σ = 2, their 100 costs, 100 redraws) and WFP (σ = 0.05, T = 0.5, 100
+redraws), RF, GBM and LinearDT at Ovalle et al.'s settings (15 trees, depth 5),
+standard and honest splits. Feasibility is judged two ways: against the clean-label
+model (same splits, leaves fitted on the noise-free labels: what the RC protects)
+and against the truth (ODE, or WFP's true palatability).
+
+- **Against the clean-label model, protection is cheap.** The RC or the constant
+  margin reaches 0.9 at 2.5 to 5.7% of the objective range on the reactor and 0.1
+  to 1.5% of the nominal objective on WFP. RC and margin cost about the same; the
+  RC is cheaper on LinearDT (honest, reactor: 3.1 to 3.6% against 11.7 to 14.4%).
+- **Against the truth, nothing reaches 0.9.** No method, setting or family gets
+  there: reactor truth feasibility stays at 0.4 to 0.6 for RF and GBM and 0.15 to
+  0.25 for LinearDT (RC up to 1.5 R); WFP at 0.03 to 0.13. Only a very large
+  margin moves it (reactor margin 6 to 10: 0.5 to 0.8, at 13 to 31%). C-MICL does
+  not reach 0.9 either (0.33 to 0.71). The trees' error at these settings is model
+  bias, which no label-noise protection covers. On WFP the nominal optimum is 7 to
+  8.5% below the true optimum: the optimizer exploits surrogate error.
+- **The RC falls short of 0.9 even against the clean-label model for RF and GBM**
+  (reactor at R: 0.73 to 0.80, honest RF 0.80), while LinearDT (32 leaves) gets
+  0.88 standard and reaches 0.9 honest. Hypothesis to check: the simulated radius
+  takes the maximum over the cells a domain sample hits, and an ensemble has
+  combinatorially many cells, so the optimizer can land in a cell the
+  radius never saw. Honest splits do not fix it, which points away from split
+  selection.
+- Why it matters for the paper: with a misspecified surrogate, label-noise
+  protection buys feasibility against the clean-label model only. The trees are
+  the example where the bias term dominates; the (32, 32) network, which fits to the
+  noise level, is the example where label noise is the error (F2).
+
+Jobs: reactor 30850123 + 30852641 (25 tasks resubmitted), WFP 30855045.
+Summaries by `experiments/summarize_trees.py [--wfp]`.
+
+## 2026-11-28: Hyperparameters chosen by the nominal MIO screen and CV
+
+Pilot draw k = 9999, 5-fold CV, ranges covering Ovalle et al. and Maragno et al.;
+a size enters the CV if the nominal MIO solves within 60 s on 5 costs.
+
+- **Screen.** Reactor: RF passes every size up to 100 trees × depth 8 (42 s); GBM
+  is capped by depth (500 trees at depth 2 to 3, 250 at 4, 100 at 5 to 6, 50 at 8);
+  LinearDT and every network pass. WFP: GBM passes except 500 × depth 8, RF caps
+  at 50 × depth 8, and the (64, 64, 64) network fails (time limit at the second
+  cost).
+- **Networks.** Reactor: (32, 32) at α = 1 stays the choice (CV MSE 4.39 against
+  σ² = 4; (64, 64) 4.40, (20, 5) 4.41), so **F2 stands**. WFP: (10, 5) at α = 3
+  (MSE 0.00351 against σ² = 0.0025; (32, 32) 0.00365, just outside one SE). The WFP
+  FO-CP is rerunning on (10, 5) (job 30882504); the (32, 32) run (30855040) finishes
+  as a comparison.
+- **Trees, reactor** (CV MSE against σ² = 4): LinearDT depth 3 to 4 with 2% leaves,
+  6.3 to 8.1; GBM 500 trees × depth 3, learning rate 0.05 to 0.1, 7.7 to 8.0; RF
+  15 to 21. **WFP** (σ² = 0.0025): GBM 500 × depth 2 to 3, rate 0.2, 0.006 to
+  0.007; LinearDT 0.010 to 0.011; RF 0.013 to 0.015. No tree family fits the
+  reactor to the noise level; on WFP the network fits best, then GBM.
+- **Grid ends.** RF's tree count stopped at 100, short of Maragno et al.'s 250 to
+  500, and the reactor CV chose that corner. Extended to 500 (commit d4db510); the
+  RF screen, CV and runs were rerun (reactor 30882785/86/87, WFP 30882788/89/90;
+  cancelled outputs in `superseded_rfgrid/`). GBM's choice of 500 trees and WFP's
+  rate of 0.2 sit at the ends of the declared ranges, which are Maragno et al.'s
+  largest.
+- Fixed on the way: the LinearDT map check required our SSE to be no worse than
+  linear-tree's to 1e-9; pinv on ill-conditioned leaves gives about 1e-7, and 8
+  run tasks failed on it. Now 1e-6; resubmitted (30882217).
+
+Jobs: screens and CVs 30868608/10, 30868615/17, 30868619/22, 30868623/25. Runs on
+the CV settings: reactor 30868613 + 30882217 (+ RF 30882787), WFP 30882218 (+ RF
+30882790).

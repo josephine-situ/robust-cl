@@ -664,6 +664,15 @@ Proposed to DB, not adopted (open since 2026-11-16):
   network architecture: reactor 30868619/30868622, WFP 30868623/30868625.
   A first CV round on fixed caps (jobs 30864643-4) is superseded
   (`results/paper_a/prelim/superseded_cv1/`).
+  Result at Ovalle et al.'s settings (2026-11-28, progress log): every family
+  reaches 0.9 against the clean-label model at a few % cost, and none reaches
+  0.9 against the truth (reactor 0.15-0.6, WFP 0.03-0.13): the trees' error is
+  bias. For RF and GBM the RC also falls short against the clean-label model
+  (0.73-0.80 at R); suspected cause: the simulated radius sees only the cells a
+  domain sample hits [to check].
+  CV choices: reactor network (32, 32), α = 1 (F2 stands); WFP network
+  (10, 5), α = 3 (FO-CP rerun, job 30882504). RF's grid extended to 500 trees
+  (Maragno et al.); RF rerun 30882785-90.
 
 ### Cubic ridge at a fixed cost (2026-11-14, local)
 

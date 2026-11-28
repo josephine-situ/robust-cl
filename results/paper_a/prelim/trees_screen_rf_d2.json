@@ -1,0 +1,93 @@
+{
+ "rows": [
+  {
+   "n_estimators": 10,
+   "max_depth": 2,
+   "ok": true,
+   "n_leaves": 40,
+   "max_time": 0.0007746219635009766,
+   "median_time": 0.0006070137023925781,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 0.07934141159057617
+  },
+  {
+   "n_estimators": 15,
+   "max_depth": 2,
+   "ok": true,
+   "n_leaves": 60,
+   "max_time": 0.0010347366333007812,
+   "median_time": 0.0009598731994628906,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 0.06866049766540527
+  },
+  {
+   "n_estimators": 25,
+   "max_depth": 2,
+   "ok": true,
+   "n_leaves": 100,
+   "max_time": 0.0019807815551757812,
+   "median_time": 0.0018832683563232422,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 0.1121523380279541
+  },
+  {
+   "n_estimators": 50,
+   "max_depth": 2,
+   "ok": true,
+   "n_leaves": 200,
+   "max_time": 0.005712747573852539,
+   "median_time": 0.0050966739654541016,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 0.2245495319366455
+  },
+  {
+   "n_estimators": 100,
+   "max_depth": 2,
+   "ok": true,
+   "n_leaves": 400,
+   "max_time": 0.011856317520141602,
+   "median_time": 0.006929636001586914,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 0.4364604949951172
+  }
+ ],
+ "family": "rf",
+ "max_depth": 2,
+ "limit_s": 60.0,
+ "costs": 5,
+ "problem": "nominal",
+ "at": {
+  "min_samples_leaf": 1,
+  "max_features": 1.0
+ }
+}

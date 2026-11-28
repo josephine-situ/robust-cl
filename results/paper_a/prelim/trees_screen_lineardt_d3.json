@@ -1,0 +1,29 @@
+{
+ "rows": [
+  {
+   "n_estimators": 1,
+   "max_depth": 3,
+   "ok": true,
+   "n_leaves": 7,
+   "max_time": 0.05275750160217285,
+   "median_time": 0.003310680389404297,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 1.799262285232544
+  }
+ ],
+ "family": "lineardt",
+ "max_depth": 3,
+ "limit_s": 60.0,
+ "costs": 5,
+ "problem": "nominal",
+ "at": {
+  "min_samples_leaf": 0.02,
+  "max_bins": 40
+ }
+}

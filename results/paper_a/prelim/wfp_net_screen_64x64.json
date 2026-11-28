@@ -1,0 +1,22 @@
+{
+ "hidden": [
+  64,
+  64
+ ],
+ "ok": true,
+ "n_params": 5889,
+ "n_relu": 128,
+ "max_time": 0.43636608123779297,
+ "median_time": 0.28638195991516113,
+ "status": [
+  2,
+  2,
+  2,
+  2,
+  2
+ ],
+ "problem": "nominal",
+ "limit_s": 60.0,
+ "costs": 5,
+ "wall_s": 25.152457237243652
+}

@@ -1,0 +1,89 @@
+{
+ "rows": [
+  {
+   "n_estimators": 15,
+   "max_depth": 8,
+   "ok": true,
+   "n_leaves": 3212,
+   "max_time": 1.5321650505065918,
+   "median_time": 1.0393831729888916,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 7.820509195327759
+  },
+  {
+   "n_estimators": 20,
+   "max_depth": 8,
+   "ok": true,
+   "n_leaves": 4248,
+   "max_time": 2.5826773643493652,
+   "median_time": 1.9819364547729492,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 13.225998640060425
+  },
+  {
+   "n_estimators": 50,
+   "max_depth": 8,
+   "ok": true,
+   "n_leaves": 9769,
+   "max_time": 15.540947198867798,
+   "median_time": 12.406957149505615,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    2
+   ],
+   "wall_s": 67.63927435874939
+  },
+  {
+   "n_estimators": 100,
+   "max_depth": 8,
+   "ok": false,
+   "n_leaves": 14659,
+   "max_time": 60.02855062484741,
+   "median_time": 26.690284252166748,
+   "status": [
+    2,
+    2,
+    2,
+    2,
+    9
+   ],
+   "wall_s": 172.78308176994324
+  },
+  {
+   "n_estimators": 250,
+   "max_depth": 8,
+   "ok": false,
+   "skipped": "a smaller ensemble at this depth failed"
+  },
+  {
+   "n_estimators": 500,
+   "max_depth": 8,
+   "ok": false,
+   "skipped": "a smaller ensemble at this depth failed"
+  }
+ ],
+ "family": "gbm",
+ "max_depth": 8,
+ "limit_s": 60.0,
+ "costs": 5,
+ "problem": "nominal",
+ "at": {
+  "learning_rate": 0.1,
+  "min_samples_leaf": 1
+ }
+}
