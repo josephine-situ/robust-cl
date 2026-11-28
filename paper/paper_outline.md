@@ -232,7 +232,12 @@ Written so that a reader can implement the method from this section alone.
   constant margin and the robust counterpart, with the true boundary.
 - **Choosing R: the recipe.**
   0. Fix the model before looking at the labels: class, architecture and
-     hyperparameters. Ovalle et al. fix their networks the same way. For a
+     hyperparameters. In the experiments the hyperparameters come from
+     5-fold CV on one pilot noise draw, as a practitioner would choose
+     them, and stay fixed across the redraws (network α, tree grids);
+     Ovalle et al.'s fixed settings appear only as an "as published" row.
+     **[open: a practitioner CVs on the very labels they fit; whether the
+     guarantee must cover that selection]** For a
      last-layer network, the hidden layers must not depend on the noise
      `s(x)` is meant to bound. The sample split (R4) meets that with one
      dataset but reached only 0.42 against the ODE; a network trained end to

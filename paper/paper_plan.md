@@ -41,7 +41,12 @@ From 2026-11-14 and earlier, still in force:
   proofs in the appendix.
 - The paper stands alone; C-MICL is one of three baselines, not the frame.
 - Each problem's model (class, architecture, hyperparameters) is fixed before
-  the pipeline runs, as Ovalle et al. do.
+  the pipeline runs. **Changed 2026-11-28:** the hyperparameters are chosen
+  as a practitioner would, by 5-fold CV (argmin of the CV MSE) on one pilot
+  noise draw outside the redraws, then held fixed across the redraws: the
+  network's α (done) and now the tree families' grids (`probe_rc_trees.py
+  --stage cv`). We do not copy Ovalle et al.'s fixed settings (they did not
+  copy OptiCL's either); their settings stay as an "as published" row.
 - Ovalle et al.'s 100 cost vectors, with the noise redrawn for each. Their
   feasibility rate is over cost vectors, our probability over the noise.
 - One model per comparison: each baseline embeds the same model as the
@@ -642,12 +647,13 @@ Proposed to DB, not adopted (open since 2026-11-16):
   where a label-noise margin is not enough. E1's baselines on cubic ridge,
   plus C-MICL as published on the network.
 - The bias margin `B(x)` may need to be more than a remark.
-- Try Ovalle et al.'s surrogate families (`regression.py`): LinearDT
-  (depth 5), random forest and gradient boosting (15 trees, depth 5), and
-  the (32, 32) MLP. The tree families are affine in the labels once splits
-  are fixed. LinearDT is at the noise floor (calibration MAE 2.08 at σ = 2)
-  and is the candidate lead. Needs `linear-tree` and the leaf-vector code
-  (I6).
+- Try Ovalle et al.'s surrogate families (`regression.py`): LinearDT,
+  random forest and gradient boosting, and the (32, 32) MLP. The tree
+  families are affine in the labels once splits are fixed. Built (I6), run
+  first at Ovalle et al.'s settings (15 trees, depth 5; job 30850123), now
+  with CV-chosen settings (jobs 30864643, 30864645; WFP 30864644). The CV
+  grids stop at an embeddable size (RF ≤ 50 trees, depth 8; GBM ≤ 200
+  trees, depth 5; LinearDT depth ≤ 6); a choice on a grid edge is flagged.
 
 ### Cubic ridge at a fixed cost (2026-11-14, local)
 

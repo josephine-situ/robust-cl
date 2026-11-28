@@ -1022,3 +1022,27 @@ cluster), provenance in `data/wfp/SOURCE.md`.
 in the labels once their splits are fixed, so the RC applies exactly to each (checked
 against the libraries: RF and GBM to 1e-14). Job 30850123: both SS1 arms, standard
 and honest splits, the RC on a radius grid, margins, C-MICL with their h, 100 redraws.
+
+## 2026-11-28: Tree hyperparameters by CV, not Ovalle et al.'s fixed settings
+
+Decision (plan Decisions, outline recipe step 0): every model's hyperparameters are
+chosen as a practitioner would, by 5-fold CV (argmin of the CV MSE) on one pilot
+noise draw outside the redraws, then held fixed across the 100 redraws. That is how
+the network's α = 1 was chosen; the tree families now follow it. We don't need to
+match Ovalle et al. closely (they didn't match OptiCL either); their settings (15
+trees, depth 5) stay as an "as published" row.
+
+- Why: at their settings the trees misfit the reactor badly. On some redraws the
+  nominal decision reads 50 on the clean-label model and 15 to 24 against the ODE,
+  and the RC can't fix misfit. A small-grid smoke test gave CV MSE 7.5 (LinearDT)
+  to 21 (RF) against σ² = 4, so misfit dominates there.
+- Grids (`CV_GRID` in `probe_rc_trees.py`): RF 10–50 trees, depth 3–8, min leaf
+  1 or 5, max features 0.6 or 1; GBM 25–200 trees, learning rate 0.05–0.2, depth
+  2–5; LinearDT depth 1–6, min leaf 2–10%. The grids stop at an embeddable size; a
+  choice on a grid edge is flagged. The CV scores the whole pipeline, including the
+  honest variant's half-sample leaf refit.
+- Jobs: reactor CV 30864643 (12 family × variant × arm), reactor runs 30864645
+  (100 redraws each, after the CV), WFP CV 30864644; WFP runs to follow.
+- Open for DB: a practitioner CVs on the same labels they fit. The pilot draw keeps
+  the hyperparameters independent of each redraw's noise, as Theorem 1 needs;
+  whether the guarantee should cover selection on the same labels is open.
