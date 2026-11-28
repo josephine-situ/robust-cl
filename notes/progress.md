@@ -1076,3 +1076,11 @@ trees and for the network's architecture (until now fixed at (32, 32)):
   30867289, CV 30867290; network screen and CV: reactor 30867291, 30867292; WFP
   30867293, 30867294. If the network CV moves off (32, 32), F2 and the WFP FO-CP
   (job 30855040, at (32, 32)) need a rerun on the chosen architecture.
+- Resubmitted (2026-11-28): the first screen counted a proof of infeasibility
+  (Gurobi status 3, RF depth 2 × 100 trees at R = 3.5σ, 1.3 s) as a failure. Fixed
+  (a completed solve is an optimum or an infeasibility proof). New jobs: reactor
+  trees screen 30867604, CV 30867605, runs 30867606; WFP trees screen 30867607, CV
+  30867608; networks reactor 30867609/30867611, WFP 30867613/30867614. Outputs of
+  the cancelled round are in `results/paper_a/prelim/superseded_screen1/`. Already
+  visible there: GBM at Ovalle et al.'s own size (15 trees, depth 5) misses the 60 s
+  screen on the reactor's RC.

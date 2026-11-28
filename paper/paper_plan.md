@@ -657,9 +657,9 @@ Proposed to DB, not adopted (open since 2026-11-16):
   random forest and gradient boosting, and the (32, 32) MLP. The tree
   families are affine in the labels once splits are fixed. Built (I6), run
   first at Ovalle et al.'s settings (15 trees, depth 5; job 30850123), now
-  with screened, CV-chosen settings: reactor screen 30867268, CV 30867269,
-  runs 30867270; WFP screen 30867289, CV 30867290 (runs to follow);
-  network architecture: reactor 30867291/30867292, WFP 30867293/30867294.
+  with screened, CV-chosen settings: reactor screen 30867604, CV 30867605,
+  runs 30867606; WFP screen 30867607, CV 30867608 (runs to follow);
+  network architecture: reactor 30867609/30867611, WFP 30867613/30867614.
   A first CV round on fixed caps (jobs 30864643-4) is superseded
   (`results/paper_a/prelim/superseded_cv1/`).
 
