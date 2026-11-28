@@ -409,21 +409,27 @@ def chosen_alpha_wfp():
 
 def stage_focp(args):
     import torch
-    from probe_focp import MLPModel, Sensitivity, ascend, width_net
+    from probe_focp import MLPModel, Sensitivity, arch_tag, ascend, chosen_net, width_net
+    from probe_rc_ridge import NET_HIDDEN
     torch.set_num_threads(args.threads)
     w = WFP()
-    alpha = chosen_alpha_wfp()
+    if args.net == "cv":    # architecture and alpha by the MIO screen + CV (wfp_net_*)
+        hidden, alpha, _ = chosen_net("wfp_net")
+        sfx = f"_{arch_tag(hidden)}"
+    else:                   # (32, 32), alpha by wfp_cv_a* (the first round; untagged files)
+        hidden, alpha, sfx = NET_HIDDEN, chosen_alpha_wfp(), ""
     X = w.X_all[w.rest]
     n = len(X)
     k = args.redraw
     ybar, ystar = labels(w, w.rest, args.seed, k)
     cost = w.costs(k + 1)[k]
-    model = MLPModel(X, w.lb, w.ub_s, ybar, alpha=alpha)
-    st = Recorder(f"wfp_focp_r{k}_a{alpha:g}", dict(redraw=k, alpha=alpha, sigma=SIGMA, T=T_PAL,
+    model = MLPModel(X, w.lb, w.ub_s, ybar, alpha=alpha, hidden=hidden)
+    st = Recorder(f"wfp_focp_r{k}{sfx}_a{alpha:g}", dict(redraw=k, alpha=alpha, hidden=list(hidden),
+                                                     sigma=SIGMA, T=T_PAL,
                                                      n_rows=n, design="ovalle"))
     rec = st.run(k)
     # fits, stored once (the cold fit is not reproducible across nodes)
-    fpath = os.path.join(OUT_DIR, f"wfp_fits_r{k}_a{alpha:g}.npz")
+    fpath = os.path.join(OUT_DIR, f"wfp_fits_r{k}{sfx}_a{alpha:g}.npz")
     if os.path.exists(fpath):
         z = np.load(fpath)
         theta0, th_clean = z["theta0"], z["th_clean"]
@@ -479,7 +485,7 @@ def stage_focp(args):
 
     # FO-CP loop (multistart separation), checkpointed per iteration
     if ("focp", 1.0) not in done:
-        ck = os.path.join(OUT_DIR, f"wfp_focp_r{k}_a{alpha:g}_cuts.npz")
+        ck = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}_cuts.npz")
         loop = rec.setdefault("loop", {"iters": []})
         cuts, zs = [], []
         if os.path.exists(ck) and loop["iters"]:
@@ -610,6 +616,8 @@ if __name__ == "__main__":
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--trust-region", action="store_true", help="trees: OptiCL's convex hull")
     ap.add_argument("--depths", type=int, nargs="*", default=None, help="tree_screen: these depths only")
+    ap.add_argument("--net", choices=["fixed", "cv"], default="fixed",
+                    help="focp: fixed = (32, 32) at the wfp_cv_a* alpha; cv = screen + CV choice (wfp_net_*)")
     ap.add_argument("--arch", default="32x32", help="net_screen, net_cv: hidden sizes, e.g. 64x64x64")
     args = ap.parse_args()
     {"trees": stage_trees, "tree_screen": stage_tree_screen, "tree_cv": stage_tree_cv, "cv": stage_cv, "net_screen": stage_net_screen, "net_cv": stage_net_cv,
