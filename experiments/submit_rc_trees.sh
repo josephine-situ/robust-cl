@@ -12,7 +12,9 @@
 #SBATCH --error=logs/rc_trees_%A_%a.err
 
 # The RC on tree surrogates (experiments/probe_rc_trees.py):
-#   STAGE=cv sbatch --array=0-11 ...      hyperparameters by CV, task T = combo T
+#   STAGE=screen sbatch --array=0-18 ...  MIO screen of the size grid, (family, depth)
+#   STAGE=cv sbatch --array=0-11 --dependency=afterok:<screen> ...  CV over the
+#                                         admissible configs, task T = combo T
 #   HP=cv CHUNK=25 sbatch --array=0-47 --dependency=afterok:<cv job> ...
 #   HP=ovalle (default) runs Ovalle et al.'s fixed settings
 # By default:
@@ -38,7 +40,14 @@ export PYTHONWARNINGS=ignore
 
 T="${SLURM_ARRAY_TASK_ID:-0}"
 FAMS=(lineardt rf gbm); VARS=(standard honest); ARMS=(ode net)
-if [ "${STAGE:-run}" = cv ]; then
+if [ "${STAGE:-run}" = screen ]; then
+  # one task per (family, depth): rf 0-5, gbm 6-11, lineardt 12-18 (arm ode)
+  PAIRS=(rf:2 rf:3 rf:4 rf:5 rf:6 rf:8 gbm:2 gbm:3 gbm:4 gbm:5 gbm:6 gbm:8
+         lineardt:1 lineardt:2 lineardt:3 lineardt:4 lineardt:5 lineardt:6 lineardt:8)
+  P=${PAIRS[$T]}
+  python experiments/probe_rc_trees.py --stage screen --family "${P%%:*}" --variant standard       --arm ode --depths "${P##*:}"
+  exit 0
+elif [ "${STAGE:-run}" = cv ]; then
   Q=$T
 else
   CHUNK="${CHUNK:-10}"; NCH=$(( 100 / CHUNK ))

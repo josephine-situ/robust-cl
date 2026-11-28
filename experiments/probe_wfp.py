@@ -59,8 +59,9 @@ import gurobipy as gp
 from gurobipy import GRB
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from probe_rc_trees import (OVALLE, TreeMap, build_map, check_map, cv_trees, fit_family,  # noqa: E402
-                            load_params, sim_radius)
+from probe_rc_trees import (OVALLE, SCREEN_COSTS, SCREEN_LIMIT, SCREEN_R, SIZE_GRID,  # noqa: E402
+                            TreeMap, admissible_configs, build_map, check_map, cv_trees,
+                            fit_family, load_params, screen_sizes, sim_radius)
 from src.methods.cmicl import conformal_quantile  # noqa: E402
 
 OUT_DIR = os.path.join("results", "paper_a", "prelim")
@@ -233,7 +234,7 @@ def stage_trees(args):
     costs = w.costs(last)
     Xs = np.vstack([X, w.domain_sample(args.n_sample)])
     hull = X if args.trust_region else None
-    params = OVALLE[args.family] if args.hp == "ovalle" else load_params(f"wfp_trees_cv_{args.family}_{args.variant}.json")
+    params = OVALLE[args.family] if args.hp == "ovalle" else load_params(f"wfp_trees_hpcv_{args.family}_{args.variant}.json")
     hp_tag = "_cv" if args.hp == "cv" else ""
     st = Recorder(f"wfp_{args.family}_{args.variant}{'_tr' if args.trust_region else ''}{hp_tag}_{args.first:03d}",
                   dict(family=args.family, variant=args.variant, sigma=SIGMA, T=T_PAL, n_rows=n,
@@ -309,13 +310,35 @@ def stage_trees(args):
         _report(st.tag, k, rec)
 
 
-def stage_tree_cv(args):
-    """The trees' hyperparameters by 5-fold CV on the network's CV draw
-    (probe_rc_trees.cv_trees, CV_GRID); --stage trees --hp cv uses the choice."""
+def stage_tree_screen(args):
+    """The trees' MIO screen (probe_rc_trees.screen_sizes) on the pilot draw:
+    nominal and RC (g = 1) on the first SCREEN_COSTS cost vectors."""
     w = WFP()
     X = w.X_all[w.rest]
     y, _ = labels(w, w.rest, 1, 9999)
-    cv_trees(args.family, args.variant, X, y, args.seed, f"wfp_trees_cv_{args.family}_{args.variant}.json")
+    costs = w.costs(SCREEN_COSTS)
+
+    def fit_map(p):
+        return TreeMap(args.family, fit_family(args.family, X, y, args.seed, p), X, np.arange(len(X)))
+
+    def solve(tm, g, j):
+        m, x = w.master()
+        m.Params.TimeLimit = SCREEN_LIMIT
+        f, t = tm.embed(m, x, w.lb, w.ub, y[tm.rows], need_norm=g > 0)
+        m.addConstr((f - g * SCREEN_R * SIGMA * t if g > 0 else f) >= T_PAL)
+        return w.solve(m, x, costs[j])
+    for d in args.depths or SIZE_GRID[args.family]["max_depth"]:
+        screen_sizes(args.family, d, fit_map, solve, f"wfp_trees_screen_{args.family}_d{d}.json")
+
+
+def stage_tree_cv(args):
+    """The trees' hyperparameters by 5-fold CV on the network's CV draw, over
+    the sizes that pass the screen; --stage trees --hp cv uses the choice."""
+    w = WFP()
+    X = w.X_all[w.rest]
+    y, _ = labels(w, w.rest, 1, 9999)
+    cv_trees(args.family, args.variant, X, y, args.seed, f"wfp_trees_hpcv_{args.family}_{args.variant}.json",
+             admissible_configs(args.family, f"wfp_trees_screen_{args.family}"))
 
 
 # --------------------------------------------------------------------------
@@ -336,6 +359,47 @@ def stage_cv(args):
         print(f"alpha {args.alpha:g} fold {f}: MSE {mse[-1]:.5f} ({info['time']:.0f}s)", flush=True)
     _save(f"wfp_cv_a{args.alpha:g}.json", {"alpha": args.alpha, "cv_mse": float(np.mean(mse)),
                                             "fold_mse": mse, "sigma2": SIGMA ** 2})
+
+
+def stage_net_screen(args):
+    """The network architecture's MIO screen (probe_focp.screen_net) on the pilot
+    draw: the nominal and FO-CP's master with 5 copies, first SCREEN_COSTS costs."""
+    from probe_focp import MLPModel, arch_tag, parse_arch, screen_net
+    w = WFP()
+    X = w.X_all[w.rest]
+    y, _ = labels(w, w.rest, 1, 9999)
+    costs = w.costs(SCREEN_COSTS)
+
+    def make_model(hidden, alpha):
+        return MLPModel(X, w.lb, w.ub_s, y, alpha=alpha, hidden=hidden)
+
+    def solve(model, thetas, j):
+        m, x = w.master()
+        m.Params.TimeLimit = SCREEN_LIMIT
+        u = w.u_of(x)
+        for th in thetas:
+            m.addConstr(model.gurobi_out(m, u, th) >= T_PAL)
+        return w.solve(m, x, costs[j])
+    hidden = parse_arch(args.arch)
+    screen_net(hidden, make_model, y, SIGMA, solve, f"wfp_net_screen_{arch_tag(hidden)}.json")
+
+
+def stage_net_cv(args):
+    """Architecture x alpha by 5-fold CV on the pilot draw (stage_cv's folds and
+    seeds), for an architecture that passed the screen."""
+    from probe_focp import MLPModel, arch_tag, cv_net, parse_arch
+    w = WFP()
+    X = w.X_all[w.rest]
+    y, _ = labels(w, w.rest, 1, 9999)
+    hidden = parse_arch(args.arch)
+    sp = os.path.join(OUT_DIR, f"wfp_net_screen_{arch_tag(hidden)}.json")
+    if not (os.path.exists(sp) and json.load(open(sp))["ok"]):
+        print(f"{arch_tag(hidden)} did not pass the MIO screen (or has not run): no CV")
+        return
+
+    def make_model(h, a, Xt, yt):
+        return MLPModel(Xt, w.lb, w.ub_s, yt, alpha=a, hidden=h)
+    cv_net(hidden, make_model, X, y, CV_ALPHAS, f"wfp_net_cv_{arch_tag(hidden)}.json")
 
 
 def chosen_alpha_wfp():
@@ -528,7 +592,7 @@ def _save(name, obj):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["trees", "tree_cv", "cv", "focp"], required=True)
+    ap.add_argument("--stage", choices=["trees", "tree_screen", "tree_cv", "cv", "net_screen", "net_cv", "focp"], required=True)
     ap.add_argument("--hp", choices=["ovalle", "cv"], default="ovalle",
                     help="trees: Ovalle et al.'s fixed settings or the tree_cv choice (tags _cv)")
     ap.add_argument("--family", choices=["rf", "gbm", "lineardt"], default="rf")
@@ -547,5 +611,8 @@ if __name__ == "__main__":
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--trust-region", action="store_true", help="trees: OptiCL's convex hull")
+    ap.add_argument("--depths", type=int, nargs="*", default=None, help="tree_screen: these depths only")
+    ap.add_argument("--arch", default="32x32", help="net_screen, net_cv: hidden sizes, e.g. 64x64x64")
     args = ap.parse_args()
-    {"trees": stage_trees, "tree_cv": stage_tree_cv, "cv": stage_cv, "focp": stage_focp}[args.stage](args)
+    {"trees": stage_trees, "tree_screen": stage_tree_screen, "tree_cv": stage_tree_cv, "cv": stage_cv, "net_screen": stage_net_screen, "net_cv": stage_net_cv,
+     "focp": stage_focp}[args.stage](args)

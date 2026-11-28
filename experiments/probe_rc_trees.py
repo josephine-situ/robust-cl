@@ -5,7 +5,7 @@ results/paper_a/prelim/. Same SS1 redraws, noise stream, cost vectors and judges
 as probe_focp.py's F2 (redraw k uses Ovalle et al.'s cost vector k).
 
 Families. --hp cv (the default to report): hyperparameters chosen by 5-fold CV
-(--stage cv, CV_GRID). --hp ovalle: Ovalle et al.'s fixed settings, "as published"
+(--stage screen, then --stage cv; SIZE_GRID, OTHER_GRID). --hp ovalle: Ovalle et al.'s fixed settings, "as published"
 (src/methods/cmicl.py, DIFFERENCES #2):
     lineardt  linear-tree's LinearTreeRegressor(LinearRegression), depth 5,
               min_samples_split 10, max_bins 40 (other settings: the package's)
@@ -92,19 +92,32 @@ OVALLE = {      # Ovalle et al.'s fixed settings ("as published"; --hp ovalle)
                 max_features=0.6),
     "lineardt": dict(max_depth=5, min_samples_split=10, max_bins=40),
 }
-# --hp cv: what a practitioner would do, 5-fold CV over these grids (argmin of
-# the CV MSE, the rule used for the network's alpha). The grids stop where the
-# MIP embedding gets large (<= 50 x 2^8 leaves for rf, 200 x 2^5 for gbm); a
-# choice on a grid edge is flagged in the output. Unlisted settings: library defaults.
-CV_GRID = {
-    "rf": dict(n_estimators=[10, 25, 50], max_depth=[3, 4, 5, 6, 8], min_samples_leaf=[1, 5],
-               max_features=[0.6, 1.0]),
-    "gbm": dict(n_estimators=[25, 50, 100, 200], learning_rate=[0.05, 0.1, 0.2],
-                max_depth=[2, 3, 4, 5], min_samples_leaf=[1, 5]),
-    "lineardt": dict(max_depth=[1, 2, 3, 4, 5, 6], min_samples_leaf=[0.02, 0.05, 0.1],
-                     max_bins=[40]),
+# --hp cv: what a practitioner would do. The ranges cover what Ovalle et al.
+# used (one point per family, OVALLE) and Maragno et al.'s grids (OptiCL's
+# run_MLmodels.py; their WFP: rf 10-25 trees depth 2-4, gbm 20 trees lr
+# 0.01-0.2 depth 2-5, cart depth 3-10; their gastric: gbm 250-500 trees depth
+# 5-8). Two steps, both on the pilot draw (k = CV_DRAW, outside the redraws):
+#   1. MIO screen (--stage screen): a size point (trees, depth) is admissible if,
+#      fit at SCREEN_AT (its largest-leaf member), the nominal and the RC (g = 1,
+#      R = SCREEN_R sigma) solve to optimality within SCREEN_LIMIT s on each of
+#      the first SCREEN_COSTS cost vectors: the method must solve in reasonable time.
+#   2. 5-fold CV (--stage cv) over the admissible sizes x OTHER_GRID, argmin of
+#      the CV MSE (the rule used for the network's alpha).
+SIZE_GRID = {
+    "rf": dict(n_estimators=[10, 15, 25, 50, 100], max_depth=[2, 3, 4, 5, 6, 8]),
+    "gbm": dict(n_estimators=[15, 20, 50, 100, 250, 500], max_depth=[2, 3, 4, 5, 6, 8]),
+    "lineardt": dict(max_depth=[1, 2, 3, 4, 5, 6, 8]),
 }
-CV_FOLDS, CV_DRAW = 5, 9999     # the CV's noise draw: k = 9999, outside the redraws
+OTHER_GRID = {
+    "rf": dict(min_samples_leaf=[1, 5], max_features=[0.6, 1.0]),
+    "gbm": dict(learning_rate=[0.01, 0.05, 0.1, 0.2], min_samples_leaf=[1, 5]),
+    "lineardt": dict(min_samples_leaf=[0.02, 0.05, 0.1], max_bins=[40]),
+}
+SCREEN_AT = {"rf": dict(min_samples_leaf=1, max_features=1.0),
+             "gbm": dict(learning_rate=0.1, min_samples_leaf=1),
+             "lineardt": dict(min_samples_leaf=0.02, max_bins=40)}
+SCREEN_COSTS, SCREEN_LIMIT, SCREEN_R = 5, 60.0, 3.5
+CV_FOLDS, CV_DRAW = 5, 9999     # the pilot noise draw: k = 9999, outside the redraws
 
 
 def fit_family(family, X, y, seed, params=None):
@@ -121,26 +134,92 @@ def fit_family(family, X, y, seed, params=None):
     return m.fit(X, y)
 
 
-def _grid(family):
-    keys = list(CV_GRID[family])
-    return [dict(zip(keys, v)) for v in itertools.product(*CV_GRID[family].values())]
-
-
 def _size(family, p):
     """Leaf-count bound (the MIP's size): trees x 2^depth."""
     return int(p.get("n_estimators", 1) * 2 ** p["max_depth"])
 
 
-def cv_trees(family, variant, X, y, seed, name):
-    """5-fold CV of the whole fitting pipeline (build_map: the splits, and for
-    honest the half-sample leaf refit) over CV_GRID[family]; resumable per
+def _n_leaves(tm):
+    if tm.family == "lineardt":
+        return len(tm.leaves)
+    return int(sum(tr.tree_.n_leaves for tr in tm.trees))
+
+
+def screen_sizes(family, depth, fit_map, solve, name):
+    """Step 1 at one depth: the trees go up and stop at the first failure (a
+    larger ensemble at the same depth is a harder MIP). fit_map(params) -> the
+    TreeMap on the pilot draw; solve(tm, g, j) -> _solve's dict for cost j.
+    Resumable; one file per (family, depth) so the depths run in parallel."""
+    path = os.path.join(OUT_DIR, name)
+    out = json.load(open(path)) if os.path.exists(path) else {"rows": []}
+    out.update(family=family, max_depth=depth, limit_s=SCREEN_LIMIT, costs=SCREEN_COSTS,
+               R=SCREEN_R, at=SCREEN_AT[family])
+    done = {r["n_estimators"] for r in out["rows"]}
+    failed = any(not r["ok"] for r in out["rows"])
+    for nt in SIZE_GRID[family].get("n_estimators", [1]):
+        if nt in done:
+            continue
+        row = {"n_estimators": nt, "max_depth": depth}
+        if failed:
+            row.update(ok=False, skipped="a smaller ensemble at this depth failed")
+        else:
+            p = dict(SCREEN_AT[family], max_depth=depth)
+            if family != "lineardt":
+                p["n_estimators"] = nt
+            t0 = time.time()
+            tm = fit_map(p)
+            times, status = [], []
+            for j in range(SCREEN_COSTS):
+                for g in (0.0, 1.0):
+                    res = solve(tm, g, j)
+                    times.append(res["time_s"])
+                    status.append(res["status"])
+                    if res["status"] != GRB.OPTIMAL or res["time_s"] > SCREEN_LIMIT:
+                        break
+                if status[-1] != GRB.OPTIMAL or times[-1] > SCREEN_LIMIT:
+                    break
+            ok = (len(times) == 2 * SCREEN_COSTS and all(s == GRB.OPTIMAL for s in status)
+                  and max(times) <= SCREEN_LIMIT)
+            row.update(ok=bool(ok), n_leaves=_n_leaves(tm), max_time=max(times),
+                       median_time=float(np.median(times)), status=status, wall_s=time.time() - t0)
+            failed = not ok
+        out["rows"].append(row)
+        _save(name, out)
+        print(f"{name} trees {nt}: {'ok' if row['ok'] else 'OUT'} {row.get('n_leaves', '-')} leaves, "
+              f"max {row.get('max_time', float('nan')):.1f}s", flush=True)
+    return out
+
+
+def admissible_configs(family, prefix):
+    """Step 2's grid: every admissible size point x OTHER_GRID."""
+    import glob
+    files = [json.load(open(p)) for p in glob.glob(os.path.join(OUT_DIR, f"{prefix}_d*.json"))]
+    missing = sorted(set(SIZE_GRID[family]["max_depth"]) - {f["max_depth"] for f in files})
+    if missing:
+        raise SystemExit(f"screen incomplete for {prefix}: depths {missing} missing")
+    sizes = sorted({(r["n_estimators"], r["max_depth"]) for f in files for r in f["rows"] if r["ok"]})
+    keys = list(OTHER_GRID[family])
+    out = []
+    for nt, d in sizes:
+        for v in itertools.product(*OTHER_GRID[family].values()):
+            p = dict(zip(keys, v), max_depth=d)
+            if family != "lineardt":
+                p["n_estimators"] = nt
+            out.append(p)
+    return out
+
+
+def cv_trees(family, variant, X, y, seed, name, configs):
+    """Step 2: 5-fold CV of the whole fitting pipeline (build_map: the splits,
+    and for honest the half-sample leaf refit) over configs; resumable per
     setting. Writes the table and the choice (argmin; the 1-SE choice too)."""
     path = os.path.join(OUT_DIR, name)
     out = json.load(open(path)) if os.path.exists(path) else {"rows": []}
-    out.update(family=family, variant=variant, n=len(X), folds=CV_FOLDS, grid=CV_GRID[family])
+    out.update(family=family, variant=variant, n=len(X), folds=CV_FOLDS, n_configs=len(configs))
+    keys = {json.dumps(c, sort_keys=True) for c in configs}
     done = {json.dumps(r["params"], sort_keys=True) for r in out["rows"]}
     folds = np.array_split(np.random.default_rng(2026).permutation(len(X)), CV_FOLDS)
-    for p in _grid(family):
+    for p in configs:
         if json.dumps(p, sort_keys=True) in done:
             continue
         t0, mse = time.time(), []
@@ -153,15 +232,21 @@ def cv_trees(family, variant, X, y, seed, name):
                             "size": _size(family, p), "time_s": time.time() - t0})
         _save(name, out)
         print(f"{name} {p}: MSE {np.mean(mse):.4g} ({time.time() - t0:.0f}s)", flush=True)
-    best = min(out["rows"], key=lambda r: r["cv_mse"])
-    one_se = min((r for r in out["rows"] if r["cv_mse"] <= best["cv_mse"] + best["se"]),
+    rows = [r for r in out["rows"] if json.dumps(r["params"], sort_keys=True) in keys]
+    best = min(rows, key=lambda r: r["cv_mse"])
+    one_se = min((r for r in rows if r["cv_mse"] <= best["cv_mse"] + best["se"]),
                  key=lambda r: (r["size"], r["cv_mse"]))
     out["chosen"], out["chosen_1se"] = best["params"], one_se["params"]
-    out["on_edge"] = sorted(k for k, v in best["params"].items()
-                            if len(CV_GRID[family][k]) > 2 and v in (CV_GRID[family][k][0], CV_GRID[family][k][-1]))
+    # the screen binds if no admissible config has more trees or more depth
+    out["at_screen_boundary"] = not any(
+        c["max_depth"] > best["params"]["max_depth"]
+        or c.get("n_estimators", 1) > best["params"].get("n_estimators", 1) for c in configs)
+    out["on_edge"] = sorted(k for k in OTHER_GRID[family] if len(OTHER_GRID[family][k]) > 2
+                            and best["params"][k] in (OTHER_GRID[family][k][0], OTHER_GRID[family][k][-1]))
     _save(name, out)
     print(f"{name}: chosen {best['params']} (MSE {best['cv_mse']:.4g}); 1-SE {one_se['params']}; "
-          f"on grid edge: {out['on_edge'] or 'none'}", flush=True)
+          f"largest admissible: {out['at_screen_boundary']}; other grid edge: {out['on_edge'] or 'none'}",
+          flush=True)
     return out
 
 
@@ -375,12 +460,19 @@ def build_map(family, variant, X, ybar, seed, k, params=None):
 
 def check_map(tm, X, ybar):
     """Standard fit: the rebuilt map must reproduce the library's predictions."""
-    err = float(np.abs(tm.predict(X, ybar[tm.rows]) - tm.model.predict(X)).max())
-    # rf, gbm: exact (~1e-14). lineardt: ~1e-4, and the rebuilt leaves are the
-    # MORE accurate least squares (lower SSE in 7 of 8 leaves on redraw 0;
-    # linear-tree's own fit is the less precise one), so its tolerance is 1e-3.
-    tol = 1e-3 if tm.family == "lineardt" else 1e-6
-    assert err < tol, f"{tm.family}: rebuilt map disagrees with the library by {err:.2e}"
+    ours, lib = tm.predict(X, ybar[tm.rows]), tm.model.predict(X)
+    err = float(np.abs(ours - lib).max())
+    if tm.family != "lineardt":
+        assert err < 1e-6, f"{tm.family}: rebuilt map disagrees with the library by {err:.2e}"
+        return err      # rf, gbm: exact (~1e-14)
+    # lineardt: same routing, but linear-tree fits its leaves in float32 (~1e-4
+    # to 1e-3 apart, more with small leaves). The rebuilt leaves are exact least
+    # squares, so check (a) agreement relative to the labels' scale and (b) that
+    # the rebuilt fit is no worse than the library's.
+    rel = err / float(np.std(ybar))
+    sse_ours, sse_lib = float(np.sum((ours - ybar) ** 2)), float(np.sum((lib - ybar) ** 2))
+    assert rel < 1e-3 and sse_ours <= sse_lib * (1 + 1e-9), \
+        f"lineardt: rebuilt map off by {err:.2e} ({rel:.1e} of sd(y)); SSE {sse_ours:.6g} vs {sse_lib:.6g}"
     return err
 
 
@@ -410,10 +502,28 @@ def run(args):
     X = md.X_train
     n = len(X)
     ystar, truth = arm_truth(args.arm, inst, md)
-    cv_name = f"trees_cv_{args.family}_{args.variant}_{args.arm}.json"
-    if args.stage == "cv":
+    cv_name = f"trees_hpcv_{args.family}_{args.variant}_{args.arm}.json"
+    screen = f"trees_screen_{args.family}"          # the reactor's screen, on arm ode
+    if args.stage in ("screen", "cv"):
         y = ystar + sigma * np.random.default_rng([args.seed, CV_DRAW]).standard_normal(n)
-        cv_trees(args.family, args.variant, X, y, args.seed, cv_name)
+    if args.stage == "screen":
+        scosts = cost_vectors("paper", SCREEN_COSTS, inst)
+
+        def fit_map(p):
+            return TreeMap(args.family, fit_family(args.family, X, y, args.seed, p), X, np.arange(n))
+
+        def solve(tm, g, j):
+            m, u, x = _master(inst, lb, ub)
+            m.Params.TimeLimit = SCREEN_LIMIT
+            f, t = tm.embed(m, x, lb, ub, y[tm.rows], need_norm=g > 0)
+            m.addConstr((f - g * SCREEN_R * sigma * t if g > 0 else f) >= PRODUCT_FLOOR)
+            return _solve(m, u, x, scosts[j], lb, ub)
+        for d in args.depths or SIZE_GRID[args.family]["max_depth"]:
+            screen_sizes(args.family, d, fit_map, solve, f"{screen}_d{d}.json")
+        return
+    if args.stage == "cv":
+        cv_trees(args.family, args.variant, X, y, args.seed, cv_name,
+                 admissible_configs(args.family, screen))
         return
     params = OVALLE[args.family] if args.hp == "ovalle" else load_params(cv_name)
     last = args.first + args.n_redraws
@@ -541,8 +651,10 @@ if __name__ == "__main__":
     ap.add_argument("--n-draws", type=int, default=200)
     ap.add_argument("--n-sample", type=int, default=20000)
     ap.add_argument("--eps", type=float, default=0.1)
-    ap.add_argument("--stage", choices=["run", "cv"], default="run",
-                    help="cv: choose the hyperparameters (one per family x variant x arm)")
+    ap.add_argument("--stage", choices=["run", "screen", "cv"], default="run",
+                    help="screen: the MIO screen of the size grid (arm ode); cv: choose the "
+                         "hyperparameters among the admissible (one per family x variant x arm)")
+    ap.add_argument("--depths", type=int, nargs="*", default=None, help="screen: these depths only")
     ap.add_argument("--hp", choices=["ovalle", "cv"], default="ovalle",
                     help="ovalle: their fixed settings; cv: the CV choice (tags _cv)")
     run(ap.parse_args())

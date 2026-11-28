@@ -86,7 +86,8 @@ class MLPModel:
         self.U = scale(X, lb, ub)
         self.n, self.d = self.U.shape
         self.mu, self.sd = float(np.mean(ybar)), float(np.std(ybar))
-        self.sizes = [self.d, *hidden, 1]
+        self.hidden = tuple(hidden)
+        self.sizes = [self.d, *self.hidden, 1]
         self.shapes = []
         for a, b in zip(self.sizes[:-1], self.sizes[1:]):
             self.shapes += [(a, b), (b,)]
@@ -170,7 +171,7 @@ class MLPModel:
     def cold_fit(self, ybar, seed):
         """sklearn's fit (probe_rc_ridge's settings), polished to GTOL: theta0."""
         from sklearn.neural_network import MLPRegressor
-        net = MLPRegressor(hidden_layer_sizes=NET_HIDDEN, activation="relu",
+        net = MLPRegressor(hidden_layer_sizes=self.hidden, activation="relu",
                            solver="lbfgs", alpha=self.alpha, max_iter=2000,
                            random_state=seed)
         net.fit(self.U, (ybar - self.mu) / self.sd)
@@ -1352,6 +1353,135 @@ def stage_cv_alpha(args):
                             "labels": "md.y_train", "rule": "argmin CV MSE"})
 
 
+# --------------------------------------------------------------------------
+# Architecture by MIO screen + CV (shared with probe_wfp)
+# --------------------------------------------------------------------------
+# The range covers Ovalle et al. ((32, 32) on the reactor, 3 x 64 on WFP) and
+# Maragno et al. (OptiCL's default (10,), (20,), (50,), (100,); their WFP
+# picked (50,); their gastric grid (5,), (10,), (20,), (10, 5), (20, 5)).
+NN_ARCHS = [(5,), (10,), (20,), (50,), (100,), (10, 5), (20, 5), (32, 32), (64, 64), (64, 64, 64)]
+NN_SCREEN_COPIES = 5      # FO-CP's master after 4 cuts: theta0 and 4 refits on ybar + e
+
+
+def arch_tag(hidden):
+    return "x".join(str(h) for h in hidden)
+
+
+def parse_arch(s):
+    return tuple(int(v) for v in s.split("x"))
+
+
+def screen_net(hidden, make_model, y, sigma, solve, name, seed=0):
+    """MIO screen of one architecture (the trees' rule, probe_rc_trees): fit at
+    alpha = 1 on the pilot labels y, then the nominal (theta0 alone) and the FO-CP
+    master with NN_SCREEN_COPIES copies must solve to optimality within
+    SCREEN_LIMIT s on each of the first SCREEN_COSTS cost vectors.
+    solve(model, thetas, j) -> _solve's dict."""
+    from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT
+    t0 = time.time()
+    model = make_model(hidden, 1.0)
+    th0, _ = model.cold_fit(y, seed=seed)
+    thetas = [th0]
+    for i in range(NN_SCREEN_COPIES - 1):
+        e = sigma * np.random.default_rng([seed, 9999, 17, i]).standard_normal(len(y))
+        thetas.append(model.train(y + e, th0)[0])
+    times, status = [], []
+    for j in range(SCREEN_COSTS):
+        for c in (1, NN_SCREEN_COPIES):
+            res = solve(model, thetas[:c], j)
+            times.append(res["time_s"])
+            status.append(res["status"])
+            if res["status"] != GRB.OPTIMAL or res["time_s"] > SCREEN_LIMIT:
+                break
+        if status[-1] != GRB.OPTIMAL or times[-1] > SCREEN_LIMIT:
+            break
+    ok = (len(times) == 2 * SCREEN_COSTS and all(s == GRB.OPTIMAL for s in status)
+          and max(times) <= SCREEN_LIMIT)
+    out = {"hidden": list(hidden), "ok": bool(ok), "n_params": int(model.p),
+           "n_relu": int(sum(hidden)), "max_time": max(times), "median_time": float(np.median(times)),
+           "status": status, "copies": NN_SCREEN_COPIES, "limit_s": SCREEN_LIMIT,
+           "costs": SCREEN_COSTS, "wall_s": time.time() - t0}
+    _save(name, out)
+    print(f"{name}: {'ok' if ok else 'OUT'} ({sum(hidden)} ReLUs), max {max(times):.1f}s, "
+          f"median {np.median(times):.1f}s", flush=True)
+    return out
+
+
+def cv_net(hidden, make_model, X, y, alphas, name):
+    """5-fold CV of one architecture over alphas (the folds and seeds of
+    stage_cv_alpha, so (32, 32) reproduces it). Resumable per alpha."""
+    path = os.path.join(OUT_DIR, name)
+    out = json.load(open(path)) if os.path.exists(path) else {"rows": []}
+    out.update(hidden=list(hidden), folds=5)
+    done = {r["alpha"] for r in out["rows"]}
+    folds = np.array_split(np.random.default_rng(2026).permutation(len(y)), 5)
+    for a in alphas:
+        if a in done:
+            continue
+        t0, mse = time.time(), []
+        for f, te in enumerate(folds):
+            tr = np.setdiff1d(np.arange(len(y)), te)
+            m = make_model(hidden, a, X[tr], y[tr])
+            th, _ = m.cold_fit(y[tr], seed=f)
+            mse.append(float(np.mean((m.predict(X[te], th) - y[te]) ** 2)))
+        out["rows"].append({"alpha": a, "cv_mse": float(np.mean(mse)), "fold_mse": mse,
+                            "cv_se": float(np.std(mse, ddof=1) / np.sqrt(5)), "time_s": time.time() - t0})
+        _save(name, out)
+        print(f"{name} alpha {a:g}: CV MSE {np.mean(mse):.5g} ({time.time() - t0:.0f}s)", flush=True)
+    return out
+
+
+def chosen_net(prefix):
+    """(hidden, alpha, table): argmin CV MSE over the admissible architectures."""
+    import glob
+    ok = {tuple(json.load(open(p))["hidden"]) for p in glob.glob(os.path.join(OUT_DIR, f"{prefix}_screen_*.json"))
+          if json.load(open(p))["ok"]}
+    rows = []
+    for p in glob.glob(os.path.join(OUT_DIR, f"{prefix}_cv_*.json")):
+        f = json.load(open(p))
+        if tuple(f["hidden"]) in ok:
+            rows += [dict(r, hidden=tuple(f["hidden"])) for r in f["rows"]]
+    if not rows:
+        raise SystemExit(f"no CV rows for admissible architectures under {prefix}")
+    best = min(rows, key=lambda r: r["cv_mse"])
+    return best["hidden"], best["alpha"], rows
+
+
+def stage_screen_net(args):
+    inst, md, sigma = setup()
+    lb, ub = inst.variable_lb, inst.variable_ub
+    from probe_rc_trees import SCREEN_COSTS, SCREEN_LIMIT
+    costs = cost_vectors("paper", SCREEN_COSTS, inst)
+
+    def make_model(hidden, alpha):
+        return MLPModel(md.X_train, lb, ub, md.y_train, alpha=alpha, hidden=hidden)
+
+    def solve(model, thetas, j):
+        m, u, x = _master(inst, lb, ub)
+        m.Params.TimeLimit = SCREEN_LIMIT
+        for th in thetas:
+            m.addConstr(model.gurobi_out(m, u, th) >= PRODUCT_FLOOR)
+        return _solve(m, u, x, costs[j], lb, ub)
+    hidden = parse_arch(args.arch)
+    screen_net(hidden, make_model, md.y_train, sigma, solve, f"net_screen_{arch_tag(hidden)}.json")
+
+
+def stage_cv_net(args):
+    """The reactor network's architecture and alpha: CV on md.y_train (the labels
+    stage_cv_alpha used), over CV_ALPHAS, for an architecture that passed the screen."""
+    inst, md, sigma = setup()
+    lb, ub = inst.variable_lb, inst.variable_ub
+    hidden = parse_arch(args.arch)
+    sp = os.path.join(OUT_DIR, f"net_screen_{arch_tag(hidden)}.json")
+    if not (os.path.exists(sp) and json.load(open(sp))["ok"]):
+        print(f"{arch_tag(hidden)} did not pass the MIO screen (or has not run): no CV")
+        return
+
+    def make_model(h, a, X, y):
+        return MLPModel(X, lb, ub, y, alpha=a, hidden=h)
+    cv_net(hidden, make_model, md.X_train, md.y_train, CV_ALPHAS, f"net_cv_{arch_tag(hidden)}.json")
+
+
 def _save(name, obj):
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(os.path.join(OUT_DIR, name), "w") as fh:
@@ -1362,7 +1492,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", required=True, choices=["f0_affine", "f0_grad", "f0_dir", "cv_alpha", "f1", "f0_loop",
                              "truth_net", "radius_c", "f2", "radius_refine", "timing", "f2_base",
-                             "f2_extra", "frozen_prep"])
+                             "f2_extra", "frozen_prep", "screen_net", "cv_net"])
+    ap.add_argument("--arch", default="32x32", help="screen_net, cv_net: hidden sizes, e.g. 64x64x64")
     ap.add_argument("--alpha", type=float, default=None,
                     help="network L2 penalty (f1 default: the CV choice; else NET_ALPHA)")
     ap.add_argument("--threads", type=int, default=1, help="torch threads (f1)")
@@ -1402,4 +1533,5 @@ if __name__ == "__main__":
      "truth_net": stage_truth_net, "radius_c": stage_radius_c, "f2": stage_f2,
      "radius_refine": stage_radius_refine, "timing": stage_timing,
      "f2_base": stage_f2_base, "f2_extra": stage_f2_base,
-     "frozen_prep": stage_frozen_prep}[args.stage](args)
+     "frozen_prep": stage_frozen_prep, "screen_net": stage_screen_net,
+     "cv_net": stage_cv_net}[args.stage](args)

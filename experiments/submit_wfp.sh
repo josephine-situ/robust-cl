@@ -18,8 +18,12 @@
 #               family {lineardt, rf, gbm}[T / 20] x variant {standard, honest}
 #               [(T / 10) % 2] x chunk T % 10 of 10 redraws; HP=cv uses the tree_cv
 #               choice (tags _cv), HP=ovalle (default) Ovalle et al.'s settings
-#   STAGE=tree_cv sbatch --array=0-5 -J wfp-tcv ...  the trees' hyperparameters by
-#               CV: family FAMS[T / 2] x variant VARS[T % 2]
+#   STAGE=tree_screen sbatch --array=0-18 ...  the trees' MIO screen, one (family,
+#               depth) per task (the list in the case below)
+#   STAGE=tree_cv sbatch --array=0-5 --dependency=afterok:<tree_screen> ...  the
+#               trees' hyperparameters by CV over the admissible configs:
+#               family FAMS[T / 2] x variant VARS[T % 2]
+#   Networks: experiments/submit_net_cv.sh (INSTANCE=wfp)
 #   STAGE=focp  sbatch --array=0-99 -J wfp-focp --dependency=afterok:<cv job> ...
 #               FO-CP and its network baselines, redraw T
 # mit_preemptable with --requeue: fits are stored, rows and FO-CP cuts resume.
@@ -39,7 +43,7 @@ export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 
 T="${SLURM_ARRAY_TASK_ID:-0}"
-case "${STAGE:?set STAGE=cv|tree_cv|trees|focp}" in
+case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp}" in
   cv)
     ALPHAS=(0.01 0.1 0.3 1 3 10)
     python experiments/probe_wfp.py --stage cv --alpha "${ALPHAS[$T]}" ;;
@@ -47,6 +51,11 @@ case "${STAGE:?set STAGE=cv|tree_cv|trees|focp}" in
     FAMS=(lineardt rf gbm); VARS=(standard honest)
     python experiments/probe_wfp.py --stage trees --family "${FAMS[$(( T / 20 ))]}" \
         --variant "${VARS[$(( (T / 10) % 2 ))]}" --hp "${HP:-ovalle}" --first $(( 10 * (T % 10) )) --n-redraws 10 ;;
+  tree_screen)
+    PAIRS=(rf:2 rf:3 rf:4 rf:5 rf:6 rf:8 gbm:2 gbm:3 gbm:4 gbm:5 gbm:6 gbm:8
+           lineardt:1 lineardt:2 lineardt:3 lineardt:4 lineardt:5 lineardt:6 lineardt:8)
+    P=${PAIRS[$T]}
+    python experiments/probe_wfp.py --stage tree_screen --family "${P%%:*}" --depths "${P##*:}" ;;
   tree_cv)
     FAMS=(lineardt rf gbm); VARS=(standard honest)
     python experiments/probe_wfp.py --stage tree_cv --family "${FAMS[$(( T / 2 ))]}" --variant "${VARS[$(( T % 2 ))]}" ;;
