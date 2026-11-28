@@ -63,10 +63,65 @@ from probe_rc_ridge import (CAL_FRAC, CONF_ALPHAS, FRONTIER_MARGIN, OUT_DIR,  # 
 from probe_focp import (MLPModel, _master, _solve, arm_truth, width_net)  # noqa: E402
 from src.data.dma_mr import PRODUCT_FLOOR  # noqa: E402
 from src.methods.cmicl import conformal_quantile  # noqa: E402
-from src.models.embed import _embed_leaves, _extract_tree_structure  # noqa: E402
+from src.models.embed import SPLIT_EPS, _embed_leaves  # noqa: E402
 
 RC_GRID = [0.5, 0.75, 1.0, 1.25, 1.5]
-LDT_EPS = 1e-6        # strict side of a LinearDT split (x > threshold), relative
+LDT_EPS = 1e-6        # band on each side of a LinearDT split, relative to the span
+
+
+# --------------------------------------------------------------------------
+# Split edges that survive the libraries' float32 routing
+# --------------------------------------------------------------------------
+# sklearn and linear-tree cast x to float32 and send float32(x) <= thr left. The
+# shared embedding (src/models/embed.py) bands each split by +/- SPLIT_EPS = 1e-5,
+# sized for scaled features; the reactor's trees split on raw inputs (450-1500 K,
+# pressures to 1350), where float32's spacing is ~6e-5, so the MIP's x = thr + 1e-5
+# rounds back onto thr and the library routes it LEFT. Measured 2026-11-28: 40-60%
+# of RF and GBM nominal solutions (Ovalle et al.'s settings) misrouted in 1-3 trees,
+# up to 5 units of product below the floor. So the right edge is at least the first
+# float32 above thr, and the left edge at most the last float32 at or below thr.
+# Second, SPLIT_EPS is in SCALED units (embed.py's note): the reactor master's
+# variables are u in [-1, 1] with x = lb + (ub - lb)(u + 1)/2, and Gurobi's 1e-6
+# tolerance on u is up to 5e-4 in x (one residual case: x one float32 step,
+# 6e-5, inside the excluded band). So the band is SPLIT_EPS times the half-span
+# of the feature, about 5e-3 on the reactor's temperatures.
+def _f32_above(thr):
+    r = np.float32(thr)
+    if float(r) <= thr:
+        r = np.nextafter(r, np.float32(np.inf))
+    return float(r)
+
+
+def _f32_at_or_below(thr):
+    v = np.float32(thr)
+    if float(v) > thr:
+        v = np.nextafter(v, np.float32(-np.inf))
+    return float(v)
+
+
+def _tree_leaves(tr, half_span):
+    """Leaf boxes of an sklearn tree, as src.models.embed._extract_tree_structure
+    (no data clamp) but with float32-safe split edges and a band of SPLIT_EPS in
+    scaled units (half_span: (ub - lb) / 2 per feature)."""
+    band = SPLIT_EPS * np.maximum(np.asarray(half_span, float), 1.0)
+    t = tr.tree_
+    leaves = []
+
+    def rec(node, lo, hi):
+        if t.children_left[node] == t.children_right[node]:
+            leaves.append({"id": node, "value": t.value[node].flatten()[0],
+                           "bounds_lower": lo.copy(), "bounds_upper": hi.copy()})
+            return
+        f, thr = t.feature[node], float(t.threshold[node])
+        hl = hi.copy()
+        hl[f] = min(hl[f], thr - band[f], _f32_at_or_below(thr))
+        rec(t.children_left[node], lo, hl)
+        lr = lo.copy()
+        lr[f] = max(lr[f], thr + band[f], _f32_above(thr))
+        rec(t.children_right[node], lr, hi)
+
+    rec(0, np.full(t.n_features, -np.inf), np.full(t.n_features, np.inf))
+    return leaves
 
 
 # --------------------------------------------------------------------------
@@ -372,7 +427,7 @@ class TreeMap:
         cols, coef = [self.c0], [float(self.c0 @ yR)]
         zs = []
         for i, (tr, amap) in enumerate(zip(self.trees, self.A)):
-            leaves = _extract_tree_structure(tr)
+            leaves = _tree_leaves(tr, 0.5 * (np.asarray(ub) - np.asarray(lb)))
             _embed_leaves(m, leaves, x, lb, ub, name_prefix=f"{prefix}{i}")
             m.update()
             for l, leaf in enumerate(leaves):
@@ -406,10 +461,11 @@ class TreeMap:
         preds, lo, hi = [], [], []
         for l, lf in enumerate(self.leaves):
             for f_, side, thr in lf["thr"]:
-                if side == "L":   # x <= thr when z = 1
-                    m.addConstr(x[f_] <= thr + (ub[f_] - thr) * (1 - z[l]))
-                else:             # x >= thr + eps when z = 1
-                    e = thr + LDT_EPS * span[f_]
+                if side == "L":   # float32(x) <= thr when z = 1 (see _f32_above)
+                    e = min(thr - LDT_EPS * span[f_], _f32_at_or_below(thr))
+                    m.addConstr(x[f_] <= e + (ub[f_] - e) * (1 - z[l]))
+                else:             # float32(x) > thr when z = 1
+                    e = max(thr + LDT_EPS * span[f_], _f32_above(thr))
                     m.addConstr(x[f_] >= e - (e - lb[f_]) * (1 - z[l]))
             beta = lf["G"] @ yR                              # [intercept, coef]
             preds.append(beta)
