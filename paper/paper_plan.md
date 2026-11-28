@@ -50,9 +50,11 @@ From 2026-11-14 and earlier, still in force:
   **Ranges and an MIO screen (2026-11-28):** the grids cover what Ovalle et
   al. and Maragno et al. used (trees up to 500 × depth 8 for GBM, 100 × 8
   for RF, LinearDT depth ≤ 8; networks (5,) to 3 × 64), and a size or
-  architecture enters the CV only if the method's MIO solves to optimality
-  within 60 s on 5 cost vectors (the RC for trees; for the network, the
-  nominal and FO-CP's master with 5 copies). CV picks among the admissible.
+  architecture enters the CV only if the NOMINAL MIO solves to optimality
+  (or is proved infeasible) within 60 s on 5 cost vectors. Nominal only: the
+  model is fixed before, and independently of, the robust method, so every
+  method embeds the same model; each method's solve time (RC, FO-CP master,
+  C-MICL) is a reported result, not a filter. CV picks among the admissible.
 - Ovalle et al.'s 100 cost vectors, with the noise redrawn for each. Their
   feasibility rate is over cost vectors, our probability over the noise.
 - One model per comparison: each baseline embeds the same model as the
@@ -657,9 +659,9 @@ Proposed to DB, not adopted (open since 2026-11-16):
   random forest and gradient boosting, and the (32, 32) MLP. The tree
   families are affine in the labels once splits are fixed. Built (I6), run
   first at Ovalle et al.'s settings (15 trees, depth 5; job 30850123), now
-  with screened, CV-chosen settings: reactor screen 30867604, CV 30867605,
-  runs 30867606; WFP screen 30867607, CV 30867608 (runs to follow);
-  network architecture: reactor 30867609/30867611, WFP 30867613/30867614.
+  with screened, CV-chosen settings: reactor screen 30868608, CV 30868610,
+  runs 30868613; WFP screen 30868615, CV 30868617 (runs to follow);
+  network architecture: reactor 30868619/30868622, WFP 30868623/30868625.
   A first CV round on fixed caps (jobs 30864643-4) is superseded
   (`results/paper_a/prelim/superseded_cv1/`).
 

@@ -1084,3 +1084,14 @@ trees and for the network's architecture (until now fixed at (32, 32)):
   the cancelled round are in `results/paper_a/prelim/superseded_screen1/`. Already
   visible there: GBM at Ovalle et al.'s own size (15 trees, depth 5) misses the 60 s
   screen on the reactor's RC.
+- Screen on the NOMINAL problem only (2026-11-28, after review). Screening on the
+  robust solve would pick models by how fast our method solves them, and different
+  methods (RC, FO-CP's multi-copy master, C-MICL) would screen to different models,
+  breaking "one model per comparison". A practitioner picks a model they can
+  optimize over, then a robust method; the methods' solve times are results. The
+  nominal solve is far easier (GBM 15 trees × depth 5: 0.1 s nominal on the reactor
+  where the RC hit 60 s), so the CV may pick models whose robust solves hit the time
+  limit; the runs record it. Jobs (the robust-screen round is cancelled, in
+  `superseded_screen2/`): reactor trees screen 30868608, CV 30868610, runs 30868613;
+  WFP trees screen 30868615, CV 30868617; networks reactor 30868619/30868622, WFP
+  30868623/30868625.
