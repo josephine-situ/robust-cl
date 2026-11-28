@@ -60,5 +60,5 @@ case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp}" in
     FAMS=(lineardt rf gbm); VARS=(standard honest)
     python experiments/probe_wfp.py --stage tree_cv --family "${FAMS[$(( T / 2 ))]}" --variant "${VARS[$(( T % 2 ))]}" ;;
   focp)
-    python experiments/probe_wfp.py --stage focp --redraw "$T" --threads 1 --net "${NET:-fixed}" ;;
+    python experiments/probe_wfp.py --stage focp --redraw "$T" --threads 1 --net "${NET:-fixed}" ${REDO_CMICL:+--redo-cmicl} ;;
 esac

@@ -484,6 +484,11 @@ def stage_focp(args):
             add("margin", mg, net_master(shift=mg))
 
     # FO-CP loop (multistart separation), checkpointed per iteration
+    if args.redo_cmicl:     # drop C-MICL / conformal rows (they used the wrong h before the fix)
+        rec["rows"] = [r for r in rec["rows"] if r["kind"] not in ("cmicl", "conformal")]
+        rec.pop("done", None)
+        done.difference_update({d for d in list(done) if d[0] in ("cmicl", "conformal")})
+        st.save()
     if ("focp", 1.0) not in done:
         ck = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}_cuts.npz")
         loop = rec.setdefault("loop", {"iters": []})
@@ -539,8 +544,10 @@ def stage_focp(args):
     pos = {r: i for i, r in enumerate(w.rest)}
     tr_i, cal_i = np.array([pos[r] for r in w.train]), np.array([pos[r] for r in w.cal])
     if not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
-        hm = MLPModel(X[tr_i], w.lb, w.ub_s, ybar[tr_i], alpha=alpha)
-        hpath = os.path.join(OUT_DIR, f"wfp_fits_h80_r{k}_a{alpha:g}.npz")
+        # the same architecture as FO-CP's (one model per comparison); before
+        # 2026-11-28 this used the default (32, 32) and an untagged fit file
+        hm = MLPModel(X[tr_i], w.lb, w.ub_s, ybar[tr_i], alpha=alpha, hidden=hidden)
+        hpath = os.path.join(OUT_DIR, f"wfp_fits_h80_r{k}{sfx}_a{alpha:g}.npz")
         if os.path.exists(hpath):
             th_h = np.load(hpath)["th_h"]
         else:
@@ -616,6 +623,8 @@ if __name__ == "__main__":
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--trust-region", action="store_true", help="trees: OptiCL's convex hull")
     ap.add_argument("--depths", type=int, nargs="*", default=None, help="tree_screen: these depths only")
+    ap.add_argument("--redo-cmicl", action="store_true",
+                    help="focp: recompute the C-MICL and conformal rows (and nothing else)")
     ap.add_argument("--net", choices=["fixed", "cv"], default="fixed",
                     help="focp: fixed = (32, 32) at the wfp_cv_a* alpha; cv = screen + CV choice (wfp_net_*)")
     ap.add_argument("--arch", default="32x32", help="net_screen, net_cv: hidden sizes, e.g. 64x64x64")
