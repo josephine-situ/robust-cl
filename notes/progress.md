@@ -1113,8 +1113,11 @@ and against the truth (ODE, or WFP's true palatability).
   0.25 for LinearDT (RC up to 1.5 R); WFP at 0.03 to 0.13. Only a very large
   margin moves it (reactor margin 6 to 10: 0.5 to 0.8, at 13 to 31%). C-MICL does
   not reach 0.9 either (0.33 to 0.71). The trees' error at these settings is model
-  bias, which no label-noise protection covers. On WFP the nominal optimum is 7 to
-  8.5% below the true optimum: the optimizer exploits surrogate error.
+  bias, which no label-noise protection covers. On WFP the nominal diet costs 7 to
+  8.5% less than the true optimum (the cost is linear and known, not embedded):
+  minimizing cost pushes the solver into leaves where the tree overstates
+  palatability, so its solutions are almost all outside the true feasible set
+  (truth feasibility 0.03 to 0.08) and on its cheap side.
 - **The RC falls short of 0.9 even against the clean-label model for RF and GBM**
   (reactor at R: 0.73 to 0.80, honest RF 0.80), while LinearDT (32 leaves) gets
   0.88 standard and reaches 0.9 honest. Hypothesis to check: the simulated radius
