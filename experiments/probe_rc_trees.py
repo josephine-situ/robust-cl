@@ -469,10 +469,11 @@ def check_map(tm, X, ybar):
     # lineardt: same routing, but linear-tree fits its leaves in float32 (~1e-4
     # to 1e-3 apart, more with small leaves). The rebuilt leaves are exact least
     # squares, so check (a) agreement relative to the labels' scale and (b) that
-    # the rebuilt fit is no worse than the library's.
+    # the rebuilt fit is no worse than the library's (to 1e-6 relative: pinv drops
+    # near-zero singular values of ill-conditioned leaves, ~1e-7 of the SSE).
     rel = err / float(np.std(ybar))
     sse_ours, sse_lib = float(np.sum((ours - ybar) ** 2)), float(np.sum((lib - ybar) ** 2))
-    assert rel < 1e-3 and sse_ours <= sse_lib * (1 + 1e-9), \
+    assert rel < 1e-3 and sse_ours <= sse_lib * (1 + 1e-6), \
         f"lineardt: rebuilt map off by {err:.2e} ({rel:.1e} of sd(y)); SSE {sse_ours:.6g} vs {sse_lib:.6g}"
     return err
 
