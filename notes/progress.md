@@ -1050,3 +1050,29 @@ trees, depth 5) stay as an "as published" row.
 - Open for DB: a practitioner CVs on the same labels they fit. The pilot draw keeps
   the hyperparameters independent of each redraw's noise, as Theorem 1 needs;
   whether the guarantee should cover selection on the same labels is open.
+
+## 2026-11-28: Hyperparameter ranges with an MIO screen; network architecture too
+
+Revision of the entry above, at DB-meeting eve. The CV now has two steps, for the
+trees and for the network's architecture (until now fixed at (32, 32)):
+
+- Ranges cover what the two reference papers used. Ovalle et al.: one point per
+  family (15 trees, depth 5; LinearDT depth 5; (32, 32) on the reactor, 3 × 64 on
+  WFP). Maragno et al. (OptiCL grids; their WFP and gastric runs): RF 10–25 trees
+  depth 2–4, GBM 20 trees lr 0.01–0.2 depth 2–5 and 250–500 trees depth 5–8, CART
+  depth 3–10, MLP (5,) to (100,), (10, 5), (20, 5). Our grids: RF 10–100 trees ×
+  depth 2–8, GBM 15–500 × 2–8, LinearDT depth 1–8, networks (5,) to 3 × 64.
+- MIO screen: a size enters the CV only if the method's MIO solves to optimality
+  within 60 s on each of 5 cost vectors (trees: nominal and RC; network: nominal
+  and FO-CP's master with 5 copies). Then 5-fold CV, argmin, among the admissible.
+- First evidence: on the reactor, the network fits to the noise (CV MSE 4.37 at
+  (32, 32), α = 1, against σ² = 4); the first-round trees did not (LinearDT 7.1–8.1,
+  GBM 7.7–8.3, RF 15–21 at its cap). On WFP, LinearDT with 2% leaves at depth ≥ 6
+  has near-singular leaf regressions (CV MSE up to 1e6) and CV rejects it.
+- Fixed on the way: `MLPModel.cold_fit` used the default architecture whatever the
+  model's (harmless so far: everything was (32, 32)); the LinearDT map check is now
+  relative to sd(y) and requires our least squares to be no worse than linear-tree's.
+- Jobs: reactor trees screen 30867268, CV 30867269, runs 30867270; WFP trees screen
+  30867289, CV 30867290; network screen and CV: reactor 30867291, 30867292; WFP
+  30867293, 30867294. If the network CV moves off (32, 32), F2 and the WFP FO-CP
+  (job 30855040, at (32, 32)) need a rerun on the chosen architecture.

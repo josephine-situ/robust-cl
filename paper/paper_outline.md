@@ -234,7 +234,9 @@ Written so that a reader can implement the method from this section alone.
   0. Fix the model before looking at the labels: class, architecture and
      hyperparameters. In the experiments the hyperparameters come from
      5-fold CV on one pilot noise draw, as a practitioner would choose
-     them, and stay fixed across the redraws (network α, tree grids);
+     them, over ranges that cover Ovalle et al.'s and Maragno et al.'s and
+     restricted to sizes whose MIO solves in reasonable time (60 s to
+     optimality on 5 cost vectors), and stay fixed across the redraws;
      Ovalle et al.'s fixed settings appear only as an "as published" row.
      **[open: a practitioner CVs on the very labels they fit; whether the
      guarantee must cover that selection]** For a

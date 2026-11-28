@@ -47,6 +47,12 @@ From 2026-11-14 and earlier, still in force:
   network's α (done) and now the tree families' grids (`probe_rc_trees.py
   --stage cv`). We do not copy Ovalle et al.'s fixed settings (they did not
   copy OptiCL's either); their settings stay as an "as published" row.
+  **Ranges and an MIO screen (2026-11-28):** the grids cover what Ovalle et
+  al. and Maragno et al. used (trees up to 500 × depth 8 for GBM, 100 × 8
+  for RF, LinearDT depth ≤ 8; networks (5,) to 3 × 64), and a size or
+  architecture enters the CV only if the method's MIO solves to optimality
+  within 60 s on 5 cost vectors (the RC for trees; for the network, the
+  nominal and FO-CP's master with 5 copies). CV picks among the admissible.
 - Ovalle et al.'s 100 cost vectors, with the noise redrawn for each. Their
   feasibility rate is over cost vectors, our probability over the noise.
 - One model per comparison: each baseline embeds the same model as the
@@ -651,9 +657,11 @@ Proposed to DB, not adopted (open since 2026-11-16):
   random forest and gradient boosting, and the (32, 32) MLP. The tree
   families are affine in the labels once splits are fixed. Built (I6), run
   first at Ovalle et al.'s settings (15 trees, depth 5; job 30850123), now
-  with CV-chosen settings (CV jobs 30864643, WFP 30864644; runs 30865032, WFP 30865033). The CV
-  grids stop at an embeddable size (RF ≤ 50 trees, depth 8; GBM ≤ 200
-  trees, depth 5; LinearDT depth ≤ 6); a choice on a grid edge is flagged.
+  with screened, CV-chosen settings: reactor screen 30867268, CV 30867269,
+  runs 30867270; WFP screen 30867289, CV 30867290 (runs to follow);
+  network architecture: reactor 30867291/30867292, WFP 30867293/30867294.
+  A first CV round on fixed caps (jobs 30864643-4) is superseded
+  (`results/paper_a/prelim/superseded_cv1/`).
 
 ### Cubic ridge at a fixed cost (2026-11-14, local)
 
