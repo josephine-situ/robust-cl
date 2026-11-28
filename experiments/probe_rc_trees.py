@@ -106,7 +106,7 @@ OVALLE = {      # Ovalle et al.'s fixed settings ("as published"; --hp ovalle)
 #   2. 5-fold CV (--stage cv) over the admissible sizes x OTHER_GRID, argmin of
 #      the CV MSE (the rule used for the network's alpha).
 SIZE_GRID = {
-    "rf": dict(n_estimators=[10, 15, 25, 50, 100], max_depth=[2, 3, 4, 5, 6, 8]),
+    "rf": dict(n_estimators=[10, 15, 25, 50, 100, 250, 500], max_depth=[2, 3, 4, 5, 6, 8]),
     "gbm": dict(n_estimators=[15, 20, 50, 100, 250, 500], max_depth=[2, 3, 4, 5, 6, 8]),
     "lineardt": dict(max_depth=[1, 2, 3, 4, 5, 6, 8]),
 }
@@ -242,6 +242,8 @@ def cv_trees(family, variant, X, y, seed, name, configs):
     out["at_screen_boundary"] = not any(
         c["max_depth"] > best["params"]["max_depth"]
         or c.get("n_estimators", 1) > best["params"].get("n_estimators", 1) for c in configs)
+    # the size grid's own end (the range, not the screen, binds)
+    out["size_grid_edge"] = sorted(k for k, v in SIZE_GRID[family].items() if best["params"][k] == max(v))
     out["on_edge"] = sorted(k for k in OTHER_GRID[family] if len(OTHER_GRID[family][k]) > 2
                             and best["params"][k] in (OTHER_GRID[family][k][0], OTHER_GRID[family][k][-1]))
     _save(name, out)
