@@ -2,8 +2,9 @@
 #SBATCH --job-name=wfp
 #SBATCH --mail-type=END,FAIL
 #SBATCH --mail-user=jositu@mit.edu
-#SBATCH --partition=mit_normal
-#SBATCH --time=12:00:00
+#SBATCH --partition=mit_preemptable
+#SBATCH --requeue
+#SBATCH --time=2-00:00:00
 #SBATCH --mem=8G
 #SBATCH --cpus-per-task=1
 #SBATCH --output=logs/wfp_%x_%A_%a.out
@@ -11,14 +12,16 @@
 
 # WFP on Ovalle et al.'s design (experiments/probe_wfp.py). One script, three
 # stages, chosen by STAGE (pass the array range on the command line):
-#   STAGE=cv    sbatch --array=0-5  -J wfp-cv    experiments/submit_wfp.sh
+#   STAGE=cv    sbatch --array=0-5  -J wfp-cv -p mit_quicktest -t 15:00 experiments/submit_wfp.sh
 #               the network's L2 penalty, one alpha per task (CV_ALPHAS)
 #   STAGE=trees sbatch --array=0-59 -J wfp-trees experiments/submit_wfp.sh
 #               family {lineardt, rf, gbm}[T / 20] x variant {standard, honest}
 #               [(T / 10) % 2] x chunk T % 10 of 10 redraws
 #   STAGE=focp  sbatch --array=0-99 -J wfp-focp --dependency=afterok:<cv job> ...
 #               FO-CP and its network baselines, redraw T
-# mit_normal (non-preemptable; fits are stored, rows resumable). ONE thread.
+# mit_preemptable with --requeue: fits are stored, rows and FO-CP cuts resume.
+# (Jobs 30855038/40/45 were submitted to mit_normal and moved while pending;
+# CV ran on mit_quicktest, about a minute per alpha.) ONE thread.
 
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"

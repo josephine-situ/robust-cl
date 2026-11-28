@@ -2,7 +2,8 @@
 #SBATCH --job-name=rc-trees
 #SBATCH --mail-type=END,FAIL
 #SBATCH --mail-user=jositu@mit.edu
-#SBATCH --partition=mit_normal
+#SBATCH --partition=mit_preemptable
+#SBATCH --requeue
 #SBATCH --time=8:00:00
 #SBATCH --mem=6G
 #SBATCH --cpus-per-task=1
@@ -14,8 +15,9 @@
 # 3 families x 2 split variants x 2 SS1 arms x 10 chunks of 10 redraws.
 #   task T: chunk T % 10 (redraws 10c .. 10c+9); combo T / 10 over
 #   family {lineardt, rf, gbm} x variant {standard, honest} x arm {ode, net}
-# mit_normal (non-preemptable): a chunk takes under an hour, and the fits are
-# redone on restart, so an uninterrupted run keeps each redraw on one fit.
+# A chunk takes under an hour. Tree fits are seeded and deterministic, so a
+# restart refits the same trees and mit_preemptable with --requeue is safe
+# (the pending tasks of jobs 30850123 and 30852641 were moved there).
 # Resumable per redraw. ONE thread; torch is imported for arm net's truth.
 
 set -euo pipefail
