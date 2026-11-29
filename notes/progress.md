@@ -1256,7 +1256,9 @@ of the nominal objective. `experiments/summarize_wfp_focp.py`.
 
 Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 
-## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-29 early morning)
+## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-29 noon)
+
+Deck: `research-updates/2026-11-29/` (robust-cl only).
 
 **Method changes since the last meeting.** Surrogate hyperparameters are no longer
 Ovalle et al.'s fixed points: 5-fold CV on a pilot noise draw over ranges that
@@ -1279,11 +1281,11 @@ model per comparison, chosen before any robust method.
   trees' error is bias, which no label-noise protection covers. No tree
   family fits the reactor to the noise level even after CV (MSE 6.3 to 21
   against σ² = 4). At the CV settings LinearDT (final, reactor) says the same.
-  The RC on the CV-chosen reactor ensembles returns a solution in 1-3% (RF
-  honest) and 13-22% (GBM) of runs (RF standard still running). Their truth gap
-  is closeable: a constant margin reaches 0.9 against the truth at 13-20%
-  (Ovalle et al.'s settings: 2 of 8 cases, at 33-38%), against 1.3-6.8% for
-  the clean-label model.
+  The RC on the CV-chosen reactor ensembles returns a solution in 0-5% (RF
+  standard), 1-3% (RF honest) and 13-22% (GBM) of runs. GBM's and RF honest's
+  truth gap is closeable: a constant margin reaches 0.9 against the truth at
+  13-20% (Ovalle et al.'s settings: 2 of 8 cases, at 33-38%), against 1.3-6.8%
+  for the clean-label model. RF standard's is not (margin 6: 0.69-0.70).
 
 **Questions for DB.**
 1. Trees as the "bias dominates" example (label-noise protection is not enough),
@@ -1293,10 +1295,18 @@ model per comparison, chosen before any robust method.
    (it is a sup over cells), or report as the price of uniformity?
 4. CV picks large ensembles (GBM 500 trees, RF 50 x depth 8) whose RC hits the
    time limit (solution found in 4 to 44% of WFP runs, 13-22% of reactor GBM
-   runs, 1-3% of reactor RF honest runs; nominal solves in seconds). Report as the RC's limit (current plan), bring size into the
-   choice, or develop directed cuts (I6) for ensembles?
+   runs, 1-3% of reactor RF honest runs, 0-5% of RF standard; the nominal passes
+   the 60 s screen, reactor RF at 33-38 s median). Report as the RC's limit
+   (current plan), bring size into the choice, or develop directed cuts (I6) for
+   ensembles?
+5. Runs that hit the time limit: today an incumbent counts as a solution and
+   runs with none are dropped, with the solved fraction beside the rate. Count
+   unsolved runs as infeasible, report only optimal runs, or raise the limit for
+   the final experiments? (raised by JS, 2026-11-29)
+6. A practitioner tunes on the labels they fit; we CV on a separate pilot draw.
+   Should the guarantee cover selection on the same labels? (open since 11-28)
 
-## 2026-11-28: Reactor trees at the CV settings (LinearDT, GBM, RF honest final; RF standard running)
+## 2026-11-28: Reactor trees at the CV settings (final)
 
 Reactor SS1 (σ = 2, Ovalle et al.'s 100 costs, 100 redraws), surrogates at the
 CV-chosen settings (LinearDT depth 2-4 with 2% leaves, RF 100 × depth 8, GBM
@@ -1315,8 +1325,16 @@ CV-chosen settings (LinearDT depth 2-4 with 2% leaves, RF 100 × depth 8, GBM
   runs (120 s limit). The solved runs are clean-feasible and mostly
   truth-feasible, but they are a selected subset, so no feasibility or cost
   claim is made for the RC here (brief Q4).
-- **The CV-chosen ensembles' truth gap can be closed; Ovalle et al.'s mostly
-  cannot.** Nominal truth feasibility is GBM 0.14-0.30 and RF honest 0.68-0.76
+- **RF standard (final, 2026-11-29).** The RC returns a solution in 0-5% of
+  runs (none on the ODE arm, 3-5% on the network arm); the nominal itself takes
+  33-38 s (median) and hits the 120 s limit in 2-5% of runs. Unlike GBM and RF
+  honest, a constant margin does **not** close the truth gap: nominal truth
+  feasibility 0.59-0.65, and a margin of 6 flow units (20-22% of the range)
+  reaches only 0.69-0.70; the margin of 10 solves in 4-5% of runs. Split
+  conformal 0.65-0.72 against the truth at 19-20%. Against the clean-label
+  model the margin reaches 0.9 at 0.9-1.2%.
+- **GBM's and RF honest's truth gap can be closed; RF standard's and Ovalle
+  et al.'s mostly cannot.** Nominal truth feasibility is GBM 0.14-0.30 and RF honest 0.68-0.76
   (Ovalle et al.'s settings: 0.37-0.53). But a constant margin now reaches 0.9
   against the truth in every case: GBM at 13-16%, RF honest at 17-20%. At
   Ovalle et al.'s settings it reached 0.9 in 2 of 8 cases, at 33-38%. Against
@@ -1327,7 +1345,8 @@ CV-chosen settings (LinearDT depth 2-4 with 2% leaves, RF 100 × depth 8, GBM
   the example where label-noise protection is not enough.
 
 Jobs: 30887157 (tasks 0-15 LinearDT, done; 16-47 RF/GBM: 20 tasks hit the 8 h
-limit, resumed from their saved redraws as 30932641 with 12 h).
+limit, resumed from their saved redraws as 30932641 with 12 h; all done
+2026-11-29).
 
 ## 2026-11-28: WFP trees after the fix; the RC does not scale to the CV-chosen ensembles
 
