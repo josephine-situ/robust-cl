@@ -1314,6 +1314,34 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-29: WFP wrapper (W2): never reaches 0.9 against the truth
+
+OptiCL's wrapper on its own instance, with the network FO-CP embeds ((10, 5),
+α = 3, the screen + CV choice): P = 20 networks on bootstrap half samples,
+same master as FO-CP, 100 redraws, 3,600 s limit (job 30996678;
+`experiments/summarize_wrap.py`). Cost over each run's nominal, % of the
+nominal objective.
+
+| a | optimal | clean | truth | cost | solve, median (max) |
+|---|---|---|---|---|---|
+| 0 | 0.99 (1 proved infeasible) | 0.92 | 0.77 | 2.6% | 0.3 s (1.4) |
+| 0.05 | 1.00 | 0.83 | 0.65 | 2.1% | 0.7 s (1.8) |
+| 0.1 | 1.00 | 0.79 | 0.54 | 1.7% | 0.9 s (16) |
+| 0.5 | 1.00 | 0.31 | 0.16 | 0.2% | 8 s (190) |
+
+- **The reactor's ordering does not carry over.** On the reactor the wrapper
+  at a = 0 is the cheapest method at 0.9 against the truth; on WFP even
+  a = 0 stops at 0.77 against the truth (0.92 against the clean-label model,
+  at 2.5% interpolated). FO-CP reaches 0.95 against the truth at 4.2%, and
+  the hindsight-tuned margin reaches 0.9 at 3.9%. Bootstrap disagreement
+  between 20 networks fitted to half samples is smaller than the label-noise
+  error at the optimizer's chosen diet. At a = 0 the wrapper has no more
+  conservative setting with P = 20, which is W3's question (more models)
+  for both instances.
+- Every solve is optimal well inside the limit, so W2 needs no limit
+  decision. Redraw 66 at a = 0 is infeasible: no diet satisfies all 20
+  networks.
+
 ## 2026-11-29: No lead model; deck review notes
 
 - **Decision (JS):** no single lead model for the reactor. The RC is shown
