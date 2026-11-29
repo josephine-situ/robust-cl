@@ -87,11 +87,27 @@ Read: pp. 1–11, App. B, App. E.
 - The probability is "with respect to both the calibration data D_cal and
   the test point" (App. B.2): an exchangeable test point, not the optimizer's
   `x*`.
-- Two possible gaps, in the reading agent's judgment (verify before using):
+- Two gaps, confirmed on a second full read (2026-11-29):
   - Lemma 3.1 covers the noisy label but Theorem 4.1 is stated for
-    `h(x) = E[Y|X=x]`.
+    `h(x) = E[Y|X=x]`; the proof (App. B.2, p. 18) substitutes `h(x′)` for
+    `Y_{N+1}` citing Lemma 3.1, with no argument.
   - Lemma 3.1 needs Mondrian quantiles, but Sec. 4.1 pools one `q̂` (this
-    matches cmicl.py DIFFERENCES #8).
+    matches cmicl.py DIFFERENCES #8). Their reactor check: coverage 89.31% on
+    infeasible and 95.38% on feasible samples at α = 0.1 (App. E.1, p. 25).
+- **Score** (Sec. 4.1): `|ĥ(x) − y|/û(x)`, after Papadopoulos et al. 2002 [56].
+  Two-sided; only the binding side enters a one-sided constraint (App. C,
+  eqs. 13–14). The proof's last step (App. B.2, p. 18),
+  `P(h ∈ Y | F_N) ≥ P(h ∈ C | F_N)`, needs only the binding side, so a
+  one-sided score carries the same proof with a smaller `q̂`. The two-sided
+  score's coverage on the binding side is guaranteed only ≥ 1 − α; it is about
+  1 − α/2 only if misses split evenly between the sides (checked 2026-11-29).
+- **No constant-width (û ≡ 1) baseline**: plain `|Y − ĥ(X)|` appears only as a
+  generic example (Sec. 3.2). Baselines are nominal MICL and W-MICL only.
+- **Calibration set held fixed** across the 100 instances (Sec. 5): only the
+  cost vector varies.
+- Conformal-in-optimization work they cite: Lin, Delage and Chan 2024
+  (conformal inverse optimization) and Zhao et al. 2024 (conformal predictive
+  programming). Not Patel et al., Johnstone and Cox, or Sun et al.
 
 **Alcántara and Ruiz 2023** (*Appl. Math. Model.* 121:445–462). Read: full
 text (arXiv v1).

@@ -88,7 +88,7 @@ How the margins differ:
 | Method | Varies with `x` | Source of the margin | Models embedded | Rows used to fit |
 |---|---|---|---|---|
 | Constant margin | no | chosen by the user | 1 | all |
-| Split conformal | no | quantile of held-out absolute residuals | 1 | 80% |
+| Split conformal | no | quantile of held-out absolute residuals (to switch to one-sided `ĥ − y`, JS 2026-11-29: only `ĥ ≥ b` binds; C-MICL keeps its published two-sided score, one-sided as a variant) | 1 | 80% |
 | Wrapper | implicitly | disagreement of P bootstrapped models | P | all (resampled) |
 | C-MICL | yes | a second model fitted to the first one's residuals, scaled by a conformal quantile | 2 | 80% |
 | RC | yes | computed from the fitted model and training inputs | 1 | all |

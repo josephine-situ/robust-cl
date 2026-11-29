@@ -1279,6 +1279,15 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   4.4.1) has no default: on WFP it sweeps α ∈ {0, 0.1, 0.2, 0.5} and reports
   α = 0; on chemotherapy it uses 0.25. Our a = 0 is within their usage; the
   deck now shows a = 0.1 beside it (25-37% of runs at the time limit).
+- **Conformal scores are two-sided; the reactor binds one side.** Split
+  conformal and C-MICL take the quantile of |residual| (C-MICL's score,
+  Ovalle et al. Sec. 4.1), but only ĥ − q·u ≥ 50 binds. Their proof (App. B.2)
+  uses only the binding side, so a one-sided score keeps the ≥ 1 − α guarantee
+  with a smaller margin (about 1.28 vs 1.645 residual s.d. if residuals are
+  symmetric; the two-sided score guarantees only ≥ 1 − α on that side). Our
+  split-conformal rate (0.99-1.00 vs clean, 6.3-6.6%) is therefore conservative.
+  Next step (JS): one-sided split conformal as the default, one-sided C-MICL
+  as a variant beside the published version. Caveat added to the deck.
 
 ## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-29 noon)
 
