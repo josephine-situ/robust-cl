@@ -514,7 +514,8 @@ def stage_focp(args):
             best = ascend(model, x, ybar, SIGMA, R, theta0, starts, args.lam_rel, max_steps=20)
             worst = float(model.predict(x[None], best["theta"])[0])
             loop["iters"].append({"obj": float(cost @ x), "worst": worst, "master_s": res["time_s"],
-                                  "sep_s": time.time() - t1, "status": res["status"], "n_cuts": len(cuts)})
+                                  "sep_s": time.time() - t1, "status": res["status"], "n_cuts": len(cuts),
+                                  "starts": best["starts"]})
             print(f"focp r{k} iter {len(loop['iters'])}: obj {cost @ x:.2f} h "
                   f"{model.predict(x[None], theta0)[0]:.4f} worst {worst:.4f} "
                   f"(sep {time.time() - t1:.0f}s)", flush=True)
@@ -584,6 +585,90 @@ def stage_focp(args):
     _report(st.tag, k, rec)
 
 
+def stage_wrapper(args):
+    """W2 (paper_plan.md, "Wrapper reruns"): OptiCL's wrapper on WFP with the
+    network FO-CP embeds (the screen + CV choice, wfp_net_*): P = 20 networks
+    of that architecture and alpha, each a cold fit on a bootstrap half sample
+    of the rest rows, with replacement (Maragno et al., Sec. 4.4.1); at least
+    ceil((1 - a) P) of them >= T (indicator constraints; a plain conjunction at
+    a = 0), on the same master as FO-CP (no trust region). theta0 and the
+    clean-label fit come from stage focp's wfp_fits_*.npz and are never refit;
+    the bootstrap fits are stored once. Time limit --time-limit (default
+    3600 s), every incumbent logged."""
+    import torch
+    from probe_focp import WRAP_ALPHAS, WRAP_FRAC, WRAP_P, MLPModel, _incumbent_log, arch_tag, chosen_net
+    torch.set_num_threads(args.threads)
+    w = WFP()
+    hidden, alpha, _ = chosen_net("wfp_net")
+    sfx = f"_{arch_tag(hidden)}"
+    X = w.X_all[w.rest]
+    n = len(X)
+    k = args.redraw
+    ybar, ystar = labels(w, w.rest, args.seed, k)
+    cost = w.costs(k + 1)[k]
+    model = MLPModel(X, w.lb, w.ub_s, ybar, alpha=alpha, hidden=hidden)
+    fpath = os.path.join(OUT_DIR, f"wfp_fits_r{k}{sfx}_a{alpha:g}.npz")
+    if not os.path.exists(fpath):
+        raise SystemExit(f"{fpath} missing: run --stage focp --net cv first (fits are never refit)")
+    z = np.load(fpath)
+    theta0, th_clean = z["theta0"], z["th_clean"]
+    boot = [np.random.default_rng([args.seed, k, 3, p]).choice(n, int(round(WRAP_FRAC * n)), replace=True)
+            for p in range(WRAP_P)]
+    bms = [MLPModel(X[ix], w.lb, w.ub_s, ybar[ix], alpha=alpha, hidden=hidden) for ix in boot]
+    bpath = os.path.join(OUT_DIR, f"wfp_wrapfits_r{k}{sfx}_a{alpha:g}.npz")
+    if os.path.exists(bpath):
+        th_b = list(np.load(bpath)["th_b"])
+    else:
+        t0 = time.time()
+        th_b = [bm.cold_fit(ybar[ix], seed=1000 * k + p)[0] for p, (bm, ix) in enumerate(zip(bms, boot))]
+        np.savez(bpath, th_b=np.array(th_b))
+        print(f"wrapper r{k}: {WRAP_P} bootstrap fits in {(time.time() - t0) / 60:.1f} min", flush=True)
+    tl = float(args.time_limit)
+    st = Recorder(f"wfp_wrap_r{k}{sfx}_a{alpha:g}_tl{tl:g}",
+                  dict(redraw=k, alpha=alpha, hidden=list(hidden), sigma=SIGMA, T=T_PAL, n_rows=n,
+                       P=WRAP_P, boot_frac=WRAP_FRAC, time_limit=tl, design="ovalle"))
+    rec = st.run(k)
+    done = {r["param"] for r in rec["rows"]}
+    for a in WRAP_ALPHAS:
+        if a in done:
+            continue
+        need = int(np.ceil((1 - a) * WRAP_P - 1e-9))
+        m, x = w.master()
+        m.Params.TimeLimit = tl
+        u = w.u_of(x)
+        zv = m.addVars(WRAP_P, vtype=GRB.BINARY)
+        for p, (bm, th) in enumerate(zip(bms, th_b)):
+            if need == WRAP_P:
+                m.addConstr(bm.gurobi_out(m, u, th) >= T_PAL)
+            else:
+                m.addConstr((zv[p] == 1) >> (bm.gurobi_out(m, u, th) >= T_PAL))
+        if need < WRAP_P:
+            m.addConstr(zv.sum() >= need)
+        m.setObjective(gp.quicksum(float(cost[j]) * x[j] for j in range(w.d)), GRB.MINIMIZE)
+        cb, log = _incumbent_log(m)
+        t0 = time.time()
+        m.optimize(cb)
+        row = {"kind": "wrapper", "param": a, "need": need, "status": int(m.Status),
+               "time_s": time.time() - t0, "obj": float("nan"), "incumbents": log,
+               "bound": float(m.ObjBound) if m.SolCount > 0 else None,
+               "mip_gap": float(m.MIPGap) if m.SolCount > 0 else None}
+        if m.SolCount > 0:
+            xs = np.clip(np.array([v.X for v in x]), w.lb, w.ub)
+            row.update({"x": xs.tolist(), "obj": float(cost @ xs),
+                        "h": float(model.predict(xs[None], theta0)[0]),
+                        "clean": float(model.predict(xs[None], th_clean)[0]),
+                        "truth": float(w.truth(xs)[0]),
+                        "held": int(sum(bm.predict(xs[None], th)[0] >= T_PAL - 1e-6
+                                        for bm, th in zip(bms, th_b)))})
+        rec["rows"].append(row)
+        st.save()
+        print(f"wfp wrapper r{k} a={a}: status {row['status']} obj {row['obj']:.3f} gap {row['mip_gap']} "
+              f"clean {row.get('clean', float('nan')):.4f} truth {row.get('truth', float('nan')):.4f} "
+              f"({row['time_s']:.0f}s, {len(log)} incumbents)", flush=True)
+    rec["done"] = True
+    st.save()
+
+
 def _report(tag, k, rec):
     rows = {(r["kind"], r["param"]): r for r in rec["rows"]}
     nom = rows.get(("nominal", 0.0), {})
@@ -603,7 +688,7 @@ def _save(name, obj):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["trees", "tree_screen", "tree_cv", "cv", "net_screen", "net_cv", "focp"], required=True)
+    ap.add_argument("--stage", choices=["trees", "tree_screen", "tree_cv", "cv", "net_screen", "net_cv", "focp", "wrapper"], required=True)
     ap.add_argument("--hp", choices=["ovalle", "cv"], default="ovalle",
                     help="trees: Ovalle et al.'s fixed settings or the tree_cv choice (tags _cv)")
     ap.add_argument("--family", choices=["rf", "gbm", "lineardt"], default="rf")
@@ -619,6 +704,7 @@ if __name__ == "__main__":
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--lam-rel", type=float, default=None)
     ap.add_argument("--max-iter", type=int, default=20)
+    ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--trust-region", action="store_true", help="trees: OptiCL's convex hull")
@@ -630,4 +716,4 @@ if __name__ == "__main__":
     ap.add_argument("--arch", default="32x32", help="net_screen, net_cv: hidden sizes, e.g. 64x64x64")
     args = ap.parse_args()
     {"trees": stage_trees, "tree_screen": stage_tree_screen, "tree_cv": stage_tree_cv, "cv": stage_cv, "net_screen": stage_net_screen, "net_cv": stage_net_cv,
-     "focp": stage_focp}[args.stage](args)
+     "focp": stage_focp, "wrapper": stage_wrapper}[args.stage](args)

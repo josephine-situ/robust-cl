@@ -131,6 +131,12 @@ class MLPModel:
         with torch.no_grad():
             return self.pred_t(self.features_t(X), torch.tensor(theta)).numpy()
 
+    def lty_closed(self, theta_t):
+        """d(grad_theta L)/dy for loss_t, in closed form: -J' / (n sd), p x n."""
+        J = torch.func.vmap(torch.func.grad(lambda t, u: self.net_t(u[None], t)[0]),
+                            in_dims=(None, 0))(theta_t, self.U_t)
+        return -J.T / (self.n * self.sd)
+
     def train(self, y, theta_init):
         """T(y): L-BFGS-B from theta_init until the loss stops decreasing.
 
@@ -227,6 +233,14 @@ class RidgeModel:
 # --------------------------------------------------------------------------
 # I12: implicit gradient and projected ascent
 # --------------------------------------------------------------------------
+# S2 (paper_plan.md, "Speed-ups"): FOCP_LTY=closed computes the mixed derivative
+# of the network's loss in closed form, L_theta_y = -J' / (n sd) with J the
+# per-row output gradients (0.02 s against 0.95 s for autograd's jacrev; equal
+# to 5e-20 at scale 2e-4). Rounding differs, so it is opt-in until the paired
+# F2 check passes; the default keeps the autograd route.
+LTY = os.environ.get("FOCP_LTY", "autograd")
+
+
 class Sensitivity:
     """Everything at one theta that does not depend on lam or x: the Hessian's
     eigendecomposition and the mixed derivative L_theta_y (p x n)."""
@@ -236,8 +250,11 @@ class Sensitivity:
         y_t = torch.tensor(y)
         t0 = time.time()
         H = torch.func.hessian(lambda t: model.loss_t(t, y_t))(th)
-        gfun = torch.func.grad(lambda t, yy: model.loss_t(t, yy), argnums=0)
-        Lty = torch.func.jacrev(gfun, argnums=1)(th, y_t)        # p x n
+        if LTY == "closed" and hasattr(model, "lty_closed"):
+            Lty = model.lty_closed(th)                             # S2: p x n, closed form
+        else:
+            gfun = torch.func.grad(lambda t, yy: model.loss_t(t, yy), argnums=0)
+            Lty = torch.func.jacrev(gfun, argnums=1)(th, y_t)    # p x n
         self.w, self.Q = np.linalg.eigh(H.numpy())
         self.Lty = Lty.numpy()
         self.trace_p = float(np.trace(H.numpy())) / len(theta)
@@ -266,51 +283,92 @@ class Sensitivity:
         return -self.Lty.T @ V
 
 
+def _ascend_start(model, X, ybar, sigma, R, theta0, name, z0, lam_rel, sign,
+                  max_steps, halvings, min_gain):
+    """One start of ascend (module level, so a worker process can run it)."""
+    t_start = time.time()
+    z = np.array(z0, dtype=float)
+    if np.linalg.norm(z) == 0:
+        theta, info = theta0, {"ok": True}
+    else:
+        theta, info = model.train(ybar + sigma * z, theta0)
+    val = sign * float(model.predict(X, theta)[0])
+    path = [{"step": 0, "val": val, "norm_z": float(np.linalg.norm(z)),
+             "ok": info["ok"]}]
+    first_theta = theta
+    for step in range(1, max_steps + 1):
+        g = sign * sigma * Sensitivity(model, theta, ybar + sigma * z).dh_dy(X, lam_rel)[:, 0]
+        d = g / np.linalg.norm(g)
+        accepted = False
+        for ell in [np.inf] + [R / 2 ** j for j in range(halvings + 1)]:
+            zn = R * d if np.isinf(ell) else z + ell * d
+            nz = np.linalg.norm(zn)
+            if nz > R:
+                zn = zn * (R / nz)
+            tn, info = model.train(ybar + sigma * zn, theta)
+            if not info["ok"]:
+                continue
+            vn = sign * float(model.predict(X, tn)[0])
+            if vn >= val + min_gain * sigma:
+                z, theta, val, accepted = zn, tn, vn, True
+                if step == 1:
+                    first_theta = theta
+                path.append({"step": step, "ell": float(ell), "val": val,
+                             "norm_z": float(np.linalg.norm(z))})
+                break
+        if not accepted:
+            break
+    return {"start": name, "val": val, "z": z, "theta": theta, "path": path,
+            "first_theta": first_theta, "time_s": time.time() - t_start}
+
+
+# S1 (paper_plan.md, "Speed-ups"): ascend's starts in parallel, one process per
+# start at ONE torch thread (multi-threaded torch slowed retrains 33-120x on
+# some nodes). FOCP_WORKERS = 1 (default) runs them serially in this process.
+# Each start runs the same operations either way, so on one machine the result
+# is bit-identical; the best start is picked in the same order.
+WORKERS = int(os.environ.get("FOCP_WORKERS", "1"))
+_POOL = None
+
+
+def _worker_init():
+    torch.set_num_threads(1)
+    torch.set_default_dtype(torch.float64)
+
+
+def _pool(n):
+    global _POOL
+    if _POOL is None:
+        import multiprocessing as mp
+        from concurrent.futures import ProcessPoolExecutor
+        _POOL = ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn"),
+                                    initializer=_worker_init)
+    return _POOL
+
+
 def ascend(model, x, ybar, sigma, R, theta0, starts, lam_rel, sign=SIGN,
-           max_steps=20, halvings=5, min_gain=1e-3, log=None):
+           max_steps=20, halvings=5, min_gain=1e-3, log=None, workers=None):
     """Monotone projected gradient ascent of sign * h(x; T(ybar + sigma z)) over
     ||z|| <= R. Steps: z' = Proj(z + l d), l = inf (the jump R d), R, R/2, ...;
-    accept the first z' whose value beats the current by min_gain * sigma."""
+    accept the first z' whose value beats the current by min_gain * sigma.
+    Starts run in parallel when workers (default FOCP_WORKERS) > 1."""
     X = np.atleast_2d(x)
+    workers = WORKERS if workers is None else workers
+    common = (lam_rel, sign, max_steps, halvings, min_gain)
+    if workers > 1 and len(starts) > 1:
+        futs = [_pool(workers).submit(_ascend_start, model, X, ybar, sigma, R, theta0, name, z0, *common)
+                for name, z0 in starts]
+        recs = [f.result() for f in futs]
+    else:
+        recs = [_ascend_start(model, X, ybar, sigma, R, theta0, name, z0, *common)
+                for name, z0 in starts]
     best = None
-    for name, z0 in starts:
-        z = np.array(z0, dtype=float)
-        if np.linalg.norm(z) == 0:
-            theta, info = theta0, {"ok": True}
-        else:
-            theta, info = model.train(ybar + sigma * z, theta0)
-        val = sign * float(model.predict(X, theta)[0])
-        path = [{"step": 0, "val": val, "norm_z": float(np.linalg.norm(z)),
-                 "ok": info["ok"]}]
-        first_theta = theta
-        for step in range(1, max_steps + 1):
-            g = sign * sigma * Sensitivity(model, theta, ybar + sigma * z).dh_dy(X, lam_rel)[:, 0]
-            d = g / np.linalg.norm(g)
-            accepted = False
-            for ell in [np.inf] + [R / 2 ** j for j in range(halvings + 1)]:
-                zn = R * d if np.isinf(ell) else z + ell * d
-                nz = np.linalg.norm(zn)
-                if nz > R:
-                    zn = zn * (R / nz)
-                tn, info = model.train(ybar + sigma * zn, theta)
-                if not info["ok"]:
-                    continue
-                vn = sign * float(model.predict(X, tn)[0])
-                if vn >= val + min_gain * sigma:
-                    z, theta, val, accepted = zn, tn, vn, True
-                    if step == 1:
-                        first_theta = theta
-                    path.append({"step": step, "ell": float(ell), "val": val,
-                                 "norm_z": float(np.linalg.norm(z))})
-                    break
-            if not accepted:
-                break
-        rec = {"start": name, "val": val, "z": z, "theta": theta, "path": path,
-               "first_theta": first_theta}
+    for rec in recs:
         if log is not None:
             log(rec)
-        if best is None or val > best["val"]:
+        if best is None or rec["val"] > best["val"]:
             best = rec
+    best["starts"] = [[r["start"], r["val"], r["time_s"], len(r["path"]) - 1] for r in recs]
     return best
 
 
@@ -916,10 +974,11 @@ def stage_f2(args):
     tag = f"f2_{arm}_r{k}_a{alpha:g}"
     if args.r_scale is not None:
         tag += f"_s{args.r_scale:g}"
+    tag += args.suffix
     path = os.path.join(OUT_DIR, tag + ".json")
     res = json.load(open(path)) if os.path.exists(path) else {"variants": {}}
     res.update(arm=arm, redraw=k, alpha=alpha, R=R, tau=tau, obj_range=obj_range,
-               r_scale=args.r_scale)
+               r_scale=args.r_scale, workers=WORKERS, lty=LTY)
 
     def judge(x):
         return {"x": x.tolist(), "obj": float(cost @ x),
@@ -966,7 +1025,8 @@ def stage_f2(args):
             worst = float(model.predict(x[None], best["theta"])[0])
             it = {"master_s": t_master, "sep_s": time.time() - t1, "obj": float(cost @ x),
                   "h": float(model.predict(x[None], theta0)[0]), "worst": worst,
-                  "best_start": best["start"], "n_cuts": len(cuts), "master_status": st}
+                  "best_start": best["start"], "n_cuts": len(cuts), "master_status": st,
+                  "starts": best["starts"], "workers": WORKERS}
             v["iters"].append(it)
             print(f"{tag} {variant} iter {len(v['iters'])}: obj {it['obj']:.4f} h {it['h']:.3f} "
                   f"worst {worst:.3f} (master {t_master:.0f}s, sep {it['sep_s']:.0f}s)", flush=True)
@@ -981,6 +1041,7 @@ def stage_f2(args):
         v.setdefault("converged", False)
         if x is not None:
             v["final"] = judge(x)
+        if x is not None and not args.no_attack:
             t2 = time.time()
             starts = [("zero", np.zeros(model.n))]
             for j in range(args.attack_starts):
@@ -1286,6 +1347,95 @@ def stage_f2_base(args):
     _save(tag + ".json", res)
 
 
+def _incumbent_log(m):
+    """Solve m, recording (seconds, incumbent, bound) at every new incumbent, so
+    the result under any shorter time limit can be read off afterwards."""
+    log = []
+
+    def cb(model, where):
+        if where == GRB.Callback.MIPSOL:
+            log.append([model.cbGet(GRB.Callback.RUNTIME), model.cbGet(GRB.Callback.MIPSOL_OBJ),
+                        model.cbGet(GRB.Callback.MIPSOL_OBJBND)])
+    return cb, log
+
+
+def stage_f2_wrap(args):
+    """W1 (paper_plan.md, "Wrapper reruns"): the wrapper of stage f2_base at a
+    longer time limit (--time-limit, default 3600 s), on the SAME stored fits:
+    theta0 and the clean fits from fits_*.npz and the P = 20 bootstrap networks
+    from f2base_*_fits.npz (job 30532214). Nothing is refit: a missing fit file
+    is an error. Each row records every incumbent (time, objective, bound), the
+    final bound and gap, so the rate under any shorter limit can be read off.
+    Rows are saved as they finish (resumable under --requeue)."""
+    inst, md, sigma = setup()
+    alpha = chosen_alpha()
+    torch.set_num_threads(args.threads)
+    k, arm = args.redraw, args.arm
+    lb, ub = inst.variable_lb, inst.variable_ub
+    X = md.X_train
+    n = len(X)
+    for f in (f"fits_{arm}_r{k}_a{alpha:g}.npz", f"f2base_{arm}_r{k}_a{alpha:g}_fits.npz"):
+        if not os.path.exists(os.path.join(OUT_DIR, f)):
+            raise SystemExit(f"{f} missing: f2_wrap reuses stored fits and never refits")
+    ystar, truth = arm_truth(arm, inst, md)
+    ybar = ystar + sigma * np.random.default_rng([args.seed, k]).standard_normal(len(ystar))
+    cost = cost_vectors("paper", k + 1, inst)[k]
+    obj_range = float(np.abs(cost) @ (ub - lb))
+    model = MLPModel(X, lb, ub, ybar, alpha=alpha)
+    theta0, th_clean, th_cold = fits_for(model, arm, k, ybar, ystar)
+    boot = [np.random.default_rng([args.seed, k, 3, p]).choice(n, int(round(WRAP_FRAC * n)), replace=True)
+            for p in range(WRAP_P)]
+    bms = [MLPModel(X[ix], lb, ub, ybar[ix], alpha=alpha) for ix in boot]
+    th_b = list(np.load(os.path.join(OUT_DIR, f"f2base_{arm}_r{k}_a{alpha:g}_fits.npz"))["th_b"])
+    tl = float(args.time_limit)
+    tag = f"f2wrap_{arm}_r{k}_a{alpha:g}_tl{tl:g}"
+    path = os.path.join(OUT_DIR, tag + ".json")
+    res = json.load(open(path)) if os.path.exists(path) else {"rows": []}
+    res.update(arm=arm, redraw=k, alpha=alpha, obj_range=obj_range, sigma=sigma, time_limit=tl,
+               P=WRAP_P, boot_frac=WRAP_FRAC)
+    done = {r["param"] for r in res["rows"]}
+    for a in WRAP_ALPHAS:
+        if a in done:
+            continue
+        need = int(np.ceil((1 - a) * WRAP_P - 1e-9))
+        m, u, x = _master(inst, lb, ub)
+        m.Params.TimeLimit = tl
+        zv = m.addVars(WRAP_P, vtype=GRB.BINARY)
+        for p, (bm, th) in enumerate(zip(bms, th_b)):
+            if need == WRAP_P:
+                m.addConstr(bm.gurobi_out(m, u, th) >= PRODUCT_FLOOR)
+            else:
+                m.addConstr((zv[p] == 1) >> (bm.gurobi_out(m, u, th) >= PRODUCT_FLOOR))
+        if need < WRAP_P:
+            m.addConstr(zv.sum() >= need)
+        m.setObjective(gp.quicksum(float(cost[i]) * x[i] for i in range(len(lb))), GRB.MINIMIZE)
+        cb, log = _incumbent_log(m)
+        t0 = time.time()
+        m.optimize(cb)
+        row = {"kind": "wrapper", "param": a, "need": need, "status": int(m.Status),
+               "time_s": time.time() - t0, "obj": float("nan"), "incumbents": log,
+               "bound": float(m.ObjBound) if m.SolCount > 0 else None,
+               "mip_gap": float(m.MIPGap) if m.SolCount > 0 else None}
+        if m.SolCount > 0:
+            uu = np.clip(np.array([u[i].X for i in range(len(lb))]), -1, 1)
+            xs = lb + 0.5 * (ub - lb) * (uu + 1.0)
+            row.update({"x": xs.tolist(), "obj": float(cost @ xs),
+                        "h": float(model.predict(xs[None], theta0)[0]),
+                        "clean": float(model.predict(xs[None], th_clean)[0]),
+                        "clean_cold": float(model.predict(xs[None], th_cold)[0]),
+                        "truth": float(truth(xs)),
+                        "held": int(sum(bm.predict(xs[None], th)[0] >= PRODUCT_FLOOR - 1e-6
+                                        for bm, th in zip(bms, th_b)))})
+        res["rows"].append(row)
+        _save(tag + ".json", res)
+        print(f"{tag} wrapper a={a}: status {row['status']} obj {row['obj']:.4f} "
+              f"gap {row['mip_gap']} clean {row.get('clean', float('nan')):.3f} "
+              f"truth {row.get('truth', float('nan')):.3f} ({row['time_s']:.0f}s, "
+              f"{len(log)} incumbents)", flush=True)
+    res["done"] = True
+    _save(tag + ".json", res)
+
+
 def frozen_path(arm, alpha):
     return os.path.join(OUT_DIR, f"net_frozen_{arm}_a{alpha:g}_weights.npz")
 
@@ -1483,7 +1633,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", required=True, choices=["f0_affine", "f0_grad", "f0_dir", "cv_alpha", "f1", "f0_loop",
                              "truth_net", "radius_c", "f2", "radius_refine", "timing", "f2_base",
-                             "f2_extra", "frozen_prep", "screen_net", "cv_net"])
+                             "f2_extra", "frozen_prep", "screen_net", "cv_net", "f2_wrap"])
     ap.add_argument("--arch", default="32x32", help="screen_net, cv_net: hidden sizes, e.g. 64x64x64")
     ap.add_argument("--alpha", type=float, default=None,
                     help="network L2 penalty (f1 default: the CV choice; else NET_ALPHA)")
@@ -1505,6 +1655,9 @@ if __name__ == "__main__":
     ap.add_argument("--r-scale", type=float, default=None,
                     help="f2: radius = this x radius (c); tags the output _s<scale>")
     ap.add_argument("--variants", default="one,multi", help="f2: separations to run")
+    ap.add_argument("--time-limit", type=float, default=3600.0, help="f2_wrap: Gurobi limit, seconds")
+    ap.add_argument("--suffix", default="", help="f2: appended to the output tag (e.g. _fast)")
+    ap.add_argument("--no-attack", action="store_true", help="f2: skip the a posteriori attack")
     ap.add_argument("--redraw", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--R", type=float, default=None, help="radius, sigma units (f2 default: radius_c)")
@@ -1525,4 +1678,4 @@ if __name__ == "__main__":
      "radius_refine": stage_radius_refine, "timing": stage_timing,
      "f2_base": stage_f2_base, "f2_extra": stage_f2_base,
      "frozen_prep": stage_frozen_prep, "screen_net": stage_screen_net,
-     "cv_net": stage_cv_net}[args.stage](args)
+     "cv_net": stage_cv_net, "f2_wrap": stage_f2_wrap}[args.stage](args)
