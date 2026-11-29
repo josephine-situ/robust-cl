@@ -66,8 +66,10 @@ From 2026-11-14 and earlier, still in force:
 - Means with standard errors, no formal tests. Feasibility is over solved
   runs, with the fraction solved beside it.
 
-Open: the reactor's lead model, cubic ridge or the network (Results of job
-29141177).
+Decided 2026-11-29 (JS): no single lead model for the reactor. The RC is shown
+across model families affine in their labels (cubic ridge, trees, frozen
+network) and FO-CP across smooth models; this closes the lead-model question
+(Results of job 29141177).
 
 ## What the paper has to show
 

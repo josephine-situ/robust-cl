@@ -1256,6 +1256,30 @@ of the nominal objective. `experiments/summarize_wfp_focp.py`.
 
 Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 
+## 2026-11-29: No lead model; deck review notes
+
+- **Decision (JS):** no single lead model for the reactor. The RC is shown
+  across model families affine in their labels (cubic ridge, trees, frozen
+  network) and FO-CP across smooth models. Outline and plan updated.
+- **Caveats surfaced in review.** The RC and FO-CP use the true σ (2 on the
+  reactor, 0.05 on WFP); the recipe's step 1, σ from cross-validation
+  residuals, is not implemented yet. Split conformal and C-MICL size their
+  margins from residuals, so the comparison favours our methods on this point.
+  On the trees, √(CV MSE) = 2.5-4.6 against the true σ = 2, so an estimated σ
+  would also absorb part of the misfit (untested).
+- **Tree truth gap, restated over well-solved settings.** Counting only
+  settings solved in at least 90% of runs, the best truth feasibility any
+  method reaches on the reactor trees is 0.96-0.97 (GBM, CV settings, margin
+  10, 19-20%), 0.89 (RF honest, CV), 0.70-0.76 (RF standard, CV), 0.54-0.81
+  (LinearDT) and 0.60-0.80 (Ovalle et al.'s settings), almost always with a
+  large constant margin. So only GBM at the CV settings gets past 0.9 on fully
+  solved runs; RF honest's 17-20% (entry below) relies on margins solved in
+  53-89% of runs.
+- **Wrapper's violation limit.** OptiCL (Maragno et al. 2025, Sec. 3.1 and
+  4.4.1) has no default: on WFP it sweeps α ∈ {0, 0.1, 0.2, 0.5} and reports
+  α = 0; on chemotherapy it uses 0.25. Our a = 0 is within their usage; the
+  deck now shows a = 0.1 beside it (25-37% of runs at the time limit).
+
 ## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-29 noon)
 
 Deck: `research-updates/2026-11-29/` (robust-cl only).

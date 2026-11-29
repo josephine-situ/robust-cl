@@ -16,8 +16,10 @@ only, `paper.tex` untouched.
 - Semi-synthetic instances come first (Section 6.0): the reactor, WFP as
   regression with its closed-form truth, and semi-synthetic chemotherapy.
   Real chemotherapy data (6.3) comes last.
-- The reactor's lead model (network or cubic ridge) is **[open]**
-  (`paper_plan.md`, "Results of job 29141177").
+- No single lead model (JS, 2026-11-29): the paper shows the RC working across
+  model families (ridge, trees, frozen network) and FO-CP across smooth models,
+  rather than picking one model for the reactor. This replaces the open "lead
+  model" question below.
 - The abstract and contributions 1–4 still describe the RC alone. Rewrite
   them for two methods.
 
@@ -478,10 +480,11 @@ injected noise.
 - Reactor of Carrasco and Lima, as set up by Ovalle et al.: one learned
   constraint, ODE oracle, σ = 2. Chosen because the truth is integrated, not
   fitted, so the training noise can be redrawn and every decision judged exactly.
-- Model: **[open]** the RC's lead model is the network's last layer or cubic
-  ridge (`paper_plan.md`, "Results of job 29141177": the last-layer RC
-  reached 0.42 to 0.52 against the ODE, cubic ridge 0.95). FO-CP runs on
-  Ovalle et al.'s network trained end to end.
+- Models: no single lead model (decided 2026-11-29). The RC runs on several
+  families affine in their labels (cubic ridge, Ovalle et al.'s trees, the
+  frozen network); FO-CP runs on Ovalle et al.'s network trained end to end.
+  (Earlier evidence: the last-layer RC reached 0.42 to 0.52 against the ODE,
+  cubic ridge 0.95; `paper_plan.md`, "Results of job 29141177".)
 - Design: Ovalle et al.'s 100 cost vectors, with the training noise redrawn for
   each. The radius does not depend on the cost, so one radius serves all 100.
 - **Table 1.** Per method at target 0.9: ground-truth feasibility, cost,
