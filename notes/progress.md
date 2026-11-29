@@ -1301,6 +1301,7 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   0.65 s per retrain (laptop, one thread). A random start gives the worst
   relabeling in 58-61% of iterations, so dropping starts is not safe. Next
   step: Hessian-vector products with conjugate gradients, starts in parallel.
+  The model stays the one CV picks; no smaller network for FO-CP's speed (JS).
 - **Deck timing corrected**: slide 8 had mixed means (C-MICL, wrapper) with
   medians and included FO-CP's after-loop attack; medians (ODE): FO-CP loop
   16 min, C-MICL 2 s, wrapper 6 s (a = 0), 69 s (a = 0.1).
