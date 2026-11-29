@@ -1301,8 +1301,7 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   (S1): bit-identical to the serial code locally and on a cluster node, 6
   starts × 3 steps 120 s → 24 s (5.0×, job 30996996). The mixed derivative
   in closed form (S2): gradient equal to 4·10⁻¹⁶, a warm step 3.6 → 3.1 s;
-  opt-in until a paired F2 rerun (20 redraws per arm, S1 + S2, job 30997446)
-  shows the rates unchanged, since retraining is chaotic. Gauss-Newton
+  default after the paired F2 rerun left the rates unchanged (entry above). Gauss-Newton
   directions or early-stopped separation only if the loop stays above
   5 minutes. Run times to be reported as wall time with cores used, CPU time
   beside.
@@ -1313,6 +1312,31 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   half samples, a ∈ {0, …, 0.5} covering OptiCL's own WFP sweep.
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
+
+## 2026-11-29: FO-CP speed-ups pass the paired check: loop 13 → 3 minutes
+
+F2's multistart loop at s = 1 with S1 (six starts in parallel) and S2
+(closed-form mixed derivative), 20 redraws per SS1 arm, against the frontier's
+s = 1 runs on the same stored θ₀, radius and cost vector (job 30997446;
+`experiments/compare_f2_fast.py`).
+
+| Arm | clean | truth | cost | paired cost difference | loop, median (max) |
+|---|---|---|---|---|---|
+| (ii) network, stored → fast | 1.00 → 1.00 | 1.00 → 1.00 | 4.35% → 4.42% | +0.06 points (sd 0.28) | 13.8 (87) → 2.5 (28) min |
+| (i) ODE, stored → fast | 1.00 → 1.00 | 0.95 → 1.00 | 4.62% → 4.63% | +0.00 points (sd 0.39) | 13.3 (35) → 2.9 (22) min |
+
+- **The method's output is unchanged** within the run-to-run variation that
+  chaotic retraining already causes across nodes: feasibility verdicts agree
+  in 39 of 40 runs and the iteration counts are alike (6.2 / 5.8 → 6.5),
+  though only 1 of 20 decisions is identical per arm. S2 is now the default.
+- **FO-CP's run time on the reactor is now about 3 minutes per run** (median,
+  6 cores), against 2 s for C-MICL and 6 s for the wrapper at a = 0. Still the
+  slowest method, but no longer prohibitive, so Gauss-Newton directions and
+  early-stopped separation are not needed.
+- **Pairing caution found on the way.** The original `f2_*.json` runs of pilot
+  redraws 0 to 9 and of requeued tasks used another θ₀ than the stored fits
+  (nominal matches in only 6 and 11 of 20). The frontier's `_s1` runs match
+  all 40. New FO-CP runs must pair with the `_s1` runs, not `f2_*.json`.
 
 ## 2026-11-29: WFP wrapper (W2): never reaches 0.9 against the truth
 

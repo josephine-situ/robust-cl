@@ -247,9 +247,16 @@ nodes four threads made a retrain 33 to 120 times slower (memory
 | # | Speed-up | Changes the result? | Check |
 |---|---|---|---|
 | S1 | Starts in parallel, one process per start at one thread (6 cores per task; the attack's 21 starts too) | no: each start runs the same operations; the best start is picked in the same order | **passed 2026-11-29**: bit-identical to the serial code, locally and on a cluster node; 6 starts × 3 steps take 120 s serially and 24 s with a warm pool (5.0×; 32 s with the pool's start-up), job 30996996. 24 GB per task: each worker's vectorized Hessian peaks near 2.5 GB (8 GB was OOM-killed, job 30996724) |
-| S2 | Exact derivatives by cheaper routes: `L_θy = −Jᵀ/(n·sd)` in closed form (J the network's output Jacobian on the training rows), the Hessian by the fastest autograd route | to rounding; retraining is chaotic, so paths can diverge as they do across nodes | gradient cosine ≥ 1 − 10⁻¹²: **passed** (1 − cosine ≤ 4·10⁻¹⁶; a warm step 3.6 → 3.1 s). Then F2 at s = 1 on 20 redraws per arm, paired with the stored F2 (with S1; job 30997446): rates within noise. Opt-in (`FOCP_LTY=closed`) until then |
+| S2 | Exact derivatives by cheaper routes: `L_θy = −Jᵀ/(n·sd)` in closed form (J the network's output Jacobian on the training rows), the Hessian by the fastest autograd route | to rounding; retraining is chaotic, so paths can diverge as they do across nodes | gradient cosine ≥ 1 − 10⁻¹²: **passed** (1 − cosine ≤ 4·10⁻¹⁶; a warm step 3.6 → 3.1 s). Paired F2 at s = 1 with S1, 20 redraws per arm against the frontier's s = 1 runs on the same θ₀ (job 30997446; `compare_f2_fast.py`): **passed**. Rates unchanged (clean 1.00 / 1.00; truth 1.00 / 0.95 → 1.00), feasibility verdicts agree in 39 of 40, paired cost difference +0.06 and +0.00 points (sd 0.3 to 0.4), decisions differ (chaotic retraining). Loop median 13 to 14 → 2.5 to 2.9 min. Default since then |
 | S3 | Gauss-Newton matrix `JᵀJ/n` + the L2 term in place of H in the search direction (PSD, about 1 s per step) | yes: a different direction. Cuts stay valid, since every iterate is a retrained model, but ascent may find milder relabelings | F1's protocol: worst retrained prediction against the exact-Hessian ascent at the same decisions. Only if S1 and S2 leave the reactor loop above 5 minutes |
 | S4 | Stop a non-final separation at the first start whose relabeling violates by at least τ; run every start only when none does | yes: weaker cuts, maybe more iterations; the final check is unchanged | paired F2 rerun as for S2 |
+
+**Outcome (2026-11-29):** S1 + S2 bring the reactor loop to a median 2.5 to
+2.9 minutes (max 22 to 28) on 6 cores, below the 5-minute bar, so S3 and
+S4 are not needed. New FO-CP runs use `FOCP_WORKERS=6` with 24 GB per task
+(`submit_f2_fast.sh`). Pairing caution: the original `f2_*.json` of pilot
+redraws 0 to 9 and of requeued tasks used another θ₀ (only 6 and 11 of 20
+nominals match the stored fits); pair new runs with the `_s1` frontier runs.
 
 Not pursued: fewer starts (a random start gives the worst relabeling in 58
 to 61% of iterations), a smaller network (JS), multi-threaded torch (node
@@ -1038,7 +1045,7 @@ Dropped: classification, the ridge bias bound, counting K for forests.
 | I13 | Master of about 200 lines on the probe's embedding, not `cp.py` (`embed_model` handles only sklearn types; `cp.py` carries anchors, rollback and eviction). Hidden layers embedded once when only the last layer changes; `zₖ` big-M | to build | F2 |
 | I14 | SS1's realizable truth (arm ii); SS2's generator | SS1 done; SS2 to build (raw-rate binomial, two truth arms) | F2, P2-net |
 | I15 | Parallel starts in `ascend` (S1), one process per start (`FOCP_WORKERS`) | done, bit-identical | reactor runs, SS2 |
-| I16 | Closed-form `L_θy` (S2; the current Hessian route is already the fastest) | done, opt-in; paired check running | reactor runs, SS2 |
+| I16 | Closed-form `L_θy` (S2; the current Hessian route is already the fastest) | done, default after the paired check | reactor runs, SS2 |
 | I17 | `probe_focp.py --stage f2_wrap` (W1): the reactor wrapper on the stored bootstrap fits, long limit, every incumbent logged and judged | done; pilot job 30996628 | equal-feasibility table |
 | I18 | `probe_wfp.py --stage wrapper` (W2) | done; job 30996678 (100 redraws) | WFP table |
 | I19 | SS2 networks: screen and CV per outcome, the truth networks, FO-CP with five sets and a joint radius (c) | after P2-net | third example |
@@ -1064,9 +1071,8 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
 
 1. Wrapper: I17 and W1's pilot (reactor), I18 and W2 (WFP), in parallel on
    the cluster. Then W1 in full if the pilot allows.
-2. Speed-ups: I15 (bit-identical check, local), I16 (gradient check, then
-   the paired F2 rerun on 20 redraws per arm). S3 and S4 only if the reactor
-   loop stays above 5 minutes.
+2. Speed-ups: done (S1 + S2; reactor loop about 3 minutes median on 6
+   cores). S3 and S4 not needed.
 3. Third example: JS confirms SS2 and its design; I14 (SS2 generator), then
    P2-net. Go: I19 and the SS2 runs. No-go: concrete.
 4. Open FO-CP items that carry over: one-sided split conformal; σ from CV

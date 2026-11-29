@@ -236,9 +236,11 @@ class RidgeModel:
 # S2 (paper_plan.md, "Speed-ups"): FOCP_LTY=closed computes the mixed derivative
 # of the network's loss in closed form, L_theta_y = -J' / (n sd) with J the
 # per-row output gradients (0.02 s against 0.95 s for autograd's jacrev; equal
-# to 5e-20 at scale 2e-4). Rounding differs, so it is opt-in until the paired
-# F2 check passes; the default keeps the autograd route.
-LTY = os.environ.get("FOCP_LTY", "autograd")
+# to 5e-20 at scale 2e-4). Rounding differs, so paths diverge as across nodes;
+# the paired F2 check (job 30997446, 20 redraws per arm, with S1) left every
+# rate unchanged, so it is the default since 2026-11-29. FOCP_LTY=autograd
+# restores the route of every run before that date.
+LTY = os.environ.get("FOCP_LTY", "closed")
 
 
 class Sensitivity:
