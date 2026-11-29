@@ -1205,6 +1205,19 @@ found an embedding bug, not a radius problem.
 - **Reruns:** reactor trees at Ovalle et al.'s settings 30887155 and at the CV
   settings 30887157; WFP LinearDT 30887160 (Ovalle) and 30887163 (CV). Old
   outputs in `results/paper_a/prelim/superseded_f32/` on the cluster.
+- **The radius was never the problem.** On the rerun redraws, RC at the theory
+  radius (g = 1) is feasible against the clean-label model in every run, for
+  every family and split variant (1.00; 42 to 100 runs each, 0 self-violations).
+  The simulated radius over-covers a single solution, as a sup over cells should.
+  Against the truth it stays at 0.22 to 0.6 (RF, GBM 0.4 to 0.6; LinearDT 0.22 to
+  0.35): at Ovalle et al.'s settings the trees' error is bias. (The planned
+  cell-coverage diagnostic, `experiments/check_tree_radius.py`, is moot.)
+- **Second slip, same night.** The cluster pull restored the committed old
+  Ovalle-setting outputs; their names `_000` and `_050` coincide with the
+  25-redraw chunks, so the rerun resumed them and kept redraws 0-9 and 50-59
+  from the buggy code (WFP LinearDT at Ovalle's settings kept all of them).
+  Those redraws are dropped and rerun (WFP 30890715; reactor after 30887155
+  ends). The CV-setting runs were never committed and are clean.
 
 ## 2026-11-28: WFP FO-CP on the CV network: as cheap as a hindsight margin, 30x faster
 
@@ -1240,3 +1253,34 @@ of the nominal objective. `experiments/summarize_wfp_focp.py`.
   on (10, 5) (job 30887416). The table uses the recomputed rows.
 
 Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (98 of 100 redraws done).
+
+## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-28 evening)
+
+**Method changes since the last meeting.** Surrogate hyperparameters are no longer
+Ovalle et al.'s fixed points: 5-fold CV on a pilot noise draw over ranges that
+cover Ovalle et al. and Maragno et al., restricted to sizes whose *nominal* MIO
+solves in 60 s (the robust methods' solve times are results, not a filter). One
+model per comparison, chosen before any robust method.
+
+**Results.**
+- Reactor network: CV keeps (32, 32), α = 1, so F2 stands (FO-CP cheapest at
+  equal feasibility against the truth).
+- WFP network: CV picks (10, 5), α = 3. FO-CP reaches 0.95 against the truth
+  (target 0.9) at 4.2%, the cost of a margin tuned in hindsight to 0.9; no cost
+  edge as on the reactor, but no oracle needed. 30x faster than (32, 32).
+  C-MICL tops out at 0.70.
+- Trees (RF, GBM, LinearDT): a float32 routing bug in our tree embedding voided
+  the first runs; fixed and verified. At Ovalle et al.'s settings the RC is
+  feasible against the clean-label model in every run, and 0.2 to 0.6 against the
+  truth: the trees' error is bias, which no label-noise protection covers. No tree
+  family fits the reactor to the noise level even after CV (MSE 6.3 to 21
+  against σ² = 4). CV-setting tree runs still landing.
+
+**Questions for DB.**
+1. Trees as the "bias dominates" example (label-noise protection is not enough),
+   or out of the paper? This bears on the bias margin B(x) (open since 11-16).
+2. On WFP, FO-CP's case is "the guarantee without tuning", not "cheaper". Enough?
+3. The RC over-covers (1.00 against a 0.9 target). Tighten the radius
+   (it is a sup over cells), or report as the price of uniformity?
+4. CV picks large GBMs (500 trees) whose RC hits the time limit: report solve
+   time as a result (current plan), or bring size into the choice?
