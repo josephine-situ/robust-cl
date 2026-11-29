@@ -1288,6 +1288,22 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   split-conformal rate (0.99-1.00 vs clean, 6.3-6.6%) is therefore conservative.
   Next step (JS): one-sided split conformal as the default, one-sided C-MICL
   as a variant beside the published version. Caveat added to the deck.
+- **The wrapper is the cheapest at 0.9 against the truth.** At a = 0 (a plain
+  conjunction of 20 bootstrap networks, optimal in every run) it reaches 0.90
+  against the ODE at 3.5% and 0.97 against the network truth at 3.5%, below
+  FO-CP's equal-feasibility cost (4.2% / 3.6%). Its a > 0 sweep is unusable
+  (19-62% of runs at the 120 s limit on the ODE arm). Next step (JS): rerun it
+  with a longer limit and add it to the equal-feasibility comparison. The
+  goal is stated as 0.9 against the truth (JS).
+- **FO-CP's run time is separation.** Over 659 loop iterations (ODE arm):
+  master median 0.7 s, separation median 141 s (98% of the loop). In a step,
+  the Hessian (1,281 × 1,281) and its eigendecomposition take 7.8 s against
+  0.65 s per retrain (laptop, one thread). A random start gives the worst
+  relabeling in 58-61% of iterations, so dropping starts is not safe. Next
+  step: Hessian-vector products with conjugate gradients, starts in parallel.
+- **Deck timing corrected**: slide 8 had mixed means (C-MICL, wrapper) with
+  medians and included FO-CP's after-loop attack; medians (ODE): FO-CP loop
+  16 min, C-MICL 2 s, wrapper 6 s (a = 0), 69 s (a = 0.1).
 
 ## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-29 noon)
 

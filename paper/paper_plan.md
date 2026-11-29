@@ -501,8 +501,12 @@ C-MICL over α); cost standard errors 0.2 to 0.4 points:
 | (i), truth, 0.95 | **4.7%** | 7.7% | 7.8% | never |
 | (i), clean, 0.9 | **2.9%** (s 0.65) | 3.4% | 4.0% | never |
 
+- **Not counting the wrapper** (2026-11-29): its a = 0 row, optimal in every
+  run, already reaches 0.90 / 0.97 against the truth (ODE / network arm) at
+  3.5%, below FO-CP's 4.2% / 3.6%, so the wrapper is the cheapest at 0.9
+  against the truth until its a > 0 sweep is rerun with a longer limit.
 - **H4: at equal feasibility against the truth FO-CP is the cheapest method
-  on both arms**, by 0.1 to 0.6 points on arm (ii) and 1.9 to 3.0 points on
+  on both arms** among the margin, split conformal and C-MICL, by 0.1 to 0.6 points on arm (ii) and 1.9 to 3.0 points on
   the ODE arm. Against the clean-label model it is cheapest on the ODE arm
   and 0.2 to 0.5 points dearer than the margin and split conformal on arm
   (ii), within about one standard error.
