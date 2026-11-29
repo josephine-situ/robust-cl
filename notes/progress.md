@@ -1291,17 +1291,21 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   single-constraint Gaussian instance; workload dispatching and oil-well data
   are not public.
 - **Where FO-CP's time goes (profiled, laptop, one thread, reactor (32, 32)).**
-  One ascent step is the Hessian: 5.4 to 9.0 s by autograd route, against
-  0.9 s for the mixed derivative, 0.5 s for the eigendecomposition and 0.3 s
-  per retrain. A matrix-free gradient (Lanczos for the damping's λ_min, then
-  CG) is no faster (8.5 + 1.9 s; condition number 27,000), and four torch
-  threads (1.2 s) are ruled out by the node slowdowns seen on 2026-11-19.
-  Plan: starts in parallel, one process each (bit-identical); the mixed
-  derivative in closed form and the fastest exact Hessian route (paired F2
-  check on 20 redraws per arm, since retraining is chaotic); Gauss-Newton
+  One ascent step is mostly the Hessian: 2.2 to 2.6 s warm (5 to 9 s cold or
+  with multi-threaded BLAS), against 0.95 s for the mixed derivative, 0.5 s
+  for the eigendecomposition and 0.3 s per retrain. A matrix-free gradient
+  (Lanczos for the damping's λ_min, then CG) is no faster (8.5 + 1.9 s;
+  condition number 27,000), and four torch threads (1.2 s) are ruled out by
+  the node slowdowns seen on 2026-11-19.
+- **Speed-ups so far.** Starts in parallel, one process each at one thread
+  (S1): bit-identical to the serial code locally and on a cluster node, 6
+  starts × 3 steps 120 s → 24 s (5.0×, job 30996996). The mixed derivative
+  in closed form (S2): gradient equal to 4·10⁻¹⁶, a warm step 3.6 → 3.1 s;
+  opt-in until a paired F2 rerun (20 redraws per arm, S1 + S2, job 30997446)
+  shows the rates unchanged, since retraining is chaotic. Gauss-Newton
   directions or early-stopped separation only if the loop stays above
-  5 minutes, each checked with F1's protocol or a paired rerun. Run times to
-  be reported as wall time with cores used, CPU time beside.
+  5 minutes. Run times to be reported as wall time with cores used, CPU time
+  beside.
 - **Wrapper reruns.** Reactor (W1): the a > 0 sweep on the stored bootstrap
   fits at a 3,600 s limit, logging every incumbent so the rate under any
   shorter limit (Q5) can be read off one run; pilot of 10 redraws per arm

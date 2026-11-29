@@ -224,29 +224,30 @@ already takes 15 to 100 seconds. The F2 pilot measures this.
 Separation is 98% of the loop (reactor ODE arm, 659 iterations: master
 median 0.7 s, separation 141 s). The model stays the one CV picks (JS). The
 reactor's (32, 32) network is the case that needs it; WFP's (10, 5) loop is
-131 s median already. Profile of one ascent step (laptop, one thread,
-redraw 0 at its final FO-CP decision; p = 1,281, n = 1,000):
+131 s median already. Profile of one ascent step (laptop, warm, BLAS and
+torch at one thread as on the cluster; redraw 0; p = 1,281, n = 1,000):
 
 | Piece | Time |
 |---|---|
-| Hessian, `torch.func.hessian` (forward over reverse) | 7.6 to 9.0 s |
-| Hessian, reverse over reverse | 5.4 s |
-| mixed derivative `L_θy` (p × n) | 0.9 s |
+| Hessian, `torch.func.hessian` (fastest exact route; reverse over reverse 2.8 s) | 2.2 to 2.6 s |
+| mixed derivative `L_θy` by autograd (closed form: 0.02 s) | 0.95 s |
 | eigendecomposition | 0.5 s |
-| one retrain (jump to the sphere `‖z‖ = R`) | 0.3 s (0.65 s earlier) |
+| one retrain (jump to the sphere `‖z‖ = R`) | 0.3 s |
 | matrix-free alternative: Lanczos for `λ_min`, then CG on `H + λI` | 8.5 s + 1.9 s (gradient cosine 1.0 with the exact one) |
 
-So a step is the Hessian, and a matrix-free solve is no faster: the damping
-needs `λ_min`, Lanczos converges slowly on the cluster of near-zero
-eigenvalues (dead units), and `H + λI` has condition number 27,000. Four
-torch threads cut the Hessian to 1.2 s, but on some cluster nodes four
-threads made a retrain 33 to 120 times slower (memory
+First calls in a process, or BLAS left multi-threaded, measured 5 to 9 s
+for the Hessian; a cluster node measured 6.7 to 8.9 s for a cold
+Sensitivity. So a step is mostly the Hessian, and a matrix-free solve is no
+faster: the damping needs `λ_min`, Lanczos converges slowly on the cluster
+of near-zero eigenvalues (dead units), and `H + λI` has condition number
+27,000. Four torch threads cut the Hessian to 1.2 s, but on some cluster
+nodes four threads made a retrain 33 to 120 times slower (memory
 `cluster-torch-and-sync`), so threads are not the route.
 
 | # | Speed-up | Changes the result? | Check |
 |---|---|---|---|
-| S1 | Starts in parallel, one process per start at one thread (6 cores per task; the attack's 21 starts too) | no: each start runs the same operations; the best start is picked in the same order | bit-identical to the serial code on one separation, locally |
-| S2 | Exact derivatives by cheaper routes: `L_θy = −Jᵀ/(n·sd)` in closed form (J the network's output Jacobian on the training rows), the Hessian by the fastest autograd route | to rounding; retraining is chaotic, so paths can diverge as they do across nodes | gradient cosine ≥ 1 − 10⁻¹², then F2 at s = 1 on 20 redraws per arm, paired with the stored F2: rates within noise |
+| S1 | Starts in parallel, one process per start at one thread (6 cores per task; the attack's 21 starts too) | no: each start runs the same operations; the best start is picked in the same order | **passed 2026-11-29**: bit-identical to the serial code, locally and on a cluster node; 6 starts × 3 steps take 120 s serially and 24 s with a warm pool (5.0×; 32 s with the pool's start-up), job 30996996. 24 GB per task: each worker's vectorized Hessian peaks near 2.5 GB (8 GB was OOM-killed, job 30996724) |
+| S2 | Exact derivatives by cheaper routes: `L_θy = −Jᵀ/(n·sd)` in closed form (J the network's output Jacobian on the training rows), the Hessian by the fastest autograd route | to rounding; retraining is chaotic, so paths can diverge as they do across nodes | gradient cosine ≥ 1 − 10⁻¹²: **passed** (1 − cosine ≤ 4·10⁻¹⁶; a warm step 3.6 → 3.1 s). Then F2 at s = 1 on 20 redraws per arm, paired with the stored F2 (with S1; job 30997446): rates within noise. Opt-in (`FOCP_LTY=closed`) until then |
 | S3 | Gauss-Newton matrix `JᵀJ/n` + the L2 term in place of H in the search direction (PSD, about 1 s per step) | yes: a different direction. Cuts stay valid, since every iterate is a retrained model, but ascent may find milder relabelings | F1's protocol: worst retrained prediction against the exact-Hessian ascent at the same decisions. Only if S1 and S2 leave the reactor loop above 5 minutes |
 | S4 | Stop a non-final separation at the first start whose relabeling violates by at least τ; run every start only when none does | yes: weaker cuts, maybe more iterations; the final check is unchanged | paired F2 rerun as for S2 |
 
@@ -1036,10 +1037,10 @@ Dropped: classification, the ridge bias bound, counting K for forests.
 | I12 | FO-CP separation: implicit gradient, projected ascent, starts, a posteriori attack | to build | F0–F2 |
 | I13 | Master of about 200 lines on the probe's embedding, not `cp.py` (`embed_model` handles only sklearn types; `cp.py` carries anchors, rollback and eviction). Hidden layers embedded once when only the last layer changes; `zₖ` big-M | to build | F2 |
 | I14 | SS1's realizable truth (arm ii); SS2's generator | SS1 done; SS2 to build (raw-rate binomial, two truth arms) | F2, P2-net |
-| I15 | Parallel starts in `ascend` (S1), one process per start | to build | reactor runs, SS2 |
-| I16 | Closed-form `L_θy` and the faster Hessian route (S2) | to build | reactor runs, SS2 |
-| I17 | `probe_focp.py --stage f2_wrap` (W1): the reactor wrapper on the stored bootstrap fits, long limit, incumbent log | to build | equal-feasibility table |
-| I18 | `probe_wfp.py --stage wrapper` (W2) | to build | WFP table |
+| I15 | Parallel starts in `ascend` (S1), one process per start (`FOCP_WORKERS`) | done, bit-identical | reactor runs, SS2 |
+| I16 | Closed-form `L_θy` (S2; the current Hessian route is already the fastest) | done, opt-in; paired check running | reactor runs, SS2 |
+| I17 | `probe_focp.py --stage f2_wrap` (W1): the reactor wrapper on the stored bootstrap fits, long limit, every incumbent logged and judged | done; pilot job 30996628 | equal-feasibility table |
+| I18 | `probe_wfp.py --stage wrapper` (W2) | done; job 30996678 (100 redraws) | WFP table |
 | I19 | SS2 networks: screen and CV per outcome, the truth networks, FO-CP with five sets and a joint radius (c) | after P2-net | third example |
 
 Everything beyond a probe goes through `sbatch`. E1 is many short solves,

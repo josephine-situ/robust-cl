@@ -1347,15 +1347,19 @@ def stage_f2_base(args):
     _save(tag + ".json", res)
 
 
-def _incumbent_log(m):
-    """Solve m, recording (seconds, incumbent, bound) at every new incumbent, so
-    the result under any shorter time limit can be read off afterwards."""
-    log = []
+def _incumbent_log(m, xvars=None):
+    """Callback recording (seconds, incumbent, bound) at every new incumbent, so
+    the result under any shorter time limit can be read off afterwards; with
+    xvars, the incumbent's values of those variables are appended to sols."""
+    log, sols = [], []
 
     def cb(model, where):
         if where == GRB.Callback.MIPSOL:
             log.append([model.cbGet(GRB.Callback.RUNTIME), model.cbGet(GRB.Callback.MIPSOL_OBJ),
                         model.cbGet(GRB.Callback.MIPSOL_OBJBND)])
+            if xvars is not None:
+                sols.append(model.cbGetSolution(xvars))
+    cb.sols = sols
     return cb, log
 
 
@@ -1409,11 +1413,16 @@ def stage_f2_wrap(args):
         if need < WRAP_P:
             m.addConstr(zv.sum() >= need)
         m.setObjective(gp.quicksum(float(cost[i]) * x[i] for i in range(len(lb))), GRB.MINIMIZE)
-        cb, log = _incumbent_log(m)
+        uvars = [u[i] for i in range(len(lb))]
+        cb, log = _incumbent_log(m, uvars)
         t0 = time.time()
         m.optimize(cb)
+        t_solve = time.time() - t0
+        for ent, us in zip(log, cb.sols):      # judge every incumbent: [t, obj, bound, clean, truth]
+            xi = lb + 0.5 * (ub - lb) * (np.clip(np.array(us), -1, 1) + 1.0)
+            ent += [float(model.predict(xi[None], th_clean)[0]), float(truth(xi))]
         row = {"kind": "wrapper", "param": a, "need": need, "status": int(m.Status),
-               "time_s": time.time() - t0, "obj": float("nan"), "incumbents": log,
+               "time_s": t_solve, "obj": float("nan"), "incumbents": log,
                "bound": float(m.ObjBound) if m.SolCount > 0 else None,
                "mip_gap": float(m.MIPGap) if m.SolCount > 0 else None}
         if m.SolCount > 0:
