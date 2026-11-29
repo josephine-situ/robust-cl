@@ -670,7 +670,9 @@ Proposed to DB, not adopted (open since 2026-11-16):
   30887155 (Ovalle) and 30887157 (CV); WFP LinearDT 30887160/63. WFP RF/GBM
   were unaffected.
   CV choices: reactor network (32, 32), α = 1 (F2 stands); WFP network
-  (10, 5), α = 3 (FO-CP rerun, job 30882504). RF's grid extended to 500 trees
+  (10, 5), α = 3. WFP FO-CP (job 30882504): 0.95 against the truth at 4.2%,
+  about the cost of a margin tuned in hindsight to 0.9 (3.9%); no cost
+  advantage on WFP (unlike F2); 30x faster than (32, 32). RF's grid extended to 500 trees
   (Maragno et al.); the RF choice did not move (100 × depth 8 reactor, 50 × 8
   WFP; depth 8 binds).
 

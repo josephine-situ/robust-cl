@@ -1205,3 +1205,38 @@ found an embedding bug, not a radius problem.
 - **Reruns:** reactor trees at Ovalle et al.'s settings 30887155 and at the CV
   settings 30887157; WFP LinearDT 30887160 (Ovalle) and 30887163 (CV). Old
   outputs in `results/paper_a/prelim/superseded_f32/` on the cluster.
+
+## 2026-11-28: WFP FO-CP on the CV network: as cheap as a hindsight margin, 30x faster
+
+WFP (σ = 0.05, T = 0.5, Ovalle et al.'s design), 100 redraws; feasibility against
+the clean-label network and the true palatability; cost over the run's nominal as %
+of the nominal objective. `experiments/summarize_wfp_focp.py`.
+
+| | (10, 5), α = 3 (screen + CV) | (32, 32), α = 3 |
+|---|---|---|
+| nominal feasible, clean / truth | 0.23 / 0.18 | 0.30 / 0.24 |
+| nominal vs true optimum | 1.3% cheaper | 0.8% cheaper |
+| FO-CP feasible, clean / truth | 0.99 / 0.95 | 1.00 / 0.96 |
+| FO-CP cost | 4.2% | 3.5% |
+| FO-CP median time (converged) | 161 s (0.98) | 4,992 s (0.98) |
+| margin to reach 0.9, clean / truth | 2.3% / 3.9% | 2.5% / 3.3% |
+| C-MICL (Ovalle et al.'s), best truth | 0.70, never 0.9 | 0.69, never 0.9 |
+| split conformal (α = 0.1), clean / truth | 0.91 / 0.74 at 2.6% | 0.94 / 0.88 at 2.4% |
+
+- **FO-CP delivers the guarantee and more** (0.95 to 0.96 against the truth for a
+  0.9 target), at about the cost of the constant margin tuned in hindsight to
+  0.9. Unlike the reactor (F2, FO-CP cheapest at equal feasibility against the
+  truth), WFP shows no cost advantage: its radius is conservative here. A margin
+  needs the oracle to pick its size; FO-CP picks R from the data.
+- **The network fits WFP almost to the truth** (nominal 1.3% below the true
+  optimum, against 7 to 8.5% for the trees), so on WFP label noise, not bias,
+  is the error, as on the reactor network.
+- **The CV architecture made FO-CP 30 times faster** (161 s against 4,992 s
+  median), at 0.7 points more cost; feasibility unchanged.
+- C-MICL tops out at 0.70 against the truth; the width model's tightening
+  saturates as α falls, as on the reactor.
+- Fixed on the way: in the (10, 5) run, C-MICL's network was the default
+  (32, 32) through an untagged fit file shared with the (32, 32) run; recomputed
+  on (10, 5) (job 30887416). The table uses the recomputed rows.
+
+Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (98 of 100 redraws done).
