@@ -670,15 +670,16 @@ Proposed to DB, not adopted (open since 2026-11-16):
   30890715): the RC at R is always feasible against the clean-label model, costs
   about a hindsight margin at equal feasibility, and nothing reaches 0.9 against
   the truth (reactor 0.2-0.6 at R, WFP <= 0.2): the trees' error is bias. At the
-  CV settings the RC hits the time limit on the large ensembles (WFP: solution
-  in 5-35% of runs; reactor, interim: RF 0 of 120+ runs, GBM 13-24%).
+  CV settings the RC hits the time limit on the large ensembles (WFP, final:
+  solution in 4-44% of runs; reactor, interim: RF 0 of 120+ runs, GBM 13-24%).
   Reactor LinearDT at the CV settings (30887157 tasks 0-15, final): RC at R
   feasible against the clean-label model in every run, reaches 0.9 cheaper
   than the margin (3.3-5.8% vs 3.8-9.2%), truth 0.24-0.35: bias again.
   CV choices: reactor network (32, 32), α = 1 (F2 stands); WFP network
   (10, 5), α = 3. WFP FO-CP (job 30882504): 0.95 against the truth at 4.2%,
   about the cost of a margin tuned in hindsight to 0.9 (3.9%); no cost
-  advantage on WFP (unlike F2); 30x faster than (32, 32). RF's grid extended to 500 trees
+  advantage on WFP (unlike F2); 30x faster than (32, 32) (job 30855040, final:
+  0.96 against the truth at 3.9%). RF's grid extended to 500 trees
   (Maragno et al.); the RF choice did not move (100 × depth 8 reactor, 50 × 8
   WFP; depth 8 binds).
 

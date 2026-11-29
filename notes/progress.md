@@ -1227,14 +1227,14 @@ of the nominal objective. `experiments/summarize_wfp_focp.py`.
 
 | | (10, 5), α = 3 (screen + CV) | (32, 32), α = 3 |
 |---|---|---|
-| nominal feasible, clean / truth | 0.23 / 0.18 | 0.30 / 0.24 |
-| nominal vs true optimum | 1.3% cheaper | 0.8% cheaper |
+| nominal feasible, clean / truth | 0.23 / 0.18 | 0.29 / 0.24 |
+| nominal vs true optimum | 1.3% cheaper | 0.9% cheaper |
 | FO-CP feasible, clean / truth | 0.99 / 0.95 | 1.00 / 0.96 |
-| FO-CP cost | 4.2% | 3.5% |
-| FO-CP median time (converged) | 161 s (0.98) | 4,992 s (0.98) |
-| margin to reach 0.9, clean / truth | 2.3% / 3.9% | 2.5% / 3.3% |
-| C-MICL (Ovalle et al.'s), best truth | 0.70, never 0.9 | 0.69, never 0.9 |
-| split conformal (α = 0.1), clean / truth | 0.91 / 0.74 at 2.6% | 0.94 / 0.88 at 2.4% |
+| FO-CP cost | 4.2% | 3.9% |
+| FO-CP median time (converged) | 161 s (0.98) | 5,047 s (0.96; 1 of 100 no solution) |
+| margin to reach 0.9, clean / truth | 2.3% / 3.9% | 2.7% / 3.4% |
+| C-MICL (Ovalle et al.'s), best truth | 0.70, never 0.9 | 0.68, never 0.9 |
+| split conformal (α = 0.1), clean / truth | 0.91 / 0.74 at 2.6% | 0.94 / 0.87 at 2.5% |
 
 - **FO-CP delivers the guarantee and more** (0.95 to 0.96 against the truth for a
   0.9 target), at about the cost of the constant margin tuned in hindsight to
@@ -1244,15 +1244,17 @@ of the nominal objective. `experiments/summarize_wfp_focp.py`.
 - **The network fits WFP almost to the truth** (nominal 1.3% below the true
   optimum, against 7 to 8.5% for the trees), so on WFP label noise, not bias,
   is the error, as on the reactor network.
-- **The CV architecture made FO-CP 30 times faster** (161 s against 4,992 s
-  median), at 0.7 points more cost; feasibility unchanged.
+- **The CV architecture made FO-CP 30 times faster** (161 s against 5,047 s
+  median), at 0.3 points more cost; feasibility unchanged. On (32, 32) four
+  redraws stopped at the 20-iteration cap with the master at its time limit
+  (one with no solution); on (10, 5) two.
 - C-MICL tops out at 0.70 against the truth; the width model's tightening
   saturates as α falls, as on the reactor.
 - Fixed on the way: in the (10, 5) run, C-MICL's network was the default
   (32, 32) through an untagged fit file shared with the (32, 32) run; recomputed
   on (10, 5) (job 30887416). The table uses the recomputed rows.
 
-Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (98 of 100 redraws done).
+Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 
 ## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-28 late evening)
 
@@ -1287,8 +1289,8 @@ model per comparison, chosen before any robust method.
 3. The RC over-covers (1.00 against a 0.9 target). Tighten the radius
    (it is a sup over cells), or report as the price of uniformity?
 4. CV picks large ensembles (GBM 500 trees, RF 50 x depth 8) whose RC hits the
-   time limit (WFP: solution found in 5 to 35% of runs; nominal solves in
-   seconds). Report as the RC's limit (current plan), bring size into the
+   time limit (WFP: solution found in 4 to 44% of runs; reactor RF none so
+   far; nominal solves in seconds). Report as the RC's limit (current plan), bring size into the
    choice, or develop directed cuts (I6) for ensembles?
 
 ## 2026-11-28: Reactor trees at the CV settings (LinearDT final; RF/GBM interim)
@@ -1317,8 +1319,7 @@ Jobs: 30887157 (tasks 0-15 LinearDT, done; 16-47 RF/GBM, running).
 
 ## 2026-11-28: WFP trees after the fix; the RC does not scale to the CV-chosen ensembles
 
-WFP, 100 redraws (RF and GBM at the CV settings still landing: GBM standard 68,
-RF standard 44, RF honest 98). `experiments/summarize_trees.py --wfp`.
+WFP, 100 redraws (final). `experiments/summarize_trees.py --wfp`.
 
 - **Bias dominates on WFP too.** Every tree family, both settings: the nominal
   diet costs 7 to 9% less than the true optimum and meets the true palatability
@@ -1326,15 +1327,18 @@ RF standard 44, RF honest 98). `experiments/summarize_trees.py --wfp`.
   the clean-label model the RC and the margin reach 0.9 at 0.1 to 1.5%.
 - **The RC is intractable on the CV-chosen ensembles.** GBM (500 trees × depth
   2-3) and RF (50 × depth 8) pass the nominal screen (nominal 1 to 7 s) but the
-  RC's second-order cone over thousands of leaves hits the 120 s limit in 92 to
-  100% of runs and returns a solution in only 5 to 35%, at poor incumbents. At
+  RC's second-order cone over thousands of leaves hits the 120 s limit in 89 to
+  100% of runs and returns a solution in only 4 to 44% (RF standard 11-13%,
+  RF honest 29-34%, GBM honest 4-10%, GBM standard 24-44%), at poor
+  incumbents (cost 6 to 98% over nominal; the margin reaches 0.9 against the
+  clean-label model at 0.2 to 0.8%). At
   Ovalle et al.'s 15 trees the RC solves in about 4 s. This is the outcome the
   nominal-only screen allows (the model is chosen first; the robust method's
   tractability is a result) and is a real limit of the RC on large ensembles.
   LinearDT is unaffected (RC 0.1 to 0.4 s).
 
 Jobs: WFP LinearDT 30890715 (Ovalle; rerun from scratch after the restore slip)
-and 30887163 (CV); RF/GBM CV 30882218, 30882790 (running); RF/GBM at Ovalle's
+and 30887163 (CV); RF/GBM CV 30882218, 30882790 (final); RF/GBM at Ovalle's
 settings 30855045 (unaffected by the routing bug).
 
 ## 2026-11-28: Reactor trees at Ovalle et al.'s settings, after the fix (final)
