@@ -664,11 +664,14 @@ Proposed to DB, not adopted (open since 2026-11-16):
   network architecture: reactor 30868619/30868622, WFP 30868623/30868625.
   A first CV round on fixed caps (jobs 30864643-4) is superseded
   (`results/paper_a/prelim/superseded_cv1/`).
-  First results at Ovalle et al.'s settings are VOID: the tree embedding
-  misrouted 40-60% of reactor RF/GBM solutions (float32 routing on raw inputs,
-  band not in scaled units; fixed 2cb7488, verified 0/128). Reruns: reactor
-  30887155 (Ovalle) and 30887157 (CV); WFP LinearDT 30887160/63. WFP RF/GBM
-  were unaffected.
+  The first results were void (tree embedding misrouted 40-60% of reactor
+  RF/GBM solutions: float32 routing on raw inputs; fixed 2cb7488). After the
+  fix, at Ovalle et al.'s settings (reactor 30887155 + 30893723; WFP 30855045,
+  30890715): the RC at R is always feasible against the clean-label model, costs
+  about a hindsight margin at equal feasibility, and nothing reaches 0.9 against
+  the truth (reactor 0.2-0.6 at R, WFP <= 0.2): the trees' error is bias. At the
+  CV settings the RC hits the time limit on the large ensembles (WFP: solution
+  in 5-35% of runs); reactor CV runs 30887157 still landing.
   CV choices: reactor network (32, 32), α = 1 (F2 stands); WFP network
   (10, 5), α = 3. WFP FO-CP (job 30882504): 0.95 against the truth at 4.2%,
   about the cost of a margin tuned in hindsight to 0.9 (3.9%); no cost

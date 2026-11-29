@@ -1270,9 +1270,11 @@ model per comparison, chosen before any robust method.
   edge as on the reactor, but no oracle needed. 30x faster than (32, 32).
   C-MICL tops out at 0.70.
 - Trees (RF, GBM, LinearDT): a float32 routing bug in our tree embedding voided
-  the first runs; fixed and verified. At Ovalle et al.'s settings the RC is
-  feasible against the clean-label model in every run, and 0.2 to 0.6 against the
-  truth: the trees' error is bias, which no label-noise protection covers. No tree
+  the first runs; fixed and verified. At Ovalle et al.'s settings (final, both
+  instances) the RC at R is feasible against the clean-label model in every run
+  and costs about a hindsight-tuned margin at equal feasibility; against the
+  truth 0.2 to 0.6 (reactor) and <= 0.2 (WFP), and no method reaches 0.9: the
+  trees' error is bias, which no label-noise protection covers. No tree
   family fits the reactor to the noise level even after CV (MSE 6.3 to 21
   against σ² = 4). CV-setting tree runs still landing.
 
@@ -1308,3 +1310,27 @@ RF standard 44, RF honest 98). `experiments/summarize_trees.py --wfp`.
 Jobs: WFP LinearDT 30890715 (Ovalle; rerun from scratch after the restore slip)
 and 30887163 (CV); RF/GBM CV 30882218, 30882790 (running); RF/GBM at Ovalle's
 settings 30855045 (unaffected by the routing bug).
+
+## 2026-11-28: Reactor trees at Ovalle et al.'s settings, after the fix (final)
+
+Reactor SS1 (σ = 2, their 100 costs, 100 redraws), RF / GBM (15 trees, depth 5) and
+LinearDT (depth 5), standard and honest splits, arms ode and net. Cost as % of
+the objective range. 0 self-violating rows (1,200 redraws). Jobs 30887155 +
+30893723 (the redrawn chunks). `experiments/summarize_trees.py`.
+
+| family | RC at R: clean / truth / cost | cost to 0.9 vs clean: RC / margin | truth, best of any method |
+|---|---|---|---|
+| RF | 1.00 / 0.53-0.58 / 1.9-4.3% | 0.6-1.7% / 0.7-1.2% | 0.6-0.75 (margins ≥ 6: 20-25%, few solve) |
+| GBM | 1.00 / 0.55-0.62 / 2.4-4.2% | 1.3-2.2% / 1.0-2.0% | 0.74-0.81 (margin 6: 15-21%) |
+| LinearDT | 1.00 / 0.22-0.34 / 4.4-6.4% | 2.1-3.2% / 1.6-2.5% | 0.5-0.6 (margin 6: 12-15%) |
+
+- **Against the clean-label model** the RC at the theory radius is always
+  feasible (it over-covers: a sup over cells), and at equal feasibility (0.9) it
+  costs about what the hindsight-tuned margin does (RC cheaper on standard RF and
+  GBM, the margin on honest splits and LinearDT).
+- **Against the truth nothing reaches 0.9** except a margin of 6 on GBM's net arm
+  at 33%. C-MICL (≤ 0.70) and split conformal (≤ 0.80, at 15-26%) neither.
+  The trees' error at these settings is bias: protection against label noise
+  fixes the 30 to 55% clean-label infeasibility of the nominal, not the truth's.
+- This replaces the voided first-round numbers above; the qualitative reading
+  (bias dominates) survives the fix, the "RC short of 0.9 on RF/GBM" does not.
