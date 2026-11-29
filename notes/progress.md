@@ -1254,7 +1254,7 @@ of the nominal objective. `experiments/summarize_wfp_focp.py`.
 
 Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (98 of 100 redraws done).
 
-## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-28 evening)
+## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-28 late evening)
 
 **Method changes since the last meeting.** Surrogate hyperparameters are no longer
 Ovalle et al.'s fixed points: 5-fold CV on a pilot noise draw over ranges that
@@ -1276,7 +1276,9 @@ model per comparison, chosen before any robust method.
   truth 0.2 to 0.6 (reactor) and <= 0.2 (WFP), and no method reaches 0.9: the
   trees' error is bias, which no label-noise protection covers. No tree
   family fits the reactor to the noise level even after CV (MSE 6.3 to 21
-  against σ² = 4). CV-setting tree runs still landing.
+  against σ² = 4). At the CV settings LinearDT (final, reactor) says the same;
+  the RC on the CV-chosen RF never returns a solution and on GBM in 13-24% of
+  runs (reactor, interim; RF/GBM runs finish 2026-11-29 morning).
 
 **Questions for DB.**
 1. Trees as the "bias dominates" example (label-noise protection is not enough),
@@ -1288,6 +1290,30 @@ model per comparison, chosen before any robust method.
    time limit (WFP: solution found in 5 to 35% of runs; nominal solves in
    seconds). Report as the RC's limit (current plan), bring size into the
    choice, or develop directed cuts (I6) for ensembles?
+
+## 2026-11-28: Reactor trees at the CV settings (LinearDT final; RF/GBM interim)
+
+Reactor SS1 (σ = 2, Ovalle et al.'s 100 costs, 100 redraws), surrogates at the
+CV-chosen settings (LinearDT depth 2-4 with 2% leaves, RF 100 × depth 8, GBM
+500 × depth 3). `experiments/summarize_trees.py`.
+
+- **LinearDT (final).** The RC at R is feasible against the clean-label model in
+  every run (standard and honest, both arms). Unlike at Ovalle et al.'s
+  settings, the constant margin is the costlier one here (likely a more uneven
+  ‖s(x)‖ across the CV-chosen trees' leaves; not checked): to reach 0.9 against the clean-label model the RC costs
+  3.3-6.5% and the margin 3.8-9.2% (at Ovalle et al.'s settings the margin was
+  0.2-0.6 points cheaper). Against the truth the RC at R reaches 0.24-0.35 and
+  no method reaches 0.9 (C-MICL ≤ 0.44, conformal ≤ 0.36): the bias finding does
+  not depend on the hyperparameters.
+- **RF and GBM (interim, 22-72 of 100 redraws).** The RC hits the 120 s limit
+  with no solution in every RF run so far and in 76-87% of GBM runs; the margin
+  and conformal solve in 20-30 s. The few GBM solutions are truth-feasible, but
+  they are a selected subset (13-24% of runs), so no feasibility claim is made.
+  Same conclusion as WFP: the RC does not scale to ensembles of this size (brief
+  Q4). Each RF redraw takes about 33 min (seven 120 s limits), so the runs end
+  on 2026-11-29 morning.
+
+Jobs: 30887157 (tasks 0-15 LinearDT, done; 16-47 RF/GBM, running).
 
 ## 2026-11-28: WFP trees after the fix; the RC does not scale to the CV-chosen ensembles
 
