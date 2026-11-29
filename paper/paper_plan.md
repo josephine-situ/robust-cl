@@ -671,7 +671,10 @@ Proposed to DB, not adopted (open since 2026-11-16):
   about a hindsight margin at equal feasibility, and nothing reaches 0.9 against
   the truth (reactor 0.2-0.6 at R, WFP <= 0.2): the trees' error is bias. At the
   CV settings the RC hits the time limit on the large ensembles (WFP, final:
-  solution in 4-44% of runs; reactor, interim: RF 0 of 120+ runs, GBM 13-24%).
+  solution in 4-44% of runs; reactor GBM 13-22%, RF honest 1-3%, jobs
+  30887157 + 30932641, RF standard running). On the CV-chosen reactor GBM/RF
+  the margin reaches 0.9 against the truth at 13-20% (Ovalle et al.'s
+  settings: 2 of 8 cases, at 33-38%), against 1.3-6.8% for the clean-label model.
   Reactor LinearDT at the CV settings (30887157 tasks 0-15, final): RC at R
   feasible against the clean-label model in every run, reaches 0.9 cheaper
   than the margin (3.3-5.8% vs 3.8-9.2%), truth 0.24-0.35: bias again.

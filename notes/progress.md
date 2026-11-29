@@ -1256,7 +1256,7 @@ of the nominal objective. `experiments/summarize_wfp_focp.py`.
 
 Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 
-## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-28 late evening)
+## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-29 early morning)
 
 **Method changes since the last meeting.** Surrogate hyperparameters are no longer
 Ovalle et al.'s fixed points: 5-fold CV on a pilot noise draw over ranges that
@@ -1278,9 +1278,12 @@ model per comparison, chosen before any robust method.
   truth 0.2 to 0.6 (reactor) and <= 0.2 (WFP), and no method reaches 0.9: the
   trees' error is bias, which no label-noise protection covers. No tree
   family fits the reactor to the noise level even after CV (MSE 6.3 to 21
-  against σ² = 4). At the CV settings LinearDT (final, reactor) says the same;
-  the RC on the CV-chosen RF never returns a solution and on GBM in 13-24% of
-  runs (reactor, interim; RF/GBM runs finish 2026-11-29 morning).
+  against σ² = 4). At the CV settings LinearDT (final, reactor) says the same.
+  The RC on the CV-chosen reactor ensembles returns a solution in 1-3% (RF
+  honest) and 13-22% (GBM) of runs (RF standard still running). Their truth gap
+  is closeable: a constant margin reaches 0.9 against the truth at 13-20%
+  (Ovalle et al.'s settings: 2 of 8 cases, at 33-38%), against 1.3-6.8% for
+  the clean-label model.
 
 **Questions for DB.**
 1. Trees as the "bias dominates" example (label-noise protection is not enough),
@@ -1289,11 +1292,11 @@ model per comparison, chosen before any robust method.
 3. The RC over-covers (1.00 against a 0.9 target). Tighten the radius
    (it is a sup over cells), or report as the price of uniformity?
 4. CV picks large ensembles (GBM 500 trees, RF 50 x depth 8) whose RC hits the
-   time limit (WFP: solution found in 4 to 44% of runs; reactor RF none so
-   far; nominal solves in seconds). Report as the RC's limit (current plan), bring size into the
+   time limit (solution found in 4 to 44% of WFP runs, 13-22% of reactor GBM
+   runs, 1-3% of reactor RF honest runs; nominal solves in seconds). Report as the RC's limit (current plan), bring size into the
    choice, or develop directed cuts (I6) for ensembles?
 
-## 2026-11-28: Reactor trees at the CV settings (LinearDT final; RF/GBM interim)
+## 2026-11-28: Reactor trees at the CV settings (LinearDT, GBM, RF honest final; RF standard running)
 
 Reactor SS1 (σ = 2, Ovalle et al.'s 100 costs, 100 redraws), surrogates at the
 CV-chosen settings (LinearDT depth 2-4 with 2% leaves, RF 100 × depth 8, GBM
@@ -1307,15 +1310,24 @@ CV-chosen settings (LinearDT depth 2-4 with 2% leaves, RF 100 × depth 8, GBM
   0.2-0.6 points cheaper). Against the truth the RC at R reaches 0.24-0.35 and
   no method reaches 0.9 (C-MICL ≤ 0.44, conformal ≤ 0.36): the bias finding does
   not depend on the hyperparameters.
-- **RF and GBM (interim, 22-72 of 100 redraws).** The RC hits the 120 s limit
-  with no solution in every RF run so far and in 76-87% of GBM runs; the margin
-  and conformal solve in 20-30 s. The few GBM solutions are truth-feasible, but
-  they are a selected subset (13-24% of runs), so no feasibility claim is made.
-  Same conclusion as WFP: the RC does not scale to ensembles of this size (brief
-  Q4). Each RF redraw takes about 33 min (seven 120 s limits), so the runs end
-  on 2026-11-29 morning.
+- **GBM and RF honest (final, 100 redraws; RF standard still running).** The
+  RC at R returns a solution in only 13-22% of GBM runs and 1-3% of RF honest
+  runs (120 s limit). The solved runs are clean-feasible and mostly
+  truth-feasible, but they are a selected subset, so no feasibility or cost
+  claim is made for the RC here (brief Q4).
+- **The CV-chosen ensembles' truth gap can be closed; Ovalle et al.'s mostly
+  cannot.** Nominal truth feasibility is GBM 0.14-0.30 and RF honest 0.68-0.76
+  (Ovalle et al.'s settings: 0.37-0.53). But a constant margin now reaches 0.9
+  against the truth in every case: GBM at 13-16%, RF honest at 17-20%. At
+  Ovalle et al.'s settings it reached 0.9 in 2 of 8 cases, at 33-38%. Against
+  the clean-label model the margin needs only 1.3-6.8%. Conformal (α = 0.1)
+  reaches 0.76-0.81 against the truth on GBM; C-MICL tops out at 0.64. So
+  under CV the model error behaves more like a shift a margin can absorb, but
+  absorbing it costs 2-10 times what label noise alone costs: the trees remain
+  the example where label-noise protection is not enough.
 
-Jobs: 30887157 (tasks 0-15 LinearDT, done; 16-47 RF/GBM, running).
+Jobs: 30887157 (tasks 0-15 LinearDT, done; 16-47 RF/GBM: 20 tasks hit the 8 h
+limit, resumed from their saved redraws as 30932641 with 12 h).
 
 ## 2026-11-28: WFP trees after the fix; the RC does not scale to the CV-chosen ensembles
 
