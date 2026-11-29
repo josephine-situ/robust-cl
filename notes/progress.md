@@ -1282,5 +1282,29 @@ model per comparison, chosen before any robust method.
 2. On WFP, FO-CP's case is "the guarantee without tuning", not "cheaper". Enough?
 3. The RC over-covers (1.00 against a 0.9 target). Tighten the radius
    (it is a sup over cells), or report as the price of uniformity?
-4. CV picks large GBMs (500 trees) whose RC hits the time limit: report solve
-   time as a result (current plan), or bring size into the choice?
+4. CV picks large ensembles (GBM 500 trees, RF 50 x depth 8) whose RC hits the
+   time limit (WFP: solution found in 5 to 35% of runs; nominal solves in
+   seconds). Report as the RC's limit (current plan), bring size into the
+   choice, or develop directed cuts (I6) for ensembles?
+
+## 2026-11-28: WFP trees after the fix; the RC does not scale to the CV-chosen ensembles
+
+WFP, 100 redraws (RF and GBM at the CV settings still landing: GBM standard 68,
+RF standard 44, RF honest 98). `experiments/summarize_trees.py --wfp`.
+
+- **Bias dominates on WFP too.** Every tree family, both settings: the nominal
+  diet costs 7 to 9% less than the true optimum and meets the true palatability
+  3 to 9% of the time; nothing reaches 0.9 against the truth (RC ≤ 0.2). Against
+  the clean-label model the RC and the margin reach 0.9 at 0.1 to 1.5%.
+- **The RC is intractable on the CV-chosen ensembles.** GBM (500 trees × depth
+  2-3) and RF (50 × depth 8) pass the nominal screen (nominal 1 to 7 s) but the
+  RC's second-order cone over thousands of leaves hits the 120 s limit in 92 to
+  100% of runs and returns a solution in only 5 to 35%, at poor incumbents. At
+  Ovalle et al.'s 15 trees the RC solves in about 4 s. This is the outcome the
+  nominal-only screen allows (the model is chosen first; the robust method's
+  tractability is a result) and is a real limit of the RC on large ensembles.
+  LinearDT is unaffected (RC 0.1 to 0.4 s).
+
+Jobs: WFP LinearDT 30890715 (Ovalle; rerun from scratch after the restore slip)
+and 30887163 (CV); RF/GBM CV 30882218, 30882790 (running); RF/GBM at Ovalle's
+settings 30855045 (unaffected by the routing bug).
