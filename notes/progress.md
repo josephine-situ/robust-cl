@@ -1294,7 +1294,9 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   FO-CP's equal-feasibility cost (4.2% / 3.6%). Its a > 0 sweep is unusable
   (19-62% of runs at the 120 s limit on the ODE arm). Next step (JS): rerun it
   with a longer limit and add it to the equal-feasibility comparison. The
-  goal is stated as 0.9 against the truth (JS).
+  goal is stated as 0.9 against the truth (JS). The wrapper was never run on
+  WFP (`probe_wfp.py` has nominal, margin, split conformal, C-MICL, RC and
+  FO-CP), though WFP is OptiCL's own instance: added to next steps.
 - **FO-CP's run time is separation.** Over 659 loop iterations (ODE arm):
   master median 0.7 s, separation median 141 s (98% of the loop). In a step,
   the Hessian (1,281 × 1,281) and its eigendecomposition take 7.8 s against
