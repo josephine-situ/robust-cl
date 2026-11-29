@@ -16,10 +16,12 @@ only, `paper.tex` untouched.
 - Semi-synthetic instances come first (Section 6.0): the reactor, WFP as
   regression with its closed-form truth, and semi-synthetic chemotherapy.
   Real chemotherapy data (6.3) comes last.
-- No single lead model (JS, 2026-11-29): the paper shows the RC working across
-  model families (ridge, trees, frozen network) and FO-CP across smooth models,
-  rather than picking one model for the reactor. This replaces the open "lead
-  model" question below.
+- **Focus (DB, 2026-11-29): regression with neural networks and FO-CP, on
+  three examples**: the reactor, WFP and a third (chemotherapy or another).
+  This supersedes, for the main line, "no single lead model" (JS, the same
+  day: the RC across ridge, trees and the frozen network, FO-CP across smooth
+  models). **[open]** the RC's place (FO-CP's closed-form case, a supporting
+  section, or an appendix), the tree results, and the third example.
 - The abstract and contributions 1–4 still describe the RC alone. Rewrite
   them for two methods.
 
@@ -470,6 +472,8 @@ injected noise.
 - **WFP (6.4), regression.** The most reused instance in constraint
   learning; OptiCL generates its palatability from a closed-form function,
   so it has an exact truth. Both methods.
+- **Third example [open] (DB, 2026-11-29: chemotherapy or another).** If
+  chemotherapy, it needs a network and FO-CP, not the RC alone.
 - **SS2, chemotherapy (RC).** The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test
@@ -485,9 +489,10 @@ injected noise.
 - Reactor of Carrasco and Lima, as set up by Ovalle et al.: one learned
   constraint, ODE oracle, σ = 2. Chosen because the truth is integrated, not
   fitted, so the training noise can be redrawn and every decision judged exactly.
-- Models: no single lead model (decided 2026-11-29). The RC runs on several
+- Models: the network trained end to end, with FO-CP (DB, 2026-11-29); its
+  size from the nominal screen and CV, now (32, 32) at α = 1. The RC on
   families affine in their labels (cubic ridge, Ovalle et al.'s trees, the
-  frozen network); FO-CP runs on Ovalle et al.'s network trained end to end.
+  frozen network) is no longer the main line; its place is **[open]**.
   (Earlier evidence: the last-layer RC reached 0.42 to 0.52 against the ODE,
   cubic ridge 0.95; `paper_plan.md`, "Results of job 29141177".)
 - Design: Ovalle et al.'s 100 cost vectors, with the training noise redrawn for

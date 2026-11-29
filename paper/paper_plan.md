@@ -71,6 +71,13 @@ across model families affine in their labels (cubic ridge, trees, frozen
 network) and FO-CP across smooth models; this closes the lead-model question
 (Results of job 29141177).
 
+**Decided 2026-11-29 (DB, meeting): focus on regression with neural networks
+and FO-CP, on three examples**: the reactor, WFP, and a third, chemotherapy or
+another instance. This sets the paper's main line and supersedes the JS
+decision above for it. Open: the RC's place (FO-CP's closed-form case for
+affine models, a supporting section, or an appendix) and whether the tree
+results stay as supporting evidence; the third example.
+
 ## What the paper has to show
 
 H1 to H3 are the RC's, H4 is FO-CP's. The last column is our own go/no-go

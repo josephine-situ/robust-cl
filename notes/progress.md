@@ -1256,6 +1256,21 @@ of the nominal objective. `experiments/summarize_wfp_focp.py`.
 
 Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 
+## 2026-11-29: DB meeting: focus on networks and FO-CP, three examples
+
+- **Decision (DB):** focus on regression with neural networks and FO-CP. Three
+  examples: the reactor, WFP, and a third, chemotherapy or another instance.
+  This supersedes the JS decision below (no single lead model, the RC across
+  affine families) for the paper's main line. Outline and plan updated.
+- **Open:** the RC's place (FO-CP's closed-form case, a supporting section,
+  or an appendix); the tree results (supporting evidence or out); the third
+  example. Chemotherapy as the third needs a network and FO-CP per outcome,
+  and the SS2 generator (I14).
+- **What carries over:** the network results on both instances (reactor
+  FO-CP 0.96 vs the ODE at 4.8%; WFP 0.95 at 4.2%) and the open items that
+  concern FO-CP: radius over-coverage (1.5×), separation run time, the wrapper
+  sweep and the WFP wrapper, one-sided conformal, σ from CV residuals.
+
 ## 2026-11-29: No lead model; deck review notes
 
 - **Decision (JS):** no single lead model for the reactor. The RC is shown
