@@ -1306,7 +1306,10 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   The model stays the one CV picks; no smaller network for FO-CP's speed (JS).
 - **Deck timing corrected**: slide 8 had mixed means (C-MICL, wrapper) with
   medians and included FO-CP's after-loop attack; medians (ODE): FO-CP loop
-  16 min, C-MICL 2 s, wrapper 6 s (a = 0), 69 s (a = 0.1).
+  16 min, C-MICL 2 s, wrapper 6 s (a = 0), 69 s (a = 0.1). WFP's FO-CP time
+  also included the attack: loop only, median 131 s on (10, 5) and 4,497 s on
+  (32, 32) (was 161 s and 5,047 s); 98 of 100 (10, 5) runs converge. C-MICL
+  as prescribed on WFP (α = 0.1): 0.76 / 0.67 at 2.6%.
 
 ## Brief for DB (2026-11-29; kept current overnight, last update 2026-11-29 noon)
 
