@@ -21,7 +21,8 @@ only, `paper.tex` untouched.
   This supersedes, for the main line, "no single lead model" (JS, the same
   day: the RC across ridge, trees and the frozen network, FO-CP across smooth
   models). **[open]** the RC's place (FO-CP's closed-form case, a supporting
-  section, or an appendix), the tree results, and the third example.
+  section, or an appendix), the tree results, and the third example
+  (proposed: SS2 chemotherapy with networks, Section 6.0).
 - The abstract and contributions 1–4 still describe the RC alone. Rewrite
   them for two methods.
 
@@ -472,8 +473,15 @@ injected noise.
 - **WFP (6.4), regression.** The most reused instance in constraint
   learning; OptiCL generates its palatability from a closed-form function,
   so it has an exact truth. Both methods.
-- **Third example [open] (DB, 2026-11-29: chemotherapy or another).** If
-  chemotherapy, it needs a network and FO-CP, not the RC alone.
+- **Third example [open] (DB, 2026-11-29: chemotherapy or another).**
+  Proposed 2026-11-29 (JS to confirm): **SS2 with networks and FO-CP**,
+  behind the go/no-go probe P2-net. It is the one candidate that adds what
+  the reactor and WFP lack: five learned constraints at once, per-arm
+  binomial noise (heteroscedastic, non-Gaussian), small n (320), a decision
+  per cohort. Two truth arms as in SS1: a network per outcome fitted to all
+  416 arms (label noise alone) and the protocol's judge ensemble (noise and
+  misfit). Fallback if no-go: UCI concrete mix. Design: `paper_plan.md`,
+  Chemotherapy, "Third example".
 - **SS2, chemotherapy (RC).** The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test

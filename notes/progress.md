@@ -1274,6 +1274,42 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   concern FO-CP: radius over-coverage (1.5×), separation run time, the wrapper
   sweep and the WFP wrapper, one-sided conformal, σ from CV residuals.
 
+## 2026-11-29: Third example proposed; plan for FO-CP speed-ups and wrapper reruns
+
+- **Third example (proposed, JS to confirm): SS2, semi-synthetic
+  chemotherapy, with networks and FO-CP.** It adds what the reactor and WFP
+  lack: five learned constraints at once, per-arm binomial noise
+  (heteroscedastic, non-Gaussian) at the real arm sizes, n = 320, a decision
+  per cohort. Design mirrors SS1: a run is one (redraw, cohort) pair; two
+  truth arms, a network per outcome fitted to all 416 arms (label noise
+  alone) and the protocol's judge ensemble (noise and misfit); labels drawn
+  on the raw rate scale, limits at the 60th percentile of training rates
+  (Maragno et al.'s 0.6 rank). Gate P2-net: no-go if the nominal network
+  decision already meets all five constraints in ≥ 85% of runs, or fewer than
+  half the cohorts are nominally feasible. Fallback: UCI concrete mix (one
+  constraint, Gaussian noise). Concrete alone would add a third
+  single-constraint Gaussian instance; workload dispatching and oil-well data
+  are not public.
+- **Where FO-CP's time goes (profiled, laptop, one thread, reactor (32, 32)).**
+  One ascent step is the Hessian: 5.4 to 9.0 s by autograd route, against
+  0.9 s for the mixed derivative, 0.5 s for the eigendecomposition and 0.3 s
+  per retrain. A matrix-free gradient (Lanczos for the damping's λ_min, then
+  CG) is no faster (8.5 + 1.9 s; condition number 27,000), and four torch
+  threads (1.2 s) are ruled out by the node slowdowns seen on 2026-11-19.
+  Plan: starts in parallel, one process each (bit-identical); the mixed
+  derivative in closed form and the fastest exact Hessian route (paired F2
+  check on 20 redraws per arm, since retraining is chaotic); Gauss-Newton
+  directions or early-stopped separation only if the loop stays above
+  5 minutes, each checked with F1's protocol or a paired rerun. Run times to
+  be reported as wall time with cores used, CPU time beside.
+- **Wrapper reruns.** Reactor (W1): the a > 0 sweep on the stored bootstrap
+  fits at a 3,600 s limit, logging every incumbent so the rate under any
+  shorter limit (Q5) can be read off one run; pilot of 10 redraws per arm
+  first. WFP (W2, new): P = 20 networks of the CV architecture on bootstrap
+  half samples, a ∈ {0, …, 0.5} covering OptiCL's own WFP sweep.
+- Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
+  I15 to I19, Sequence revised for the network focus).
+
 ## 2026-11-29: No lead model; deck review notes
 
 - **Decision (JS):** no single lead model for the reactor. The RC is shown
