@@ -1266,6 +1266,9 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   or an appendix); the tree results (supporting evidence or out); the third
   example. Chemotherapy as the third needs a network and FO-CP per outcome,
   and the SS2 generator (I14).
+- **Raised, no direction from DB:** over-coverage against the clean-label
+  model, and how to count runs at the time limit. Not raised: CV on a pilot
+  draw. All three stay open; our call unless DB objects.
 - **What carries over:** the network results on both instances (reactor
   FO-CP 0.96 vs the ODE at 4.8%; WFP 0.95 at 4.2%) and the open items that
   concern FO-CP: radius over-coverage (1.5×), separation run time, the wrapper
