@@ -428,16 +428,25 @@ def stage_focp(args):
     # same network; the data keep SIGMA. FO-CP and the nominal only, tags _sh, on the
     # stored theta0 (the fit file is shared, so it must exist).
     sh = bool(getattr(args, "sigma_hat", False))
+    # --r-scale s (frontier): FO-CP at s x the stored radius (c) of the base run,
+    # true sigma; FO-CP and the nominal only, tags _s<s>, on the stored theta0
+    rs = getattr(args, "r_scale", None)
+    if rs is not None and sh:
+        raise SystemExit("--r-scale and --sigma-hat are separate runs")
     sig_m = (sigma_hat_for(sfx.strip("_") or "32x32", k, alpha, X, w.lb, w.ub_s, ybar, hidden=hidden, prefix="wfp_")
              if sh else SIGMA)
-    st = Recorder(f"wfp_focp_r{k}{sfx}_a{alpha:g}" + ("_sh" if sh else ""),
+    vsfx = "_sh" if sh else (f"_s{rs:g}" if rs is not None else "")
+    st = Recorder(f"wfp_focp_r{k}{sfx}_a{alpha:g}" + vsfx,
                   dict(redraw=k, alpha=alpha, hidden=list(hidden), sigma=SIGMA, sigma_method=sig_m,
                        T=T_PAL, n_rows=n, design="ovalle"))
     rec = st.run(k)
     # fits, stored once (the cold fit is not reproducible across nodes)
     fpath = os.path.join(OUT_DIR, f"wfp_fits_r{k}{sfx}_a{alpha:g}.npz")
-    if sh and not os.path.exists(fpath):
-        raise SystemExit(f"{fpath} missing: --sigma-hat runs on the stored theta0")
+    if (sh or rs is not None) and not os.path.exists(fpath):
+        raise SystemExit(f"{fpath} missing: --sigma-hat / --r-scale run on the stored theta0")
+    if rs is not None and "radius" not in rec:      # reuse the base run's radius (c)
+        base = json.load(open(os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}.json")))["runs"][str(k)]
+        rec["radius"] = {"R": base["radius"]["R"], "from": "base run", "W": []}
     if os.path.exists(fpath):
         z = np.load(fpath)
         theta0, th_clean = z["theta0"], z["th_clean"]
@@ -469,7 +478,7 @@ def stage_focp(args):
         rad["R"] = float(np.sort(rad["W"])[min(kk, args.n_draws) - 1])
         rad["snorm_median"] = float(np.median(snorm))
         st.save()
-    R = rad["R"]
+    R = rad["R"] * (rs if rs is not None else 1.0)
     tau = 0.05 * sig_m
 
     def judge(xx):
@@ -487,7 +496,7 @@ def stage_focp(args):
 
     if ("nominal", 0.0) not in done:
         add("nominal", 0.0, net_master())
-    for mg in ([] if sh else MARGINS):
+    for mg in ([] if (sh or rs is not None) else MARGINS):
         if ("margin", mg) not in done:
             add("margin", mg, net_master(shift=mg))
 
@@ -498,7 +507,7 @@ def stage_focp(args):
         done.difference_update({d for d in list(done) if d[0] in ("cmicl", "conformal")})
         st.save()
     if ("focp", 1.0) not in done:
-        ck = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}{'_sh' if sh else ''}_cuts.npz")
+        ck = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}{vsfx}_cuts.npz")
         loop = rec.setdefault("loop", {"iters": []})
         cuts, zs = [], []
         if os.path.exists(ck) and loop["iters"]:
@@ -552,7 +561,7 @@ def stage_focp(args):
     # C-MICL with the network as h (Ovalle et al.'s 2,300 / 200), split conformal
     pos = {r: i for i, r in enumerate(w.rest)}
     tr_i, cal_i = np.array([pos[r] for r in w.train]), np.array([pos[r] for r in w.cal])
-    if not sh and not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
+    if not (sh or rs is not None) and not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
         # the same architecture as FO-CP's (one model per comparison); before
         # 2026-11-28 this used the default (32, 32) and an untagged fit file
         hm = MLPModel(X[tr_i], w.lb, w.ub_s, ybar[tr_i], alpha=alpha, hidden=hidden)
@@ -794,6 +803,8 @@ if __name__ == "__main__":
     ap.add_argument("--max-iter", type=int, default=20)
     ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
     ap.add_argument("--wrap-p", type=int, default=20, help="wrapper: number of bootstrap models (W3: 50, a = 0 only)")
+    ap.add_argument("--r-scale", type=float, default=None,
+                    help="focp: radius = s x the base run's radius (c); FO-CP + nominal only, tags _s<s>")
     ap.add_argument("--sigma-hat", action="store_true",
                     help="focp: the method's sigma from 5-fold OOF residuals; FO-CP + nominal only, tags _sh")
     ap.add_argument("--attack-starts", type=int, default=5)

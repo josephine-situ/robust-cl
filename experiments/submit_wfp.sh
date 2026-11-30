@@ -31,6 +31,8 @@
 #               seconds (default 3600); needs stage focp --net cv's stored fits
 #   STAGE=focp_sh sbatch --array=0-9 -J wfp-focpsh -c 6 --mem=24G -t 6:00:00 experiments/submit_wfp.sh
 #               FO-CP with the method's sigma from 5-fold OOF residuals (tags _sh)
+#   STAGE=focp_grid sbatch --array=0-9 -J wfp-focpgrid -c 6 --mem=24G -t 6:00:00 experiments/submit_wfp.sh
+#               FO-CP at s x radius (c), s in SCALES (frontier, as on the reactor)
 #   STAGE=wrap50 sbatch --array=0-9 -J wfp-wrap50 experiments/submit_wfp.sh
 #               W3: the wrapper with P = 50 at a = 0 (first 20 fits reused from W2)
 #   STAGE=conf1 sbatch --array=0-99 -J wfp-conf1 experiments/submit_wfp.sh
@@ -52,7 +54,7 @@ export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 
 T="${SLURM_ARRAY_TASK_ID:-0}"
-case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|focp_sh|wrapper|wrap50|conf1}" in
+case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|focp_sh|focp_grid|wrapper|wrap50|conf1}" in
   cv)
     ALPHAS=(0.01 0.1 0.3 1 3 10)
     python experiments/probe_wfp.py --stage cv --alpha "${ALPHAS[$T]}" ;;
@@ -78,6 +80,14 @@ case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|focp_sh|wrapper|wrap5
     done ;;
   wrapper)
     python experiments/probe_wfp.py --stage wrapper --redraw "$T" --threads 1 --time-limit "${TL:-3600}" ;;
+  focp_grid)   # FO-CP frontier: radius scales SCALES (default "0.5 0.75"), 10 redraws per task
+    CHUNK="${CHUNK:-10}"
+    export FOCP_WORKERS="${FOCP_WORKERS:-6}"
+    for K in $(seq $(( T * CHUNK )) $(( T * CHUNK + CHUNK - 1 ))); do
+        for S in ${SCALES:-0.5 0.75}; do
+            python experiments/probe_wfp.py --stage focp --redraw "$K" --threads 1 --net cv --r-scale "$S"
+        done
+    done ;;
   wrap50)    # W3: P = 50 at a = 0, 10 redraws per task (CHUNK)
     CHUNK="${CHUNK:-10}"
     for K in $(seq $(( T * CHUNK )) $(( T * CHUNK + CHUNK - 1 ))); do
