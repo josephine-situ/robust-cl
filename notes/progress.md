@@ -1313,6 +1313,30 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-29: WFP wrapper with 50 models (W3) nearly reaches 0.9 against the truth
+
+OptiCL's wrapper at its strictest setting (a = 0, every model must hold) with
+P = 50 bootstrap networks instead of 20 (the first 20 are W2's, reused), same
+CV network ((10, 5), α = 3), master and 100 redraws (job 31014998).
+
+| P (a = 0) | optimal | clean | truth | cost | solve, median (max) |
+|---|---|---|---|---|---|
+| 20 (W2) | 0.99 | 0.92 | 0.77 | 2.6% | 0.3 s (1) |
+| 50 (W3) | 0.99 | 0.97 | 0.89 | 3.1% | 1.3 s (3) |
+
+(Redraw 66 is infeasible at both P.)
+- **The number of models is the wrapper's real conservatism knob above
+  a = 0.** P = 50 lifts truth feasibility from 0.77 to 0.89, at 0.5 points
+  more cost, still optimal in seconds.
+- **At about 0.9 against the truth the wrapper is cheaper than the
+  hindsight-tuned margin** (3.1% at 0.89 against 3.9% at 0.90). FO-CP has one
+  WFP point, 0.95 at 4.2%, so the equal-feasibility comparison on WFP needs
+  FO-CP over a radius grid (s < 1), as on the reactor. Neither the wrapper nor
+  the margin has a rule for its setting: P and m were read with the oracle,
+  while FO-CP's radius comes from the data.
+- For the paper: the wrapper is a serious baseline on both instances once its
+  P is varied, so the equal-feasibility tables should vary P as well as a.
+
 ## 2026-11-29: P2-net says GO for SS2 (proposed design, JS to confirm)
 
 The go/no-go probe for the third example (`experiments/probe_p2net.py`, jobs
