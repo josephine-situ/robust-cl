@@ -152,15 +152,213 @@ def stage_nominal(args):
               flush=True)
 
 
+def _w_draw(model, y, th0, Xs, h0, snorm, sig, sense, seed):
+    """One W for one output (module level, for the worker pool): the max over the
+    domain sample of the adverse change, sense-signed, over the linearized sd."""
+    e = sig * np.random.default_rng(list(seed)).standard_normal(len(y))
+    th, _ = model.train(y + e, th0)
+    return float((-sense * (model.predict(Xs, th) - h0) / snorm).max())
+
+
+def stage_focp(args):
+    """FO-CP on P3, run k (noise redraw k, cost vector k), as F2 on SS1 but with one
+    set per output: theta0 per output = the cold fit polished (fix A), stored;
+    radius (c) JOINT over the outputs (per draw the max over outputs of W, the
+    adverse change over ||sigma s(x)|| on the domain sample); the loop with a cut
+    per violated output (separation: multistart ascent of the adverse direction,
+    -h for a floor and +h for a cap; cuts enforced tau = 0.05 sigma inside);
+    then the a posteriori attack. On the same theta0: the nominal and margins."""
+    import torch
+    from probe_focp import (WORKERS, MLPModel, Sensitivity, _master, _pool, _solve, ascend, polish)
+    from probe_rc_ridge import cost_vectors, setup
+    torch.set_num_threads(1)
+    inst, md, _ = setup()
+    lb, ub = inst.variable_lb, inst.variable_ub
+    z = np.load(os.path.join(OUT_DIR, "p3multi_data.npz"))
+    X, Y, Xd = z["X_train"], z["Y_train"], z["X_dom"]
+    cons = list(args.cons)
+    idx = {o: OUTPUTS.index(o) for o in cons}
+    sd_b = float(np.nanstd(Y[:, 0]))
+    sig = {o: 2.0 / sd_b * float(np.nanstd(Y[:, idx[o]])) for o in cons}
+    lim = dict(zip(cons, args.limits))
+    tau = {o: 0.05 * sig[o] for o in cons}
+    k = args.redraw
+    cost = cost_vectors("paper", k + 1, inst)[k]
+    tag = f"p3focp_{'-'.join(cons)}_r{k:03d}"
+    path = os.path.join(OUT_DIR, tag + ".json")
+    rec = json.load(open(path)) if os.path.exists(path) else {"run": k, "cons": cons, "limits": lim,
+                                                              "sigma": sig, "rows": []}
+
+    def save():
+        with open(path, "w") as fh:
+            json.dump(rec, fh, indent=1)
+    ys, models, th0, thc = {}, {}, {}, {}
+    fpath = os.path.join(OUT_DIR, tag + "_fits.npz")
+    store = dict(np.load(fpath)) if os.path.exists(fpath) else {}
+    for o in cons:
+        ystar = Y[:, idx[o]]
+        ys[o] = ystar + sig[o] * np.random.default_rng([0, k, 31, idx[o]]).standard_normal(len(ystar))
+        models[o] = MLPModel(X, lb, ub, ys[o], alpha=1.0)
+        if f"theta0_{o}" not in store:
+            raw, _ = models[o].cold_fit(ys[o], seed=k)
+            store[f"theta0_{o}"], info = polish(models[o], ys[o], raw)
+            store[f"clean_{o}"] = models[o].train(ystar, store[f"theta0_{o}"])[0]
+            rec.setdefault("polish", {})[o] = info
+            np.savez(fpath, **store)
+        th0[o], thc[o] = store[f"theta0_{o}"], store[f"clean_{o}"]
+    save()
+
+    # radius (c), joint over the outputs, on the domain sample
+    if "R" not in rec:
+        Xs = Xd[: args.n_sample]
+        snorm, h0 = {}, {}
+        for o in cons:
+            sens = Sensitivity(models[o], th0[o], ys[o])
+            snorm[o] = np.concatenate([sig[o] * np.linalg.norm(sens.dh_dy(Xs[i:i + 2000], None), axis=0)
+                                       for i in range(0, len(Xs), 2000)])
+            h0[o] = models[o].predict(Xs, th0[o])
+        jobs = [(o, i) for i in range(args.n_draws) for o in cons]
+        argl = [(models[o], ys[o], th0[o], Xs, h0[o], snorm[o], sig[o], SENSE[o], (0, k, 11, i, idx[o]))
+                for o, i in jobs]
+        out = (list(_pool(WORKERS).map(_w_draw, *zip(*argl))) if WORKERS > 1 else [_w_draw(*a) for a in argl])
+        W = {o: [w for (oo, _), w in zip(jobs, out) if oo == o] for o in cons}
+        Wj = np.max([W[o] for o in cons], axis=0)
+        kk = min(int(np.ceil((args.n_draws + 1) * (1 - args.eps))), args.n_draws)
+        kb = min(int(np.ceil((args.n_draws + 1) * (1 - args.eps / len(cons)))), args.n_draws)
+        rec.update(R=float(np.sort(Wj)[kk - 1]), W=W,
+                   R_by_output={o: float(np.sort(W[o])[kk - 1]) for o in cons},
+                   R_bonferroni=float(max(np.sort(W[o])[kb - 1] for o in cons)))
+        save()
+        print(f"p3 r{k}: R {rec['R']:.2f} (by output {rec['R_by_output']}, Bonferroni {rec['R_bonferroni']:.2f})",
+              flush=True)
+    R = rec["R"]
+
+    def judge(xs):
+        tv = outputs(xs)
+        out = {"x": xs.tolist(), "obj": float(cost @ xs), "per": {}}
+        for o in cons:
+            c = float(models[o].predict(xs[None], thc[o])[0])
+            out["per"][o] = {"h": float(models[o].predict(xs[None], th0[o])[0]), "clean": c,
+                             "truth": float(tv[idx[o]]),
+                             "truth_ok": bool(SENSE[o] * (tv[idx[o]] - lim[o]) >= 0),
+                             "clean_ok": bool(SENSE[o] * (c - lim[o]) >= -1e-9)}
+        out["truth_ok"] = all(v["truth_ok"] for v in out["per"].values())
+        out["clean_ok"] = all(v["clean_ok"] for v in out["per"].values())
+        return out
+    done = {(r_["kind"], r_["param"]) for r_ in rec["rows"]}
+
+    def master(shift=0.0, cuts=None):
+        mm, u, x = _master(inst, lb, ub)
+        for o in cons:
+            e = models[o].gurobi_out(mm, u, th0[o])
+            mm.addConstr(SENSE[o] * e >= SENSE[o] * lim[o] + shift * sig[o])
+            for th in (cuts or {}).get(o, []):
+                mm.addConstr(SENSE[o] * models[o].gurobi_out(mm, u, th) >= SENSE[o] * lim[o] + tau[o])
+        return _solve(mm, u, x, cost, lb, ub)
+
+    def add(kind, param, res, **extra):
+        row = {"kind": kind, "param": param, "status": res["status"], "time_s": res["time_s"],
+               "feasible": res["x"] is not None}
+        if res["x"] is not None:
+            row.update(judge(res["x"]))
+        row.update(extra)
+        rec["rows"].append(row)
+        done.add((kind, param))
+        save()
+    if ("nominal", 0.0) not in done:
+        add("nominal", 0.0, master())
+    for mg in args.margins:
+        if ("margin", mg) not in done:
+            add("margin", mg, master(shift=mg))
+
+    if ("focp", 1.0) not in done:
+        ck = os.path.join(OUT_DIR, tag + "_cuts.npz")
+        loop = rec.setdefault("loop", [])
+        cuts, zs = {o: [] for o in cons}, {o: [] for o in cons}
+        if os.path.exists(ck) and loop:
+            zc = np.load(ck)
+            for o in cons:
+                cuts[o], zs[o] = list(zc[f"cuts_{o}"]), list(zc[f"zs_{o}"])
+        rng = np.random.default_rng([0, k, 13, len(loop)])
+        n = len(X)
+        t_loop, conv, res = time.time(), False, None
+        while len(loop) < args.max_iter:
+            res = master(cuts=cuts)
+            if res["x"] is None:
+                break
+            x = res["x"]
+            it = {"obj": float(cost @ x), "master_s": res["time_s"], "worst": {}, "sep_s": {}}
+            added = 0
+            for o in cons:
+                sgn = -SENSE[o]                       # the adversary lowers a floor, raises a cap
+                starts = [("zero", np.zeros(n))]
+                if cuts[o]:
+                    hs = [sgn * float(models[o].predict(x[None], th)[0]) for th in cuts[o]]
+                    starts.append(("warm", zs[o][int(np.argmax(hs))]))
+                for j in range(4):
+                    g = rng.standard_normal(n)
+                    starts.append((f"random{j}", R * g / np.linalg.norm(g)))
+                t1 = time.time()
+                best = ascend(models[o], x, ys[o], sig[o], R, th0[o], starts, None, sign=sgn, max_steps=20)
+                worst = float(models[o].predict(x[None], best["theta"])[0])
+                it["worst"][o], it["sep_s"][o] = worst, time.time() - t1
+                if SENSE[o] * (worst - lim[o]) < 0:
+                    cuts[o].append(best["theta"])
+                    zs[o].append(best["z"])
+                    added += 1
+            loop.append(it)
+            print(f"p3 r{k} iter {len(loop)}: obj {it['obj']:.2f} cuts +{added} "
+                  + " ".join(f"{o} {SENSE[o] * (it['worst'][o] - lim[o]) / sig[o]:+.2f}sd" for o in cons), flush=True)
+            if added == 0:
+                conv = True
+                break
+            np.savez(ck, **{f"cuts_{o}": np.array(cuts[o]).reshape(len(cuts[o]), models[o].p) for o in cons},
+                     **{f"zs_{o}": np.array(zs[o]).reshape(len(zs[o]), n) for o in cons})
+            save()
+        if res is not None and res["x"] is not None:
+            add("focp", 1.0, dict(res, time_s=time.time() - t_loop), R=R, iters=len(loop), converged=conv,
+                n_cuts={o: len(cuts[o]) for o in cons})
+        else:
+            add("focp", 1.0, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop, "x": None},
+                R=R, iters=len(loop), converged=False)
+    rec["done"] = True
+    save()
+    rows = {(r_["kind"], r_["param"]): r_ for r_ in rec["rows"]}
+    print(f"p3 r{k} done: " + "; ".join(f"{kd} {pm:g}: {'infeas' if not r_['feasible'] else r_['truth_ok']}"
+                                       for (kd, pm), r_ in rows.items()), flush=True)
+
+
+def stage_summary(args):
+    import glob
+    R = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(OUT_DIR, f"p3focp_{'-'.join(args.cons)}_r*[0-9].json")))]
+    R = [r for r in R if r.get("rows")]
+    print(f"{len(R)} runs; radius median {np.median([r['R'] for r in R]):.2f} "
+          f"(Bonferroni {np.median([r['R_bonferroni'] for r in R]):.2f})")
+    keys = sorted({(r_["kind"], r_["param"]) for r in R for r_ in r["rows"]})
+    for key in keys:
+        rows = [(r, next(x for x in r["rows"] if (x["kind"], x["param"]) == key)) for r in R
+                if any((x["kind"], x["param"]) == key for x in r["rows"])]
+        f = [(r, x) for r, x in rows if x["feasible"]]
+        nom = {r["run"]: next(x for x in r["rows"] if x["kind"] == "nominal") for r in R}
+        cost = [100 * (x["obj"] - nom[r["run"]]["obj"]) / abs(nom[r["run"]]["obj"]) for r, x in f]
+        print(f"{key[0]:8s} {key[1]:4g} | n {len(rows)} | feasible {len(f) / max(len(rows), 1):.2f} | joint truth "
+              f"{np.mean([x['truth_ok'] for _, x in f]):.2f} | joint clean {np.mean([x['clean_ok'] for _, x in f]):.2f} "
+              f"| cost {np.mean(cost):+.2f}% | time median {np.median([x['time_s'] for _, x in rows]):.0f}s")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["data", "nominal"], required=True)
+    ap.add_argument("--stage", choices=["data", "nominal", "focp", "summary"], required=True)
+    ap.add_argument("--redraw", type=int, default=0)
+    ap.add_argument("--n-draws", type=int, default=200)
+    ap.add_argument("--eps", type=float, default=0.1)
+    ap.add_argument("--max-iter", type=int, default=20)
     ap.add_argument("--cons", nargs="*", default=["benz", "eth", "h2rec"])
-    ap.add_argument("--limits", type=float, nargs="*", default=[50.0])
-    ap.add_argument("--margins", type=float, nargs="*", default=[1.0, 2.0])
+    ap.add_argument("--limits", type=float, nargs="*", default=[50.0, 0.055, 0.62])
+    ap.add_argument("--margins", type=float, nargs="*", default=[0.5, 1.0, 1.5, 2.0, 3.0])
     ap.add_argument("--first", type=int, default=0)
     ap.add_argument("--n", type=int, default=5)
-    ap.add_argument("--n-sample", type=int, default=5000)
+    ap.add_argument("--n-sample", type=int, default=5000, help="data: domain sample size; focp: points used for W")
     ap.add_argument("--procs", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", "1")))
     args = ap.parse_args()
-    {"data": stage_data, "nominal": stage_nominal}[args.stage](args)
+    {"data": stage_data, "nominal": stage_nominal, "focp": stage_focp, "summary": stage_summary}[args.stage](args)
