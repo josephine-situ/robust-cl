@@ -487,6 +487,10 @@ injected noise.
   416 arms (label noise alone) and the protocol's judge ensemble (noise and
   misfit). Fallback if no-go: UCI concrete mix. Design: `paper_plan.md`,
   Chemotherapy, "Third example".
+  **P2-net (2026-11-29): GO.** The nominal network decision meets all five
+  limits against the truth in 0.77 of runs (0.80 against the clean-label
+  model), with violated limits just under their fitted value: the same
+  selection effect as on the reactor, now across several constraints.
 - **SS2, chemotherapy (RC).** The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test

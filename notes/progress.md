@@ -1313,6 +1313,44 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-29: P2-net says GO for SS2 (proposed design, JS to confirm)
+
+The go/no-go probe for the third example (`experiments/probe_p2net.py`, jobs
+31014949 truth + 31014952 runs), under the proposed SS2 design: arm (ii),
+truth = a (10, 5) network per toxicity outcome fitted to the raw rates of all
+416 arms (α = 10 by 5-fold CV for every outcome; in-sample R² 0.37 to 0.57),
+labels for the 320 training arms drawn as Binomial(Nᵢ, p*ₖ(xᵢ))/Nᵢ at the real
+arm sizes (11 to 289 patients; label noise sd 0.04 to 0.07), limits at the
+raw rate of the 0.6 percentile rank (DLT 0.37, blood 0.126, constitutional
+0.084, infection 0.060, GI 0.120), the protocol's survival GBM as objective
+and its decision space (at most 3 drugs, convex hull of training regimens).
+Run r = noise redraw r with test cohort r, 96 runs; models (10, 5) at α = 10
+(CV on a pilot draw), fitted cold to the noisy labels.
+
+- **Nominally feasible: 87 of 96 cohorts (0.91).** The 9 others have no
+  regimen under all five fitted limits.
+- **Joint feasibility at the nominal decision: 0.77 against the truth, 0.80
+  against the clean-label model.** By outcome against the truth: GI 0.84,
+  blood 0.94, infection 0.97, constitutional 0.99, DLT 1.00. Both are below
+  the 0.85 no-go line, so **GO**.
+- **It is the reactor's selection effect, on several constraints.** At the
+  violated outcome the fitted model sits a median 0.011 (truth) and 0.002
+  (clean-label) below its limit: the optimizer picks regimens just under a
+  limit, and the fit's error from label noise (RMSE 0.02 to 0.04 against the
+  truth) carries the truth over it. Few constraints are within 10⁻³ of
+  their limit (0.2 per run); most violations come from constraints within
+  about 0.01.
+- **Cheap**: a nominal solve takes about 4 s, so FO-CP with five sets over
+  96 cohorts is affordable, especially on a GPU.
+- **Caveats.** Proposed design, not yet confirmed by JS. α = 10 for every
+  network, so both truth and model are smooth; the five outcomes get
+  independent noise, though DLT is linked to the others in the real data
+  (the protocol's label link), which SS2 ignores. Arm (i) (the judge
+  ensemble as truth) not run.
+- **Next (after JS confirms SS2):** I19, FO-CP with five sets and a joint
+  radius (c), first on 5 runs for time and the fraction of cohorts still
+  feasible under the radius.
+
 ## 2026-11-29: FO-CP on a GPU: a reactor run in under half a minute
 
 The derivatives of each separation step (Hessian, eigendecomposition, mixed

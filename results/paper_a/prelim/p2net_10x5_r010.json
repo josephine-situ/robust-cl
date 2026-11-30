@@ -1,0 +1,45 @@
+{
+ "run": 10,
+ "cohort": 10,
+ "hidden": [
+  10,
+  5
+ ],
+ "b": {
+  "dlt": 0.3700387298800001,
+  "blood": 0.12635582373961854,
+  "constitutional": 0.08439959960379113,
+  "infection": 0.05967437892588021,
+  "gi": 0.12031668484962786
+ },
+ "outcomes": {
+  "dlt": {
+   "fit_ok": true,
+   "label_noise_sd": 0.07506102643920565,
+   "fit_rmse_vs_truth": 0.03679074375571531
+  },
+  "blood": {
+   "fit_ok": true,
+   "label_noise_sd": 0.054295094077522844,
+   "fit_rmse_vs_truth": 0.050106656648220727
+  },
+  "constitutional": {
+   "fit_ok": true,
+   "label_noise_sd": 0.04101863207545614,
+   "fit_rmse_vs_truth": 0.020201363895559613
+  },
+  "infection": {
+   "fit_ok": true,
+   "label_noise_sd": 0.0422611156645676,
+   "fit_rmse_vs_truth": 0.050713131947256504
+  },
+  "gi": {
+   "fit_ok": true,
+   "label_noise_sd": 0.04923866263256976,
+   "fit_rmse_vs_truth": 0.026702683286290465
+  }
+ },
+ "status": 4,
+ "time_s": 3.0741100311279297,
+ "feasible": false
+}

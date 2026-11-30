@@ -933,6 +933,13 @@ and WFP. The design mirrors SS1; each choice below is a proposal.
 - **Measures.** Truth feasibility of all five constraints jointly, fraction
   prescribed, survival, run time.
 
+**P2-net result (2026-11-29, jobs 31014949, 31014952): GO.** 87 of 96 cohorts
+nominally feasible; at the nominal decision all five limits hold against the
+truth in 0.77 of runs (clean-label model 0.80), GI and blood the weakest;
+violated limits sit a median 0.011 below their fitted value's limit, the
+reactor's selection effect on several constraints. Networks (10, 5), α = 10
+by CV for every outcome; nominal solve 4 s. Details in the progress log.
+
 **P2-net, go/no-go (before building the rest).** Arm (ii), the nominal
 network decision for all 96 runs: joint truth feasibility, and how many
 constraints bind. No-go if the nominal already meets all five constraints
@@ -1102,8 +1109,8 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
    the cluster. Then W1 in full if the pilot allows.
 2. Speed-ups: done (S1 + S2; reactor loop about 3 minutes median on 6
    cores). S3 and S4 not needed.
-3. Third example: JS confirms SS2 and its design; I14 (SS2 generator), then
-   P2-net. Go: I19 and the SS2 runs. No-go: concrete.
+3. Third example: P2-net done, GO (2026-11-29). JS confirms SS2 and its
+   design; then I19 (FO-CP with five sets, joint radius (c)) and the SS2 runs.
 4. Open FO-CP items that carry over: one-sided split conformal (done
    2026-11-29, misses the target at `x*`; progress); σ from CV
    residuals (T2); radius (c) over-coverage (1.5×); Q5's time-limit rule,
