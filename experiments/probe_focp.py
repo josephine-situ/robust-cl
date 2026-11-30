@@ -841,15 +841,19 @@ def stage_radius_c(args):
     ybar = ystar + sigma * np.random.default_rng([args.seed, k]).standard_normal(len(ystar))
     model = MLPModel(md.X_train, inst.variable_lb, inst.variable_ub, ybar, alpha=alpha)
     theta0, _, _ = fits_for(model, args.arm, k, ybar, ystar)
+    sfx = ""
+    if getattr(args, "sigma_hat", False):    # the method's sigma: estimated (recipe step 1)
+        sigma = sigma_hat_for(args.arm, k, alpha, md.X_train, inst.variable_lb, inst.variable_ub, ybar)
+        sfx = "_sh"
     Xs = domain_sample(inst.variable_lb, inst.variable_ub, inst, args.n_sample, seed=0)
     sens = Sensitivity(model, theta0, ybar)
     snorm = np.concatenate([sigma * np.linalg.norm(sens.dh_dy(Xs[i:i + 2000], args.lam_rel), axis=0)
                             for i in range(0, len(Xs), 2000)])
     h0 = model.predict(Xs, theta0)
-    tag = f"radius_c_{args.arm}_r{k}_a{alpha:g}"
+    tag = f"radius_c_{args.arm}_r{k}_a{alpha:g}{sfx}"
     path = os.path.join(OUT_DIR, tag + ".json")
     res = json.load(open(path)) if os.path.exists(path) else {"W": [], "argmax": [], "fit": []}
-    res.update(arm=args.arm, redraw=k, alpha=alpha, n_sample=len(Xs), eps=args.eps,
+    res.update(arm=args.arm, redraw=k, alpha=alpha, n_sample=len(Xs), eps=args.eps, sigma=sigma,
                snorm_median=float(np.median(snorm)), snorm_max=float(snorm.max()),
                lam_rel=sens.auto_lam_rel() if args.lam_rel is None else args.lam_rel)
     t0 = time.time()
@@ -968,8 +972,32 @@ def stage_timing(args):
           f"ascent(3 steps) {t_asc:.1f}s", flush=True)
 
 
-def radius_for(arm, k, alpha):
-    path = os.path.join(OUT_DIR, f"radius_c_{arm}_r{k}_a{alpha:g}.json")
+def sigma_hat_for(arm, k, alpha, X, lb, ub, ybar, hidden=None, folds=5, prefix=""):
+    """Recipe step 1 (paper_plan.md): sigma estimated from the out-of-fold
+    residuals of the SAME network class (architecture, alpha), 5-fold, on the
+    noisy labels: sqrt(mean squared OOF residual). Each fold is a cold fit
+    (seed k + fold), so the estimate is stored once per (arm, redraw) and never
+    refit (cold fits are not reproducible across nodes)."""
+    path = os.path.join(OUT_DIR, f"{prefix}sigmahat_{arm}_r{k}_a{alpha:g}.json")
+    if os.path.exists(path):
+        return float(json.load(open(path))["sigma_hat"])
+    from sklearn.model_selection import KFold
+    oof = np.empty(len(ybar))
+    kw = {} if hidden is None else {"hidden": hidden}
+    for f, (tr, te) in enumerate(KFold(folds, shuffle=True, random_state=k).split(X)):
+        mf = MLPModel(X[tr], lb, ub, ybar[tr], alpha=alpha, **kw)
+        th, _ = mf.cold_fit(ybar[tr], seed=k + 100 * f)
+        oof[te] = ybar[te] - mf.predict(X[te], th)
+    sh = float(np.sqrt(np.mean(oof ** 2)))
+    os.makedirs(OUT_DIR, exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump({"arm": arm, "redraw": k, "alpha": alpha, "folds": folds, "sigma_hat": sh,
+                   "oof_mean": float(oof.mean()), "job": os.environ.get("SLURM_JOB_ID", "local")}, fh, indent=1)
+    return sh
+
+
+def radius_for(arm, k, alpha, sfx=""):
+    path = os.path.join(OUT_DIR, f"radius_c_{arm}_r{k}_a{alpha:g}{sfx}.json")
     if not os.path.exists(path):
         raise SystemExit(f"no radius for arm {arm} redraw {k}: run --stage radius_c first")
     r = json.load(open(path))
@@ -995,16 +1023,19 @@ def stage_f2(args):
     alpha = chosen_alpha()
     torch.set_num_threads(args.threads)
     k, arm = args.redraw, args.arm
+    rsfx = "_sh" if args.sigma_hat else ""
     if not args.R_set:
-        rpath = os.path.join(OUT_DIR, f"radius_c_{arm}_r{k}_a{alpha:g}.json")
+        rpath = os.path.join(OUT_DIR, f"radius_c_{arm}_r{k}_a{alpha:g}{rsfx}.json")
         if not os.path.exists(rpath) or "R" not in json.load(open(rpath)):
             stage_radius_c(args)     # resumable; N = --n-draws, enumeration
-    R = args.R if args.R_set else radius_for(arm, k, alpha)
+    R = args.R if args.R_set else radius_for(arm, k, alpha, rsfx)
     if args.r_scale is not None:        # radius grid (frontier): s x radius (c)
         R *= args.r_scale
-    tau = 0.05 * sigma
     ystar, truth = arm_truth(arm, inst, md)
-    ybar = ystar + sigma * np.random.default_rng([args.seed, k]).standard_normal(len(ystar))
+    ybar = ystar + sigma * np.random.default_rng([args.seed, k]).standard_normal(len(ystar))   # data: true sigma
+    sig_m = (sigma_hat_for(arm, k, alpha, md.X_train, inst.variable_lb, inst.variable_ub, ybar)
+             if args.sigma_hat else sigma)                                  # the method's sigma
+    tau = 0.05 * sig_m
     cost = cost_vectors("paper", k + 1, inst)[k]
     obj_range = float(np.abs(cost) @ (inst.variable_ub - inst.variable_lb))
     model = MLPModel(md.X_train, inst.variable_lb, inst.variable_ub, ybar, alpha=alpha)
@@ -1012,11 +1043,12 @@ def stage_f2(args):
     tag = f"f2_{arm}_r{k}_a{alpha:g}"
     if args.r_scale is not None:
         tag += f"_s{args.r_scale:g}"
-    tag += args.suffix
+    tag += rsfx + args.suffix
     path = os.path.join(OUT_DIR, tag + ".json")
     res = json.load(open(path)) if os.path.exists(path) else {"variants": {}}
     res.update(arm=arm, redraw=k, alpha=alpha, R=R, tau=tau, obj_range=obj_range,
-               r_scale=args.r_scale, workers=WORKERS, lty=LTY)
+               r_scale=args.r_scale, workers=WORKERS, lty=LTY, sigma_method=sig_m,
+               device=DEVICE)
 
     def judge(x):
         return {"x": x.tolist(), "obj": float(cost @ x),
@@ -1058,7 +1090,7 @@ def stage_f2(args):
                     g = rng.standard_normal(model.n)
                     starts.append((f"random{j}", R * g / np.linalg.norm(g)))
             t1 = time.time()
-            best = ascend(model, x, ybar, sigma, R, theta0, starts, args.lam_rel,
+            best = ascend(model, x, ybar, sig_m, R, theta0, starts, args.lam_rel,
                           max_steps=1 if variant == "one" else 20)
             worst = float(model.predict(x[None], best["theta"])[0])
             it = {"master_s": t_master, "sep_s": time.time() - t1, "obj": float(cost @ x),
@@ -1085,7 +1117,7 @@ def stage_f2(args):
             for j in range(args.attack_starts):
                 g = rng.standard_normal(model.n)
                 starts.append((f"random{j}", R * g / np.linalg.norm(g)))
-            att = ascend(model, x, ybar, sigma, R, theta0, starts, args.lam_rel,
+            att = ascend(model, x, ybar, sig_m, R, theta0, starts, args.lam_rel,
                          max_steps=args.attack_steps, halvings=8)
             a_worst = float(model.predict(x[None], att["theta"])[0])
             last = v["iters"][-1]["worst"] if v["iters"] else np.nan
@@ -1806,6 +1838,8 @@ if __name__ == "__main__":
     ap.add_argument("--time-limit", type=float, default=3600.0, help="f2_wrap: Gurobi limit, seconds")
     ap.add_argument("--suffix", default="", help="f2: appended to the output tag (e.g. _fast)")
     ap.add_argument("--no-attack", action="store_true", help="f2: skip the a posteriori attack")
+    ap.add_argument("--sigma-hat", action="store_true",
+                    help="radius_c, f2: the method's sigma from 5-fold OOF residuals (tags _sh)")
     ap.add_argument("--redraw", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--R", type=float, default=None, help="radius, sigma units (f2 default: radius_c)")

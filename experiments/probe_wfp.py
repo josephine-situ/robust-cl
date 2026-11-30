@@ -409,7 +409,7 @@ def chosen_alpha_wfp():
 
 def stage_focp(args):
     import torch
-    from probe_focp import MLPModel, Sensitivity, arch_tag, ascend, chosen_net, width_net
+    from probe_focp import MLPModel, Sensitivity, arch_tag, ascend, chosen_net, sigma_hat_for, width_net
     from probe_rc_ridge import NET_HIDDEN
     torch.set_num_threads(args.threads)
     w = WFP()
@@ -424,12 +424,20 @@ def stage_focp(args):
     ybar, ystar = labels(w, w.rest, args.seed, k)
     cost = w.costs(k + 1)[k]
     model = MLPModel(X, w.lb, w.ub_s, ybar, alpha=alpha, hidden=hidden)
-    st = Recorder(f"wfp_focp_r{k}{sfx}_a{alpha:g}", dict(redraw=k, alpha=alpha, hidden=list(hidden),
-                                                     sigma=SIGMA, T=T_PAL,
-                                                     n_rows=n, design="ovalle"))
+    # --sigma-hat (recipe step 1): the METHOD's sigma from 5-fold OOF residuals of the
+    # same network; the data keep SIGMA. FO-CP and the nominal only, tags _sh, on the
+    # stored theta0 (the fit file is shared, so it must exist).
+    sh = bool(getattr(args, "sigma_hat", False))
+    sig_m = (sigma_hat_for(sfx.strip("_") or "32x32", k, alpha, X, w.lb, w.ub_s, ybar, hidden=hidden, prefix="wfp_")
+             if sh else SIGMA)
+    st = Recorder(f"wfp_focp_r{k}{sfx}_a{alpha:g}" + ("_sh" if sh else ""),
+                  dict(redraw=k, alpha=alpha, hidden=list(hidden), sigma=SIGMA, sigma_method=sig_m,
+                       T=T_PAL, n_rows=n, design="ovalle"))
     rec = st.run(k)
     # fits, stored once (the cold fit is not reproducible across nodes)
     fpath = os.path.join(OUT_DIR, f"wfp_fits_r{k}{sfx}_a{alpha:g}.npz")
+    if sh and not os.path.exists(fpath):
+        raise SystemExit(f"{fpath} missing: --sigma-hat runs on the stored theta0")
     if os.path.exists(fpath):
         z = np.load(fpath)
         theta0, th_clean = z["theta0"], z["th_clean"]
@@ -446,12 +454,12 @@ def stage_focp(args):
     rad = rec.setdefault("radius", {"W": []})
     if "R" not in rad:
         sens = Sensitivity(model, theta0, ybar)
-        snorm = np.concatenate([SIGMA * np.linalg.norm(sens.dh_dy(Xs[i:i + 2000], args.lam_rel), axis=0)
+        snorm = np.concatenate([sig_m * np.linalg.norm(sens.dh_dy(Xs[i:i + 2000], args.lam_rel), axis=0)
                                 for i in range(0, len(Xs), 2000)])
         h0 = model.predict(Xs, theta0)
         t0 = time.time()
         for i in range(len(rad["W"]), args.n_draws):
-            e = SIGMA * np.random.default_rng([args.seed, k, 11, i]).standard_normal(n)
+            e = sig_m * np.random.default_rng([args.seed, k, 11, i]).standard_normal(n)
             th, _ = model.train(ybar + e, theta0)
             rad["W"].append(float(((model.predict(Xs, th) - h0) / snorm).max()))
             if (i + 1) % 20 == 0:
@@ -462,7 +470,7 @@ def stage_focp(args):
         rad["snorm_median"] = float(np.median(snorm))
         st.save()
     R = rad["R"]
-    tau = 0.05 * SIGMA
+    tau = 0.05 * sig_m
 
     def judge(xx):
         return {"x": xx.tolist(), "obj": float(cost @ xx), "h": float(model.predict(xx[None], theta0)[0]),
@@ -479,7 +487,7 @@ def stage_focp(args):
 
     if ("nominal", 0.0) not in done:
         add("nominal", 0.0, net_master())
-    for mg in MARGINS:
+    for mg in ([] if sh else MARGINS):
         if ("margin", mg) not in done:
             add("margin", mg, net_master(shift=mg))
 
@@ -490,7 +498,7 @@ def stage_focp(args):
         done.difference_update({d for d in list(done) if d[0] in ("cmicl", "conformal")})
         st.save()
     if ("focp", 1.0) not in done:
-        ck = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}_cuts.npz")
+        ck = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}{'_sh' if sh else ''}_cuts.npz")
         loop = rec.setdefault("loop", {"iters": []})
         cuts, zs = [], []
         if os.path.exists(ck) and loop["iters"]:
@@ -511,7 +519,7 @@ def stage_focp(args):
                 g = rng.standard_normal(n)
                 starts.append((f"random{j}", R * g / np.linalg.norm(g)))
             t1 = time.time()
-            best = ascend(model, x, ybar, SIGMA, R, theta0, starts, args.lam_rel, max_steps=20)
+            best = ascend(model, x, ybar, sig_m, R, theta0, starts, args.lam_rel, max_steps=20)
             worst = float(model.predict(x[None], best["theta"])[0])
             loop["iters"].append({"obj": float(cost @ x), "worst": worst, "master_s": res["time_s"],
                                   "sep_s": time.time() - t1, "status": res["status"], "n_cuts": len(cuts),
@@ -531,7 +539,7 @@ def stage_focp(args):
             starts = [("zero", np.zeros(n))] + [
                 (f"random{j}", R * g / np.linalg.norm(g))
                 for j, g in enumerate(rng.standard_normal((args.attack_starts, n)))]
-            att = ascend(model, x, ybar, SIGMA, R, theta0, starts, args.lam_rel,
+            att = ascend(model, x, ybar, sig_m, R, theta0, starts, args.lam_rel,
                          max_steps=args.attack_steps, halvings=8)
             a_worst = float(model.predict(x[None], att["theta"])[0])
             res = dict(res, time_s=time.time() - t_loop)
@@ -544,7 +552,7 @@ def stage_focp(args):
     # C-MICL with the network as h (Ovalle et al.'s 2,300 / 200), split conformal
     pos = {r: i for i, r in enumerate(w.rest)}
     tr_i, cal_i = np.array([pos[r] for r in w.train]), np.array([pos[r] for r in w.cal])
-    if not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
+    if not sh and not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
         # the same architecture as FO-CP's (one model per comparison); before
         # 2026-11-28 this used the default (32, 32) and an untagged fit file
         hm = MLPModel(X[tr_i], w.lb, w.ub_s, ybar[tr_i], alpha=alpha, hidden=hidden)
@@ -781,6 +789,8 @@ if __name__ == "__main__":
     ap.add_argument("--lam-rel", type=float, default=None)
     ap.add_argument("--max-iter", type=int, default=20)
     ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
+    ap.add_argument("--sigma-hat", action="store_true",
+                    help="focp: the method's sigma from 5-fold OOF residuals; FO-CP + nominal only, tags _sh")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--trust-region", action="store_true", help="trees: OptiCL's convex hull")

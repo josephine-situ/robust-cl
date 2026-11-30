@@ -29,6 +29,8 @@
 #   STAGE=wrapper sbatch --array=0-99 -J wfp-wrap experiments/submit_wfp.sh
 #               W2: OptiCL's wrapper (P = 20) on the CV network, redraw T, at TL
 #               seconds (default 3600); needs stage focp --net cv's stored fits
+#   STAGE=focp_sh sbatch --array=0-9 -J wfp-focpsh -c 6 --mem=24G -t 6:00:00 experiments/submit_wfp.sh
+#               FO-CP with the method's sigma from 5-fold OOF residuals (tags _sh)
 #   STAGE=conf1 sbatch --array=0-99 -J wfp-conf1 experiments/submit_wfp.sh
 #               one-sided split conformal and C-MICL beside the two-sided, redraw T
 # mit_preemptable with --requeue: fits are stored, rows and FO-CP cuts resume.
@@ -48,7 +50,7 @@ export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 
 T="${SLURM_ARRAY_TASK_ID:-0}"
-case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|wrapper|conf1}" in
+case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|focp_sh|wrapper|conf1}" in
   cv)
     ALPHAS=(0.01 0.1 0.3 1 3 10)
     python experiments/probe_wfp.py --stage cv --alpha "${ALPHAS[$T]}" ;;
@@ -66,6 +68,12 @@ case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|wrapper|conf1}" in
     python experiments/probe_wfp.py --stage tree_cv --family "${FAMS[$(( T / 2 ))]}" --variant "${VARS[$(( T % 2 ))]}" ;;
   focp)
     python experiments/probe_wfp.py --stage focp --redraw "$T" --threads 1 --net "${NET:-fixed}" ${REDO_CMICL:+--redo-cmicl} ;;
+  focp_sh)   # estimated sigma: 10 redraws per task (CHUNK), 6 parallel starts
+    CHUNK="${CHUNK:-10}"
+    export FOCP_WORKERS="${FOCP_WORKERS:-6}"
+    for K in $(seq $(( T * CHUNK )) $(( T * CHUNK + CHUNK - 1 ))); do
+        python experiments/probe_wfp.py --stage focp --redraw "$K" --threads 1 --net cv --sigma-hat
+    done ;;
   wrapper)
     python experiments/probe_wfp.py --stage wrapper --redraw "$T" --threads 1 --time-limit "${TL:-3600}" ;;
   conf1)

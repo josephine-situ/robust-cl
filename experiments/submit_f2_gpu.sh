@@ -5,7 +5,7 @@
 #SBATCH --partition=mit_preemptable
 #SBATCH --requeue
 #SBATCH --gres=gpu:1
-#SBATCH --time=2:00:00
+#SBATCH --time=4:00:00
 #SBATCH --mem=32G
 #SBATCH --cpus-per-task=6
 #SBATCH --output=logs/focp_f2gpu_%j.out
@@ -20,6 +20,8 @@
 # ~/gpu_test/.venv (torch 2.15.0+cu132 with robcl_env's numpy, scipy,
 # scikit-learn, pandas, gurobipy versions).
 #   sbatch experiments/submit_f2_gpu.sh
+#   SH=1 FIRST=0 LAST=49 sbatch experiments/submit_f2_gpu.sh   # estimated sigma (_sh),
+#        after submit_radius_sh.sh; tags f2_*_sh_gpu.json
 
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
@@ -37,6 +39,6 @@ export FOCP_WORKERS=6 FOCP_LTY=closed FOCP_DEVICE=cuda
 for K in $(seq ${FIRST:-0} ${LAST:-9}); do
     for ARM in net ode; do
         $PY experiments/probe_focp.py --stage f2 --arm "$ARM" --redraw "$K" --threads 1 \
-            --variants multi --suffix _gpu --no-attack
+            --variants multi --suffix _gpu --no-attack ${SH:+--sigma-hat}
     done
 done
