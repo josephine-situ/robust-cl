@@ -620,37 +620,41 @@ def stage_wrapper(args):
         raise SystemExit(f"{fpath} missing: run --stage focp --net cv first (fits are never refit)")
     z = np.load(fpath)
     theta0, th_clean = z["theta0"], z["th_clean"]
+    P = args.wrap_p        # W3: more models (P > 20); the first 20 bootstrap draws are W2's
     boot = [np.random.default_rng([args.seed, k, 3, p]).choice(n, int(round(WRAP_FRAC * n)), replace=True)
-            for p in range(WRAP_P)]
+            for p in range(P)]
     bms = [MLPModel(X[ix], w.lb, w.ub_s, ybar[ix], alpha=alpha, hidden=hidden) for ix in boot]
-    bpath = os.path.join(OUT_DIR, f"wfp_wrapfits_r{k}{sfx}_a{alpha:g}.npz")
+    psfx = "" if P == WRAP_P else f"_P{P}"
+    bpath = os.path.join(OUT_DIR, f"wfp_wrapfits_r{k}{sfx}_a{alpha:g}{psfx}.npz")
     if os.path.exists(bpath):
         th_b = list(np.load(bpath)["th_b"])
     else:
         t0 = time.time()
-        th_b = [bm.cold_fit(ybar[ix], seed=1000 * k + p)[0] for p, (bm, ix) in enumerate(zip(bms, boot))]
+        base = os.path.join(OUT_DIR, f"wfp_wrapfits_r{k}{sfx}_a{alpha:g}.npz")
+        th_b = list(np.load(base)["th_b"])[:P] if (psfx and os.path.exists(base)) else []
+        th_b += [bms[p].cold_fit(ybar[boot[p]], seed=1000 * k + p)[0] for p in range(len(th_b), P)]
         np.savez(bpath, th_b=np.array(th_b))
-        print(f"wrapper r{k}: {WRAP_P} bootstrap fits in {(time.time() - t0) / 60:.1f} min", flush=True)
+        print(f"wrapper r{k}: {P} bootstrap fits in {(time.time() - t0) / 60:.1f} min", flush=True)
     tl = float(args.time_limit)
-    st = Recorder(f"wfp_wrap_r{k}{sfx}_a{alpha:g}_tl{tl:g}",
+    st = Recorder(f"wfp_wrap_r{k}{sfx}_a{alpha:g}_tl{tl:g}{psfx}",
                   dict(redraw=k, alpha=alpha, hidden=list(hidden), sigma=SIGMA, T=T_PAL, n_rows=n,
-                       P=WRAP_P, boot_frac=WRAP_FRAC, time_limit=tl, design="ovalle"))
+                       P=P, boot_frac=WRAP_FRAC, time_limit=tl, design="ovalle"))
     rec = st.run(k)
     done = {r["param"] for r in rec["rows"]}
-    for a in WRAP_ALPHAS:
+    for a in (WRAP_ALPHAS if P == WRAP_P else [0.0]):
         if a in done:
             continue
-        need = int(np.ceil((1 - a) * WRAP_P - 1e-9))
+        need = int(np.ceil((1 - a) * P - 1e-9))
         m, x = w.master()
         m.Params.TimeLimit = tl
         u = w.u_of(x)
-        zv = m.addVars(WRAP_P, vtype=GRB.BINARY)
+        zv = m.addVars(P, vtype=GRB.BINARY)
         for p, (bm, th) in enumerate(zip(bms, th_b)):
-            if need == WRAP_P:
+            if need == P:
                 m.addConstr(bm.gurobi_out(m, u, th) >= T_PAL)
             else:
                 m.addConstr((zv[p] == 1) >> (bm.gurobi_out(m, u, th) >= T_PAL))
-        if need < WRAP_P:
+        if need < P:
             m.addConstr(zv.sum() >= need)
         m.setObjective(gp.quicksum(float(cost[j]) * x[j] for j in range(w.d)), GRB.MINIMIZE)
         cb, log = _incumbent_log(m)
@@ -789,6 +793,7 @@ if __name__ == "__main__":
     ap.add_argument("--lam-rel", type=float, default=None)
     ap.add_argument("--max-iter", type=int, default=20)
     ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
+    ap.add_argument("--wrap-p", type=int, default=20, help="wrapper: number of bootstrap models (W3: 50, a = 0 only)")
     ap.add_argument("--sigma-hat", action="store_true",
                     help="focp: the method's sigma from 5-fold OOF residuals; FO-CP + nominal only, tags _sh")
     ap.add_argument("--attack-starts", type=int, default=5)
