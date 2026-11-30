@@ -135,9 +135,11 @@ class MLPModel:
         """The scaled training inputs on device (cached; CPU is self.U_t)."""
         if device.type == "cpu":
             return self.U_t
+        if device.type == "cuda" and device.index is None:   # "cuda" and "cuda:0" share one copy
+            device = torch.device("cuda", torch.cuda.current_device())
         cache = self.__dict__.setdefault("_U_dev", {})
         if str(device) not in cache:
-            cache[str(device)] = self.U_t.to(device)
+            cache[str(device)] = self.U_t.detach().to(device).clone()
         return cache[str(device)]
 
     def __getstate__(self):          # worker processes rebuild their own device copies
@@ -268,8 +270,17 @@ class Sensitivity:
 
     def __init__(self, model, theta, y):
         dev = torch.device(DEVICE if hasattr(model, "U_on") else "cpu")
+        if dev.type == "cuda" and dev.index is None:
+            dev = torch.device("cuda", torch.cuda.current_device())
         th = torch.tensor(theta, device=dev)
         y_t = torch.tensor(y, device=dev)
+        if dev.type != "cpu":
+            # the device copy must exist BEFORE any torch.func transform: one first
+            # created inside hessian() and reused in a later transform trips
+            # functorch's "wrapper == nullptr" assert (jobs 31005856, 31007354:
+            # the key was "cuda" outside the transform but "cuda:0" inside)
+            with torch.no_grad():
+                model.U_on(dev)
         t0 = time.time()
         H = torch.func.hessian(lambda t: model.loss_t(t, y_t))(th)
         if LTY == "closed" and hasattr(model, "lty_closed"):
