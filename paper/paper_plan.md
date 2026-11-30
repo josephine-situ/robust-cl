@@ -258,6 +258,26 @@ S4 are not needed. New FO-CP runs use `FOCP_WORKERS=6` with 24 GB per task
 redraws 0 to 9 and of requeued tasks used another θ₀ (only 6 and 11 of 20
 nominals match the stored fits); pair new runs with the `_s1` frontier runs.
 
+**GPU (benchmarked 2026-11-29, jobs 31004888-90).** One step's derivatives
+(Hessian, eigendecomposition, `L_θy`, implicit gradient) in float64, against
+one CPU thread on the same node:
+
+| GPU | CPU | GPU | Speed-up | One retrain, CPU / GPU |
+|---|---|---|---|---|
+| A100 | 3.78 s | 0.042 s | 91× | 0.11 / 0.13 s |
+| H100 | 1.92 s | 0.028 s | 68× | 0.07 / 0.10 s |
+| L40S (`pi_dbertsim`'s type) | 2.47 s | 0.073 s | 34× | 0.08 / 0.08 s |
+
+Agreement with the CPU to 4·10⁻¹⁵ (Hessian), 1 − cosine ≤ 4·10⁻¹⁶
+(gradient). Retraining gains nothing: L-BFGS-B makes a few hundred
+latency-bound loss calls (1 to 2 ms each on either device). So a GPU removes
+the derivative cost and leaves separation bounded by retraining.
+`FOCP_DEVICE=cuda` (derivatives on the GPU, retraining on the CPU) needs a
+CUDA torch, which `robcl_env` lacks: the test venv `~/gpu_test/.venv` has
+torch 2.15.0+cu132 with `robcl_env`'s other versions. End-to-end test: F2 on
+redraws 0 to 9 per arm, 6 workers sharing one GPU, paired with the `_fast`
+runs (`submit_f2_gpu.sh`, job 31005856).
+
 Not pursued: fewer starts (a random start gives the worst relabeling in 58
 to 61% of iterations), a smaller network (JS), multi-threaded torch (node
 slowdowns). Report run time as wall time with the cores used, and CPU time

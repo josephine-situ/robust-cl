@@ -116,7 +116,7 @@ class MLPModel:
 
     def loss_t(self, theta_t, y_t):
         ys = (y_t - self.mu) / self.sd
-        r = self.net_t(self.U_t, theta_t) - ys
+        r = self.net_t(self.U_on(theta_t.device), theta_t) - ys
         parts = self.unpack(theta_t)
         l2 = sum((parts[j] ** 2).sum() for j in range(0, len(parts), 2))
         return 0.5 * (r ** 2).mean() + 0.5 * self.alpha * l2 / self.n
@@ -131,10 +131,24 @@ class MLPModel:
         with torch.no_grad():
             return self.pred_t(self.features_t(X), torch.tensor(theta)).numpy()
 
+    def U_on(self, device):
+        """The scaled training inputs on device (cached; CPU is self.U_t)."""
+        if device.type == "cpu":
+            return self.U_t
+        cache = self.__dict__.setdefault("_U_dev", {})
+        if str(device) not in cache:
+            cache[str(device)] = self.U_t.to(device)
+        return cache[str(device)]
+
+    def __getstate__(self):          # worker processes rebuild their own device copies
+        st = dict(self.__dict__)
+        st.pop("_U_dev", None)
+        return st
+
     def lty_closed(self, theta_t):
         """d(grad_theta L)/dy for loss_t, in closed form: -J' / (n sd), p x n."""
         J = torch.func.vmap(torch.func.grad(lambda t, u: self.net_t(u[None], t)[0]),
-                            in_dims=(None, 0))(theta_t, self.U_t)
+                            in_dims=(None, 0))(theta_t, self.U_on(theta_t.device))
         return -J.T / (self.n * self.sd)
 
     def train(self, y, theta_init):
@@ -241,6 +255,11 @@ class RidgeModel:
 # rate unchanged, so it is the default since 2026-11-29. FOCP_LTY=autograd
 # restores the route of every run before that date.
 LTY = os.environ.get("FOCP_LTY", "closed")
+# GPU (2026-11-29): FOCP_DEVICE=cuda computes the Hessian, its eigendecomposition
+# and L_theta_y on the GPU (34-91x faster than one CPU thread in a benchmark,
+# equal to 4e-15), and leaves retraining on the CPU (no faster on a GPU: each of
+# L-BFGS-B's few hundred small loss calls is latency-bound). Default cpu.
+DEVICE = os.environ.get("FOCP_DEVICE", "cpu")
 
 
 class Sensitivity:
@@ -248,8 +267,9 @@ class Sensitivity:
     eigendecomposition and the mixed derivative L_theta_y (p x n)."""
 
     def __init__(self, model, theta, y):
-        th = torch.tensor(theta)
-        y_t = torch.tensor(y)
+        dev = torch.device(DEVICE if hasattr(model, "U_on") else "cpu")
+        th = torch.tensor(theta, device=dev)
+        y_t = torch.tensor(y, device=dev)
         t0 = time.time()
         H = torch.func.hessian(lambda t: model.loss_t(t, y_t))(th)
         if LTY == "closed" and hasattr(model, "lty_closed"):
@@ -257,9 +277,14 @@ class Sensitivity:
         else:
             gfun = torch.func.grad(lambda t, yy: model.loss_t(t, yy), argnums=0)
             Lty = torch.func.jacrev(gfun, argnums=1)(th, y_t)    # p x n
-        self.w, self.Q = np.linalg.eigh(H.numpy())
-        self.Lty = Lty.numpy()
-        self.trace_p = float(np.trace(H.numpy())) / len(theta)
+        if dev.type == "cpu":
+            self.w, self.Q = np.linalg.eigh(H.numpy())
+            self.trace_p = float(np.trace(H.numpy())) / len(theta)
+        else:
+            w, Q = torch.linalg.eigh(H)
+            self.w, self.Q = w.cpu().numpy(), Q.cpu().numpy()
+            self.trace_p = float(torch.trace(H)) / len(theta)
+        self.Lty = Lty.cpu().numpy()
         self.model, self.theta = model, theta
         self.time = time.time() - t0
 
