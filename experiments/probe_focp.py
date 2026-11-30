@@ -339,11 +339,65 @@ class Sensitivity:
         return -self.Lty.T @ V
 
 
+# Saddle fix A (JS, 2026-11-30): theta0 must be a local minimum for the implicit
+# gradient and radius (c) to hold. On SS2's larger networks (n = 320) L-BFGS-B's
+# default stop left theta0 on a flat saddle (Hessian eigenvalue -0.26 against
+# trace/p 0.17), the damping 2|lambda_min| shrank the sensitivity about 3x and
+# radius (c) inflated 10x. polish() continues L-BFGS-B with tight tolerances, then
+# tries to leave any remaining negative curvature along the most negative
+# eigenvector (steps d in POLISH_STEPS, both signs), keeping the lowest loss.
+# FOCP_POLISH=1 applies it to the reactor's theta0 (fits_*_pol.npz, tags _pol).
+POLISH = os.environ.get("FOCP_POLISH", "0") == "1"
+POLISH_OPTS = {"maxiter": 100000, "maxfun": 200000, "ftol": 1e-16, "gtol": 1e-12}
+POLISH_STEPS = (1e-2, 1e-1, 1.0)
+
+
+def polish(model, y, theta, rounds=2):
+    """theta0 -> a local minimum of model.loss_t on labels y (see above)."""
+    y_t = torch.tensor(y)
+
+    def fg(th):
+        t = torch.tensor(th, requires_grad=True)
+        loss = model.loss_t(t, y_t)
+        (g,) = torch.autograd.grad(loss, t)
+        return float(loss.detach()), g.numpy().copy()
+    info = {"loss_in": fg(theta)[0]}
+    s0 = Sensitivity(model, theta, y)
+    info["eigmin_in"], info["trace_p"] = float(s0.w.min()), s0.trace_p
+    best = minimize(fg, theta, jac=True, method="L-BFGS-B", options=POLISH_OPTS)
+    for _ in range(rounds):
+        sv = Sensitivity(model, best.x, y)
+        if sv.w.min() >= -1e-6 * sv.trace_p:
+            break
+        q, cand = sv.Q[:, 0], best
+        for d in POLISH_STEPS:
+            for sg in (1.0, -1.0):
+                r2 = minimize(fg, best.x + sg * d * q, jac=True, method="L-BFGS-B", options=POLISH_OPTS)
+                if r2.fun < cand.fun:
+                    cand = r2
+        if cand is best:
+            break
+        best = cand
+    s1 = Sensitivity(model, best.x, y)
+    info.update(loss_out=float(best.fun), eigmin_out=float(s1.w.min()), n_neg_out=int((s1.w < -1e-6 * s1.trace_p).sum()),
+                lam_rel_in=s0.auto_lam_rel(), lam_rel_out=s1.auto_lam_rel())
+    return best.x, info
+
+
+def _box(z, ybar, sigma, box):
+    """Clip the relabeling ybar + sigma z into the labels' bounds box = (lo, hi).
+    ybar is inside the box, so each coordinate of z only shrinks toward 0 and z
+    stays in the ball. box None: unchanged."""
+    if box is None:
+        return z
+    return (np.clip(ybar + sigma * z, box[0], box[1]) - ybar) / sigma
+
+
 def _ascend_start(model, X, ybar, sigma, R, theta0, name, z0, lam_rel, sign,
-                  max_steps, halvings, min_gain):
+                  max_steps, halvings, min_gain, box=None):
     """One start of ascend (module level, so a worker process can run it)."""
     t_start = time.time()
-    z = np.array(z0, dtype=float)
+    z = _box(np.array(z0, dtype=float), ybar, sigma, box)
     if np.linalg.norm(z) == 0:
         theta, info = theta0, {"ok": True}
     else:
@@ -361,6 +415,7 @@ def _ascend_start(model, X, ybar, sigma, R, theta0, name, z0, lam_rel, sign,
             nz = np.linalg.norm(zn)
             if nz > R:
                 zn = zn * (R / nz)
+            zn = _box(zn, ybar, sigma, box)
             tn, info = model.train(ybar + sigma * zn, theta)
             if not info["ok"]:
                 continue
@@ -406,14 +461,15 @@ def _pool(n):
 
 
 def ascend(model, x, ybar, sigma, R, theta0, starts, lam_rel, sign=SIGN,
-           max_steps=20, halvings=5, min_gain=1e-3, log=None, workers=None):
+           max_steps=20, halvings=5, min_gain=1e-3, log=None, workers=None, box=None):
     """Monotone projected gradient ascent of sign * h(x; T(ybar + sigma z)) over
     ||z|| <= R. Steps: z' = Proj(z + l d), l = inf (the jump R d), R, R/2, ...;
     accept the first z' whose value beats the current by min_gain * sigma.
-    Starts run in parallel when workers (default FOCP_WORKERS) > 1."""
+    Starts run in parallel when workers (default FOCP_WORKERS) > 1. box = (lo, hi)
+    keeps the relabeled labels in their bounds (SS2's rates in [0, 1])."""
     X = np.atleast_2d(x)
     workers = WORKERS if workers is None else workers
-    common = (lam_rel, sign, max_steps, halvings, min_gain)
+    common = (lam_rel, sign, max_steps, halvings, min_gain, box)
     if workers > 1 and len(starts) > 1:
         futs = [_pool(workers).submit(_ascend_start, model, X, ybar, sigma, R, theta0, name, z0, *common)
                 for name, z0 in starts]
@@ -831,6 +887,20 @@ def fits_for(model, arm, k, ybar, ystar):
     them rather than refit: job 30384811 refit theta0 after preemption and 9
     runs mixed two nominal networks."""
     path = os.path.join(OUT_DIR, f"fits_{arm}_r{k}_a{model.alpha:g}.npz")
+    if POLISH:      # fix A on the stored theta0: polished copy, clean fit from it
+        ppath = path.replace(".npz", "_pol.npz")
+        if os.path.exists(ppath):
+            z = np.load(ppath)
+            return z["theta0"], z["th_clean"], z["th_cold"]
+        if not os.path.exists(path):
+            raise SystemExit(f"{path} missing: FOCP_POLISH polishes the stored theta0")
+        z = np.load(path)
+        theta0, info = polish(model, ybar, z["theta0"])
+        th_clean, _ = model.train(ystar, theta0)
+        np.savez(ppath, theta0=theta0, th_clean=th_clean, th_cold=z["th_cold"],
+                 info=json.dumps(info), job=os.environ.get("SLURM_JOB_ID", "local"))
+        print(f"polish {arm} r{k}: {info}", flush=True)
+        return theta0, th_clean, z["th_cold"]
     if os.path.exists(path):
         z = np.load(path)
         return z["theta0"], z["th_clean"], z["th_cold"]
@@ -866,6 +936,7 @@ def stage_radius_c(args):
     if getattr(args, "sigma_hat", False):    # the method's sigma: estimated (recipe step 1)
         sigma = sigma_hat_for(args.arm, k, alpha, md.X_train, inst.variable_lb, inst.variable_ub, ybar)
         sfx = "_sh"
+    sfx += "_pol" if POLISH else ""
     Xs = domain_sample(inst.variable_lb, inst.variable_ub, inst, args.n_sample, seed=0)
     sens = Sensitivity(model, theta0, ybar)
     snorm = np.concatenate([sigma * np.linalg.norm(sens.dh_dy(Xs[i:i + 2000], args.lam_rel), axis=0)
@@ -1044,7 +1115,7 @@ def stage_f2(args):
     alpha = chosen_alpha()
     torch.set_num_threads(args.threads)
     k, arm = args.redraw, args.arm
-    rsfx = "_sh" if args.sigma_hat else ""
+    rsfx = ("_sh" if args.sigma_hat else "") + ("_pol" if POLISH else "")
     if not args.R_set:
         rpath = os.path.join(OUT_DIR, f"radius_c_{arm}_r{k}_a{alpha:g}{rsfx}.json")
         if not os.path.exists(rpath) or "R" not in json.load(open(rpath)):

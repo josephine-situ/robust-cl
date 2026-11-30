@@ -97,6 +97,18 @@ of runs are proved optimal, with the limit stated, and incumbents of
 unfinished runs counted separately; (b) a robust σ̂ for recipe step 1 is
 worth a look before the final runs (WFP had two failed fold fits).
 
+**Decided 2026-11-30 (JS), SS2 design and the saddle fix.** (a) As the
+protocol uses it, one set of models per noise redraw prescribes for every
+test cohort (only the context changes): per redraw, one fit and one radius
+(c) over the union of all 96 cohorts' slices (main result: one radius holds
+for every cohort at once), with each cohort's own radius beside it; standard
+errors by redraw. This replaces "redraw k with cohort k". (b) Saddle fix A:
+θ₀ is the cold fit polished to a local minimum (tight L-BFGS-B, then a step
+off any remaining negative curvature; `probe_focp.polish`), because the
+implicit gradient and radius (c) assume a minimum. Checked on the reactor
+by a paired rerun (20 redraws per arm, jobs 31085474/80). (c) SS2's
+relabelings are kept in [0, 1].
+
 ## What the paper has to show
 
 H1 to H3 are the RC's, H4 is FO-CP's. The last column is our own go/no-go
@@ -920,9 +932,9 @@ Semi-synthetic, so that every decision is judged exactly, as on the reactor
 and WFP. The design mirrors SS1; each choice below is a proposal.
 
 - **Rows and decisions.** Maragno et al.'s split: 320 training arms, 96
-  held-out cohorts. A run is one (noise redraw, cohort) pair, as on the
-  reactor a run is one (redraw, cost vector) pair: redraw k with cohort
-  k mod 96, 96 runs.
+  held-out cohorts. Per noise redraw, one set of fits prescribes for all 96
+  cohorts (decided 2026-11-30, replacing "redraw k with cohort k"); the
+  radius is taken over the union of the cohorts' slices.
 - **Truth, two arms as in SS1.** (ii) per toxicity outcome, a network of
   the class FO-CP embeds, fitted to the observed rates of all 416 arms
   (realizable: label noise alone); (i) the protocol's full-cohort judge

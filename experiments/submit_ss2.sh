@@ -14,12 +14,12 @@
 #   Model choice (one architecture per task; ARCHS below):
 #   STAGE=screen sbatch --array=0-3 -J ss2-screen -p mit_quicktest -t 15 -c 1 --mem 8G experiments/submit_ss2.sh
 #   STAGE=cv     sbatch --array=0-3 -J ss2-cv -c 1 --mem 8G --dependency=afterok:<screen> experiments/submit_ss2.sh
-#   Runs (one cohort per task, 6 workers; resumable per radius block and per iteration):
-#   STAGE=run    sbatch --array=0-4 -J ss2-run experiments/submit_ss2.sh   # pilot; s = 1, 0.5, 0.25
-#   STAGE=run S="1" sbatch --array=... experiments/submit_ss2.sh           # other radius scales
-#   Baselines on the stored fits (after the run stage):
-#   STAGE=base    sbatch --array=0-4 -J ss2-base -c 1 --mem 8G experiments/submit_ss2.sh
-#   STAGE=wrapper sbatch --array=0-4 -J ss2-wrap -c 1 --mem 8G experiments/submit_ss2.sh   # P=50 for more models
+#   Per redraw (fits, theta0 polished, baseline fits, radius over all cohorts; 6 workers):
+#   STAGE=fit  sbatch --array=0-1 -J ss2-fit experiments/submit_ss2.sh            # array index = redraw
+#   Per (redraw K, cohort = array index): FO-CP at R_union and R_cohort, nominal, margins,
+#   conformal, C-MICL, wrapper; resumable:
+#   STAGE=run K=0 sbatch --array=0-95 -J ss2-run --dependency=afterok:<fit> experiments/submit_ss2.sh
+#   (S="1 0.5" adds radius scales)
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
 mkdir -p logs
@@ -33,14 +33,11 @@ export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 T="${SLURM_ARRAY_TASK_ID:-0}"
 ARCHS=(5 10x5 20x10 32x32)
-case "${STAGE:?set STAGE=screen|cv|run|base|wrapper}" in
+case "${STAGE:?set STAGE=screen|cv|fit|run}" in
   screen) python experiments/probe_ss2.py --stage screen --arch "${ARCHS[$T]}" ;;
   cv)     python experiments/probe_ss2.py --stage cv --arch "${ARCHS[$T]}" ;;
+  fit)    export FOCP_WORKERS="${SLURM_CPUS_PER_TASK:-6}"
+          python experiments/probe_ss2.py --stage fit --redraw "$T" ;;
   run)    export FOCP_WORKERS="${SLURM_CPUS_PER_TASK:-6}"
-          # radius scales in sequence (they share the run's JSON and its radius)
-          for SC in ${S:-1 0.5 0.25}; do
-              python experiments/probe_ss2.py --stage run --run "$T" --r-scale "$SC"
-          done ;;
-  base)   python experiments/probe_ss2.py --stage base --run "$T" ;;
-  wrapper) python experiments/probe_ss2.py --stage wrapper --run "$T" --wrap-p "${P:-20}" ;;
+          python experiments/probe_ss2.py --stage run --redraw "${K:?set K=redraw}" --cohort "$T" --scales ${S:-1} ;;
 esac

@@ -22,6 +22,7 @@
 #   sbatch experiments/submit_f2_gpu.sh
 #   SH=1 FIRST=0 LAST=49 sbatch experiments/submit_f2_gpu.sh   # estimated sigma (_sh),
 #        after submit_radius_sh.sh; tags f2_*_sh_gpu.json
+#   POL=1 FIRST=0 LAST=19 sbatch experiments/submit_f2_gpu.sh   # fix A paired check (f2_*_pol_gpu.json)
 
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
@@ -35,6 +36,7 @@ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 export FOCP_WORKERS=6 FOCP_LTY=closed FOCP_DEVICE=cuda
+export FOCP_POLISH="${POL:-0}"     # POL=1: saddle fix A on the stored theta0 (tags _pol)
 
 for K in $(seq ${FIRST:-0} ${LAST:-9}); do
     for ARM in net ode; do
