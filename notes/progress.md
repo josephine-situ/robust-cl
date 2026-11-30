@@ -1313,6 +1313,44 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: WFP after the dead-fit fixes: one frontier point changes hands
+
+Redraw 91 was rerun through every stage with a live θ₀ (job 31076799). The
+dead fit had been a constant 0.508, the new fit took 30 iterations, and the
+radius is 6.0. On that redraw the nominal is now infeasible against the
+truth (0.38) and FO-CP feasible (0.59). The wrapper's 39 dead bootstrap
+networks were refit and its rows rerun (job 31077168). Redraw 66 at P = 20
+and P = 50, a = 0, is now solved, so every wrapper setting is 100% optimal.
+
+| | before | after |
+|---|---|---|
+| FO-CP s = 1 (clean / truth / cost) | 0.99 / 0.95 / 4.22% | 0.99 / 0.96 / 4.26% |
+| FO-CP s = 0.75 | 0.97 / 0.81 / 3.1% | 0.97 / 0.82 / 3.1% |
+| FO-CP s = 0.5 | 0.88 / 0.58 / 2.0% | 0.88 / 0.59 / 2.1% |
+| FO-CP, estimated σ (OOF) | 1.00 / 0.99, +0.83 points | 1.00 / 1.00, +0.83 points |
+| wrapper P = 20, a = 0 | 0.92 / 0.77 / 2.6% | 0.92 / 0.77 / 2.5% |
+| wrapper P = 50, a = 0 | 0.97 / 0.89 / 3.1% | 0.97 / 0.89 / 3.0% |
+
+Cost at equal feasibility, read with the oracle for every method
+(`frontier_wfp.py`; before → after):
+
+| level | FO-CP | margin | conformal (1- / 2-sided) | wrapper |
+|---|---|---|---|---|
+| clean 0.9 | 2.27 → **2.30%** | 2.28 → 2.35% | 2.59 / 2.56 → 2.52 / 2.49% | 2.49 → 2.41% |
+| clean 0.95 | 2.85 → 2.88% | 3.09 → 3.32% | 3.36 / 3.51 → 3.30 / 3.44% | 2.92 → **2.83%** |
+| truth 0.9 | 3.81 → **3.77%** | 3.86 → 3.87% | never | never |
+| truth 0.95 | 4.22 → **4.18%** | 4.29 → 4.29% | never | never |
+
+- **The fixes move nothing by more than a few hundredths in feasibility.**
+  The one change in ranking: against the clean-label model at 0.95, the
+  wrapper is now cheapest by 0.05 points, inside the standard errors (0.3 to
+  0.5). WFP's message is unchanged: FO-CP is the cheapest against the truth
+  and ties the hindsight margin, and the wrapper and margin need the oracle
+  for their parameter while FO-CP's radius comes from the data. C-MICL
+  never reaches 0.9 against either reference.
+- The time-limit rule's verdict is unchanged (14 of 159 settings fail, all
+  the reactor wrapper).
+
 ## 2026-11-30: A robust σ̂: the in-sample, df-corrected residual; and a dead θ₀ on WFP
 
 **Design.** Four estimators of σ for recipe step 1, on the same labels and

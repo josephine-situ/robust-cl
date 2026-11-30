@@ -377,7 +377,7 @@ comparison) and the same master (no trust region).
 |---|---|---|---|
 | W1 | Reactor, a > 0 at a longer limit | `probe_focp.py --stage f2_wrap`: the stored bootstrap fits of job 30532214 (`f2base_*_fits.npz`, never refit), a ∈ {0, 0.05, 0.1, 0.2, 0.3, 0.5}, limit 3,600 s, a callback logging every incumbent and the bound, so the rate under any shorter limit can be read off one run. Pilot: 10 redraws per arm (`mit_preemptable`); full 100 per arm if the pilot's median solve is under about 20 minutes | the wrapper's curve in the equal-feasibility table; time to optimality against a, which feeds Q5. **Done 2026-11-29 (jobs 30996628, 31000623)**: cheapest at equal feasibility wherever it reaches the level (truth 0.9: 2.5% / 3.5% against FO-CP 3.6% / 4.2%), never 0.95 vs the ODE truth; a read with the oracle (0.09, 0). Q5: short limits inflate feasibility; ≥ 93% optimal at 600 s for a ≤ 0.1 |
 | W2 | WFP, new | `probe_wfp.py --stage wrapper`: P = 20 networks of the CV architecture ((10, 5), α = 3), each a cold fit on a bootstrap half sample with replacement (Maragno et al., Sec. 4.4.1), a ∈ {0, 0.05, 0.1, 0.2, 0.3, 0.5} (covers OptiCL's {0, 0.1, 0.2, 0.5}), same limit and log, 100 redraws, judged against the clean-label network and the true palatability | **done 2026-11-29 (job 30996678)**: every solve optimal in under 190 s; a = 0 reaches 0.92 against the clean-label model and 0.77 against the truth at 2.6%, so the wrapper never reaches 0.9 against the truth on WFP (FO-CP 0.95 at 4.2%; margin 0.9 at 3.9% in hindsight) |
-| W3 | Optional: the wrapper above a = 0 | P = 50 at a = 0 on the reactor, to see whether the wrapper reaches 0.95 against the truth (a = 0 with P = 20 stops at 0.90 on the ODE arm, so it has no point at 0.95) | the 0.95 row; decided after W1. **WFP done 2026-11-29 (job 31014998):** P = 50 at a = 0 reaches 0.97 / 0.89 (clean / truth) at 3.1%, below the margin's 3.9% at 0.9 vs truth. Next: FO-CP on WFP over a radius grid for the equal-feasibility comparison; vary P in the tables |
+| W3 | Optional: the wrapper above a = 0 | P = 50 at a = 0 on the reactor, to see whether the wrapper reaches 0.95 against the truth (a = 0 with P = 20 stops at 0.90 on the ODE arm, so it has no point at 0.95) | the 0.95 row; decided after W1. **WFP done 2026-11-29 (job 31014998):** P = 50 at a = 0 reaches 0.97 / 0.89 (clean / truth) at 3.1%, below the margin's 3.9% at 0.9 vs truth. Next: FO-CP on WFP over a radius grid for the equal-feasibility comparison; vary P in the tables After the dead-fit fixes (39 dead bootstrap networks refit, job 31077168): 0.97 / 0.89 at 3.0%; redraw 66 is solved, so every wrapper setting is 100% optimal |
 
 The 3,600 s limit is for measurement. Q5 settled 2026-11-30 (JS): a setting
 enters a final table only where at least 95% of its runs are proved optimal
@@ -1145,7 +1145,9 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
    against 7 to 25% for out-of-fold estimators, proposed as step 1; WFP
    redraw 91's θ₀ was a dead fit, now guarded in `cold_fit` and rerun, job
    31076799); WFP frontier (done:
-   FO-CP cheapest by a hair, ties the margin);
+   FO-CP cheapest by a hair, ties the margin; refreshed 2026-11-30 after the
+   dead-fit fixes, jobs 31076799/31077168: unchanged against the truth, the
+   wrapper now cheapest vs the clean-label model at 0.95 by 0.05 points);
    residuals (T2); radius (c) over-coverage (1.5×); Q5's time-limit rule (settled and applied 2026-11-30),
    applied to every method from the incumbent logs.
 5. T7 and T8 (FO-CP's stopping and radius), alongside.

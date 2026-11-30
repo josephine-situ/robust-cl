@@ -1,0 +1,33 @@
+{
+ "runs": {
+  "66": {
+   "rows": [
+    {
+     "kind": "wrapper",
+     "param": 0.0,
+     "need": 50,
+     "status": 3,
+     "time_s": 0.006476879119873047,
+     "obj": NaN,
+     "incumbents": [],
+     "bound": null,
+     "mip_gap": null
+    }
+   ],
+   "done": true
+  }
+ },
+ "redraw": 66,
+ "alpha": 3.0,
+ "hidden": [
+  10,
+  5
+ ],
+ "sigma": 0.05,
+ "T": 0.5,
+ "n_rows": 2500,
+ "P": 50,
+ "boot_frac": 0.5,
+ "time_limit": 3600.0,
+ "design": "ovalle"
+}

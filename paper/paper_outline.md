@@ -603,11 +603,13 @@ chemotherapy".
   injected at chosen levels. Both methods.
 - **Table 3.** Same columns as Table 1. Instance built (truth recovered
   exactly); CV network (10, 5), α = 3; 100 redraws. **Preliminary
-  (2026-11-30):** FO-CP at radius (c) reaches 0.99 / 0.95 (clean / truth) at
-  4.2% (0.99 against the truth at 5.0% with σ estimated). At equal
-  feasibility it is the cheapest at every level but only by a hair (ties the
-  hindsight margin; the wrapper with 50 models reaches 0.89 against the
-  truth at 3.1%); split conformal and C-MICL never reach 0.9 against the
+  (2026-11-30, after the dead-fit fixes):** FO-CP at radius (c) reaches
+  0.99 / 0.96 (clean / truth) at 4.3% (1.00 against the truth at 5.1% with σ
+  estimated out of fold). At equal
+  feasibility it is the cheapest against the truth, but only by a hair (ties
+  the hindsight margin; the wrapper with 50 models reaches 0.89 against the
+  truth at 3.0%, and against the clean-label model at 0.95 the wrapper is
+  cheaper by 0.05 points); split conformal and C-MICL never reach 0.9 against the
   truth. So the WFP message is the guarantee without tuning, as on the
   reactor once the tuned wrapper is counted.
 
