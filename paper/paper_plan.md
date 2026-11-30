@@ -1116,7 +1116,9 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
 4. Open FO-CP items that carry over: one-sided split conformal (done
    2026-11-29, misses the target at `x*`; progress); σ from CV (WFP done
    2026-11-30: σ̂ 22% high, FO-CP 0.99 vs truth at +0.8 points; two fold
-   fits failed, consider a robust σ̂; reactor running); WFP frontier (done:
+   fits failed, consider a robust σ̂; reactor done 2026-11-30: σ̂ 7 to 10%
+   high, FO-CP 0.98 / 1.00 vs truth at +0.3 / +0.65 points on net / ode, no
+   wild estimates; σ̂ becomes the as-prescribed headline); WFP frontier (done:
    FO-CP cheapest by a hair, ties the margin);
    residuals (T2); radius (c) over-coverage (1.5×); Q5's time-limit rule,
    applied to every method from the incumbent logs.

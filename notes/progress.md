@@ -1313,6 +1313,36 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: Estimated σ on the reactor: 7 to 10% high, FO-CP keeps its target at +0.3 to +0.7 points
+
+**Design.** Recipe step 1 on SS1: σ̂ from 5-fold out-of-fold residuals of the
+same (32, 32) network (α = 1), then radius (c) and FO-CP's loop with σ̂ in
+place of the true σ = 2. The data, stored θ₀, cost vector and judges are the
+true-σ run's, so each redraw is a paired comparison (jobs 31014140 radius,
+31014177/78 loops; 100 redraws per arm; cost in % of the cost vector's
+objective range; `experiments/summarize_sigma_hat.py`).
+
+| arm | σ̂ mean (range) | | clean | truth | cost |
+|---|---|---|---|---|---|
+| net | 2.15 (2.04 to 2.27) | true σ | 0.98 | 0.97 | 4.71% |
+| | | σ̂ | 0.99 | 0.98 | 5.01% (paired +0.30) |
+| ode | 2.21 (2.08 to 2.33) | true σ | 0.99 | 0.96 | 4.79% |
+| | | σ̂ | 1.00 | 1.00 | 5.44% (paired +0.65) |
+
+- **σ̂ overstates σ on every redraw**, by 7% when the truth is a network
+  (estimation error of the 4/5-data fits only) and 10% against the ODE (plus
+  the network's misfit). No estimate is wild: unlike WFP (two of 100
+  doubled by a bad cold fold fit), the reactor's range is tight.
+- **FO-CP keeps its target with σ̂ and gets dearer by 0.3 to 0.65 points**,
+  with feasibility at least as high on both arms. With WFP (+0.83 points,
+  0.99 against the truth), the cost of estimating σ is under one point on
+  every instance so far. The as-prescribed FO-CP rows can use σ̂ as the
+  headline and keep the known σ as a second row; the equal-feasibility
+  frontier (oracle-read parameter) is unaffected.
+- The overstatement is systematic, so a smaller radius quantile could
+  recover part of the point, but that is tuning; the open items stay the
+  robust σ̂ (WFP's failed folds) and T2 (the effect of σ̂ on the guarantee).
+
 ## 2026-11-30: WFP at equal feasibility: FO-CP cheapest by a hair; estimated σ makes it dearer
 
 **FO-CP over a radius grid on WFP** (s ∈ {0.5, 0.75} × radius (c), job
@@ -1363,7 +1393,7 @@ minimum.
 - **CV-based σ̂ is fragile to a bad cold fit**: two of 100 estimates doubled.
   A robust alternative (median over folds, or the in-sample residual with a
   degrees-of-freedom correction) is worth a look before the final runs.
-- Reactor σ̂ runs still in flight (GPU loops, jobs 31014177/78).
+- Reactor σ̂: see the entry above (jobs 31014177/78).
 
 ## 2026-11-29: Reactor wrapper at 3,600 s (W1): cheapest at equal feasibility, but needs the oracle
 

@@ -524,8 +524,11 @@ injected noise.
 - **Table 1.** Per method at target 0.9: ground-truth feasibility, cost,
   fraction solved, solve time, training rows used, and the mean shortfall of
   the violating runs. Means with standard errors. Feasibility is over solved
-  runs, with the fraction solved beside it. The RC row uses the estimated σ;
-  the known σ = 2 is a second row. Number of redraws: 100, raised to 300 for
+  runs, with the fraction solved beside it. The FO-CP (and RC) rows use the
+  estimated σ; the known σ = 2 is a second row. **Preliminary (2026-11-30):**
+  σ̂ from CV residuals is 7 to 10% high; FO-CP with it reaches 0.98 / 1.00
+  against the truth (net / ode arm) at 0.3 / 0.65 points more than with the
+  known σ. Number of redraws: 100, raised to 300 for
   the as-prescribed rows if the RC and C-MICL land within 0.05 of each other.
 - **Figure 2.** Cost against ground-truth feasibility as each method's
   conservatism parameter varies. The claim is that the RC curve lies below the
