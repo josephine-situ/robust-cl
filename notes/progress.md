@@ -1313,6 +1313,26 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-29: FO-CP on a GPU: a reactor run in under half a minute
+
+The derivatives of each separation step (Hessian, eigendecomposition, mixed
+derivative) moved to a GPU in float64; retraining stays on the CPU, where
+L-BFGS-B's small latency-bound loss calls are as fast as on a GPU.
+
+- **Benchmark (jobs 31004888-90):** derivatives 91× faster on an A100, 68×
+  on an H100, 34× on an L40S than one CPU thread, equal to 4·10⁻¹⁵.
+- **End to end (job 31008422):** F2's multistart loop on redraws 0 to 9 per
+  SS1 arm, 6 workers sharing one L40S, paired with the CPU runs on the same
+  θ₀, radius and cost vector. Loop median 0.4 min (max 1.9) against 2.2 to
+  2.5 min for 6 CPU workers and 13 to 14 min for the original serial code.
+  Rates unchanged (clean and truth 1.00 on both arms), verdicts agree in 20
+  of 20, paired cost difference −0.02 and −0.05 points.
+- So FO-CP's reactor run now takes about as long as C-MICL's 2 s fit plus a
+  few master solves, not 23 minutes. This removes run time as an argument
+  against FO-CP and makes the SS2 runs (five constraints × 96 cohorts) cheap.
+- Needs a CUDA torch (`robcl_env`'s is CPU-only): the test venv
+  `~/gpu_test/.venv` on the cluster mirrors `robcl_env`'s other versions.
+
 ## 2026-11-29: One-sided split conformal misses its target at the optimizer's decision
 
 Split conformal and C-MICL with the signed score `ĥ − y` (only `ĥ ≥ b` binds;

@@ -274,9 +274,17 @@ latency-bound loss calls (1 to 2 ms each on either device). So a GPU removes
 the derivative cost and leaves separation bounded by retraining.
 `FOCP_DEVICE=cuda` (derivatives on the GPU, retraining on the CPU) needs a
 CUDA torch, which `robcl_env` lacks: the test venv `~/gpu_test/.venv` has
-torch 2.15.0+cu132 with `robcl_env`'s other versions. End-to-end test: F2 on
-redraws 0 to 9 per arm, 6 workers sharing one GPU, paired with the `_fast`
-runs (`submit_f2_gpu.sh`, job 31005856).
+torch 2.15.0+cu132 with `robcl_env`'s other versions. **End-to-end (job 31008422, one
+L40S, 6 workers sharing it, redraws 0 to 9 per arm):** loop median 0.4 min
+(max 1.2 and 1.9) against 2.2 to 2.5 min for 6 CPU workers and 13 to 14 min
+for the original serial code (6 to 7× and about 27×). Rates identical
+(clean and truth 1.00 on both arms), feasibility verdicts agree in 20 of 20
+with the CPU runs, paired cost difference −0.02 and −0.05 points (sd 0.2).
+The 20 runs took 11.5 minutes in one job. Two functorch pitfalls, fixed: the
+device copy of the inputs must exist before any transform, keyed `cuda:N`
+(jobs 31005856, 31007354). **Recommendation:** FO-CP runs on one GPU per
+task with 6 workers (`submit_f2_gpu.sh`); `mit_preemptable` had free A100,
+H100 and L40S GPUs when `pi_dbertsim`'s two L40S nodes were queued.
 
 Not pursued: fewer starts (a random start gives the worst relabeling in 58
 to 61% of iterations), a smaller network (JS), multi-threaded torch (node
@@ -1065,7 +1073,8 @@ Dropped: classification, the ridge bias bound, counting K for forests.
 | I13 | Master of about 200 lines on the probe's embedding, not `cp.py` (`embed_model` handles only sklearn types; `cp.py` carries anchors, rollback and eviction). Hidden layers embedded once when only the last layer changes; `zₖ` big-M | to build | F2 |
 | I14 | SS1's realizable truth (arm ii); SS2's generator | SS1 done; SS2 to build (raw-rate binomial, two truth arms) | F2, P2-net |
 | I15 | Parallel starts in `ascend` (S1), one process per start (`FOCP_WORKERS`) | done, bit-identical | reactor runs, SS2 |
-| I16 | Closed-form `L_θy` (S2; the current Hessian route is already the fastest) | done, default after the paired check | reactor runs, SS2 |
+| I16 | Closed-form `L_θy` (S2; the current Hessian route is already the fastest) | done, default after the paired check |
+| I20 | Derivatives on a GPU (`FOCP_DEVICE=cuda`), retraining on the CPU | done; end-to-end 6 to 7× over 6 CPU workers (job 31008422) | reactor runs, SS2 |
 | I17 | `probe_focp.py --stage f2_wrap` (W1): the reactor wrapper on the stored bootstrap fits, long limit, every incumbent logged and judged | done; pilot job 30996628 | equal-feasibility table |
 | I18 | `probe_wfp.py --stage wrapper` (W2) | done; job 30996678 (100 redraws) | WFP table |
 | I19 | SS2 networks: screen and CV per outcome, the truth networks, FO-CP with five sets and a joint radius (c) | after P2-net | third example |

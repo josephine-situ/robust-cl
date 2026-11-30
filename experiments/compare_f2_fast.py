@@ -8,20 +8,28 @@ clean-label model and the truth, cost over nominal (% of the objective range),
 iterations, loop wall time (master + separation), and the per-redraw objective
 difference. Read-only.
 
-    python experiments/compare_f2_fast.py
+    python experiments/compare_f2_fast.py [--new _fast] [--ref _s1]
+    python experiments/compare_f2_fast.py --new _gpu --ref _fast    # GPU test
 """
+import argparse
 import glob
 import json
 
 import numpy as np
 
 D = "results/paper_a/prelim"
+ap = argparse.ArgumentParser()
+ap.add_argument("--new", default="_fast")
+ap.add_argument("--ref", default="_s1")
+args = ap.parse_args()
 for arm in ("net", "ode"):
     rows = []
-    for p in sorted(glob.glob(f"{D}/f2_{arm}_r*_a1_fast.json")):
+    for p in sorted(glob.glob(f"{D}/f2_{arm}_r*_a1{args.new}.json")):
         fast = json.load(open(p))
         k = fast["redraw"]
-        old = json.load(open(f"{D}/f2_{arm}_r{k}_a1_s1.json"))   # s = 1 on the stored theta0 (frontier jobs)
+        old = json.load(open(f"{D}/f2_{arm}_r{k}_a1{args.ref}.json"))   # _s1: s = 1 on the stored theta0 (frontier jobs)
+        if not fast["variants"].get("multi", {}).get("done"):
+            continue
         same_R = abs(fast["R"] - old["R"]) < 1e-12
         out = []
         for g in (old, fast):
@@ -38,7 +46,7 @@ for arm in ("net", "ode"):
     n = len(rows)
     print(f"== arm {arm}: {n} paired redraws; same R in {sum(r[1] for r in rows)}, "
           f"same nominal in {sum(r[2] for r in rows)}")
-    for j, lab in ((3, "stored s = 1 (serial, autograd)"), (4, "S1 + S2 (6 workers, closed form)")):
+    for j, lab in ((3, f"reference {args.ref}"), (4, f"new {args.new}")):
         c = np.array([r[j]["clean"] for r in rows]); t = np.array([r[j]["truth"] for r in rows])
         cost = np.array([r[j]["cost"] for r in rows]); it = [r[j]["iters"] for r in rows]
         loop = np.array([r[j]["loop_s"] for r in rows])
