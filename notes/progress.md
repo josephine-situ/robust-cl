@@ -1313,6 +1313,27 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: JS confirms SS2; the time-limit rule applied to every result so far
+
+**Decisions (JS).** SS2 is the third example on the proposed design (P2-net
+GO). The time-limit rule (Q5): a setting enters a final table only where at
+least 95% of its runs are proved optimal (or proved infeasible) at the stated
+limit; incumbents of unfinished runs are counted separately. A robust σ̂ for
+recipe step 1 is worth testing before the final runs.
+
+**The rule on the existing results** (`experiments/q5_optimal.py`, read-only;
+159 method × setting × instance rows). 14 fail, all of them the reactor
+wrapper: every a > 0 at 120 s (30 to 92% optimal), and a ≥ 0.3 at 3,600 s
+(84 to 94%).
+- The wrapper's equal-feasibility points at 0.9 and 0.95 sit at a ≤ 0.1,
+  which pass at 3,600 s, so W1's reading (cheapest where it reaches the
+  level, a read with the oracle) is unchanged. Its loose end (a ≥ 0.3) drops
+  out of the reactor tables.
+- Everything else passes: FO-CP's master solves (98 to 100% of iterations,
+  last master included), the margin, conformal and C-MICL rows (C-MICL at
+  α = 0.02: 96 to 98%), and every WFP setting, including the wrapper at
+  P = 50.
+
 ## 2026-11-30: Estimated σ on the reactor: 7 to 10% high, FO-CP keeps its target at +0.3 to +0.7 points
 
 **Design.** Recipe step 1 on SS1: σ̂ from 5-fold out-of-fold residuals of the

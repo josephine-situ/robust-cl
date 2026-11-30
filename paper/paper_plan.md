@@ -90,6 +90,13 @@ judge are already in the repo. Concrete would be a third single-constraint,
 homoscedastic Gaussian instance; workload dispatching's simulator and the
 oil-well data are not public (`paper_a_literature.md`, "Instances").
 
+**Decided 2026-11-30 (JS): SS2 is the third example, on the proposed design**
+(P2-net GO; "Third example" below). Also agreed: (a) the time-limit rule
+(Q5) for every final table: a setting is reported only where at least 95%
+of runs are proved optimal, with the limit stated, and incumbents of
+unfinished runs counted separately; (b) a robust σ̂ for recipe step 1 is
+worth a look before the final runs (WFP had two failed fold fits).
+
 ## What the paper has to show
 
 H1 to H3 are the RC's, H4 is FO-CP's. The last column is our own go/no-go
@@ -372,9 +379,15 @@ comparison) and the same master (no trust region).
 | W2 | WFP, new | `probe_wfp.py --stage wrapper`: P = 20 networks of the CV architecture ((10, 5), α = 3), each a cold fit on a bootstrap half sample with replacement (Maragno et al., Sec. 4.4.1), a ∈ {0, 0.05, 0.1, 0.2, 0.3, 0.5} (covers OptiCL's {0, 0.1, 0.2, 0.5}), same limit and log, 100 redraws, judged against the clean-label network and the true palatability | **done 2026-11-29 (job 30996678)**: every solve optimal in under 190 s; a = 0 reaches 0.92 against the clean-label model and 0.77 against the truth at 2.6%, so the wrapper never reaches 0.9 against the truth on WFP (FO-CP 0.95 at 4.2%; margin 0.9 at 3.9% in hindsight) |
 | W3 | Optional: the wrapper above a = 0 | P = 50 at a = 0 on the reactor, to see whether the wrapper reaches 0.95 against the truth (a = 0 with P = 20 stops at 0.90 on the ODE arm, so it has no point at 0.95) | the 0.95 row; decided after W1. **WFP done 2026-11-29 (job 31014998):** P = 50 at a = 0 reaches 0.97 / 0.89 (clean / truth) at 3.1%, below the margin's 3.9% at 0.9 vs truth. Next: FO-CP on WFP over a radius grid for the equal-feasibility comparison; vary P in the tables |
 
-The 3,600 s limit is for measurement. Which limit the final tables use, and
-how runs at it count, is Q5 (open, our call): the incumbent log lets every
-method be scored under one rule afterwards.
+The 3,600 s limit is for measurement. Q5 settled 2026-11-30 (JS): a setting
+enters a final table only where at least 95% of its runs are proved optimal
+(or proved infeasible) at the stated limit; incumbents of unfinished runs
+are counted separately. Applied to every existing result
+(`experiments/q5_optimal.py`): 14 of 159 settings fail, all the reactor
+wrapper (every a > 0 at 120 s; a ≥ 0.3 at 3,600 s, 84 to 94% optimal).
+The equal-feasibility points at 0.9 and 0.95 use a ≤ 0.1, which pass at
+3,600 s, so W1's reading stands. FO-CP's masters (98 to 100%), C-MICL at
+α = 0.02 (96 to 98%) and every WFP setting pass.
 
 Cut: baselines on two model classes; forest runs on the reactor other than
 A1; sample-size, heteroscedastic-noise and cross-validated-ridge checks;
@@ -901,7 +914,7 @@ understates the error.
 
 ## Chemotherapy
 
-### Third example: SS2 with networks (proposed 2026-11-29; design for JS)
+### Third example: SS2 with networks (proposed 2026-11-29; confirmed by JS 2026-11-30)
 
 Semi-synthetic, so that every decision is judged exactly, as on the reactor
 and WFP. The design mirrors SS1; each choice below is a proposal.
@@ -1120,7 +1133,7 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
    high, FO-CP 0.98 / 1.00 vs truth at +0.3 / +0.65 points on net / ode, no
    wild estimates; σ̂ becomes the as-prescribed headline); WFP frontier (done:
    FO-CP cheapest by a hair, ties the margin);
-   residuals (T2); radius (c) over-coverage (1.5×); Q5's time-limit rule,
+   residuals (T2); radius (c) over-coverage (1.5×); Q5's time-limit rule (settled and applied 2026-11-30),
    applied to every method from the incumbent logs.
 5. T7 and T8 (FO-CP's stopping and radius), alongside.
 6. The RC's place (with DB), then the tree results' place; real

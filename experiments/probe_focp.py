@@ -347,7 +347,10 @@ def _ascend_start(model, X, ybar, sigma, R, theta0, name, z0, lam_rel, sign,
             if not info["ok"]:
                 continue
             vn = sign * float(model.predict(X, tn)[0])
-            if vn >= val + min_gain * sigma:
+            # sigma may be a per-row vector (SS2's binomial sigma; the step and the
+            # whitening are elementwise): the acceptance gain uses its median
+            # (np.median of a scalar is the scalar, so scalar runs are unchanged)
+            if vn >= val + min_gain * float(np.median(sigma)):
                 z, theta, val, accepted = zn, tn, vn, True
                 if step == 1:
                     first_theta = theta
