@@ -1447,6 +1447,107 @@ def stage_f2_wrap(args):
     _save(tag + ".json", res)
 
 
+def one_sided_scores(h_cal, y_cal, u_cal=None):
+    """Signed split-conformal scores for a LOWER-bound constraint h >= b: only
+    y below h can violate it, so the score is h - y (C-MICL: (h - y) / u, with
+    a non-finite ratio set to inf as cmicl.py does for |h - y| / u). The
+    quantile then guarantees P(y >= h - q u) >= 1 - alpha on the binding side,
+    with a smaller q than the two-sided |h - y| (Ovalle et al., App. B.2, uses
+    only the binding side)."""
+    s = h_cal - y_cal
+    if u_cal is None:
+        return s
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = s / u_cal
+    return np.where(np.isfinite(r), r, np.inf)
+
+
+def stage_f2_conf1(args):
+    """One-sided split conformal and C-MICL (JS, 2026-11-29) on F2's stored
+    baseline fits (h80 and C-MICL's width net u from f2base_*_fits.npz, job
+    30532214; theta0 and the clean fits from fits_*.npz), the same split,
+    redraw, cost vector and judges as f2_base. Rows conformal1 (h80 >= 50 + q,
+    q from h80 - y on the 20%) and cmicl1 (h80 - q u >= 50, u >= 0, q from
+    (h80 - y) / u) for every alpha of CONF_ALPHAS. The published two-sided q at
+    alpha = 0.1 is recomputed and checked against f2base's rows, so the pairing
+    is verified rather than assumed. The time limit is f2_base's (120 s), so
+    the rows compare with the two-sided ones on equal terms."""
+    from probe_rc_ridge import CAL_FRAC, CONF_ALPHAS
+    from src.methods.cmicl import conformal_quantile
+    inst, md, sigma = setup()
+    alpha = chosen_alpha()
+    torch.set_num_threads(args.threads)
+    k, arm = args.redraw, args.arm
+    lb, ub = inst.variable_lb, inst.variable_ub
+    X = md.X_train
+    n = len(X)
+    bpath = os.path.join(OUT_DIR, f"f2base_{arm}_r{k}_a{alpha:g}_fits.npz")
+    for f in (os.path.join(OUT_DIR, f"fits_{arm}_r{k}_a{alpha:g}.npz"), bpath):
+        if not os.path.exists(f):
+            raise SystemExit(f"{f} missing: f2_conf1 reuses stored fits and never refits")
+    ystar, truth = arm_truth(arm, inst, md)
+    ybar = ystar + sigma * np.random.default_rng([args.seed, k]).standard_normal(len(ystar))
+    cost = cost_vectors("paper", k + 1, inst)[k]
+    model = MLPModel(X, lb, ub, ybar, alpha=alpha)
+    theta0, th_clean, th_cold = fits_for(model, arm, k, ybar, ystar)
+    perm = np.random.default_rng([args.seed, k, 2]).permutation(n)
+    n_cal = int(round(CAL_FRAC * n))
+    cal, tr = perm[:n_cal], perm[n_cal:]
+    z = np.load(bpath)
+    th_h, th_u = z["th_h"], z["th_u"]
+    hm = MLPModel(X[tr], lb, ub, ybar[tr], alpha=alpha)
+    resid_tr = np.abs(ybar[tr] - hm.predict(X[tr], th_h))
+    um = MLPModel(X[tr], lb, ub, resid_tr, alpha=WIDTH_PARAMS["alpha"])
+    um.mu, um.sd = 0.0, 1.0
+    h_cal, u_cal = hm.predict(X[cal], th_h), um.predict(X[cal], th_u)
+    tag = f"f2conf1_{arm}_r{k}_a{alpha:g}"
+    path = os.path.join(OUT_DIR, tag + ".json")
+    res = json.load(open(path)) if os.path.exists(path) else {"rows": []}
+    res.update(arm=arm, redraw=k, alpha=alpha, sigma=sigma, n_cal=int(n_cal),
+               obj_range=float(np.abs(cost) @ (ub - lb)), n_neg_u=int((u_cal <= 0).sum()))
+    base = json.load(open(os.path.join(OUT_DIR, f"f2base_{arm}_r{k}_a{alpha:g}.json")))
+    q2 = {r["kind"]: r["q"] for r in base["rows"] if r["param"] == 0.1 and r["kind"] in ("conformal", "cmicl")}
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r2 = np.abs(ybar[cal] - h_cal) / u_cal
+    chk = {"conformal": conformal_quantile(np.abs(ybar[cal] - h_cal), 0.1),
+           "cmicl": conformal_quantile(np.where(np.isnan(r2), np.inf, r2), 0.1)}
+    res["pairing_check"] = {kk: [chk[kk], q2.get(kk)] for kk in chk}
+    for kk in chk:
+        assert q2.get(kk) is not None and abs(chk[kk] - q2[kk]) < 1e-8, f"pairing: {kk} q {chk[kk]} vs {q2.get(kk)}"
+    s1, c1 = one_sided_scores(h_cal, ybar[cal]), one_sided_scores(h_cal, ybar[cal], u_cal)
+    done = {(r["kind"], r["param"]) for r in res["rows"]}
+    for a in CONF_ALPHAS:
+        for kind in ("conformal1", "cmicl1"):
+            if (kind, a) in done:
+                continue
+            q = conformal_quantile(s1 if kind == "conformal1" else c1, a)
+            if not np.isfinite(q):
+                out = {"status": -1, "time_s": 0.0, "x": None}
+            elif kind == "conformal1":
+                out = _h80(inst, lb, ub, hm, th_h, q, cost)
+            else:
+                m, u, x = _master(inst, lb, ub)
+                he, ue = hm.gurobi_out(m, u, th_h), um.gurobi_out(m, u, th_u)
+                m.addConstr(he - q * ue >= PRODUCT_FLOOR)
+                m.addConstr(ue >= 0.0)
+                out = _solve(m, u, x, cost, lb, ub)
+            row = {"kind": kind, "param": a, "q": q, "status": out["status"], "time_s": out["time_s"],
+                   "obj": float("nan"), "mip_gap": out.get("mip_gap")}
+            if out["x"] is not None:
+                xs = out["x"]
+                row.update({"x": xs.tolist(), "obj": float(cost @ xs),
+                            "h": float(model.predict(xs[None], theta0)[0]),
+                            "clean": float(model.predict(xs[None], th_clean)[0]),
+                            "clean_cold": float(model.predict(xs[None], th_cold)[0]),
+                            "truth": float(truth(xs))})
+            res["rows"].append(row)
+            _save(tag + ".json", res)
+            print(f"{tag} {kind} {a}: q {q:.3f} status {row['status']} obj {row['obj']:.4f} "
+                  f"clean {row.get('clean', float('nan')):.3f} truth {row.get('truth', float('nan')):.3f}", flush=True)
+    res["done"] = True
+    _save(tag + ".json", res)
+
+
 def frozen_path(arm, alpha):
     return os.path.join(OUT_DIR, f"net_frozen_{arm}_a{alpha:g}_weights.npz")
 
@@ -1644,7 +1745,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", required=True, choices=["f0_affine", "f0_grad", "f0_dir", "cv_alpha", "f1", "f0_loop",
                              "truth_net", "radius_c", "f2", "radius_refine", "timing", "f2_base",
-                             "f2_extra", "frozen_prep", "screen_net", "cv_net", "f2_wrap"])
+                             "f2_extra", "frozen_prep", "screen_net", "cv_net", "f2_wrap", "f2_conf1"])
     ap.add_argument("--arch", default="32x32", help="screen_net, cv_net: hidden sizes, e.g. 64x64x64")
     ap.add_argument("--alpha", type=float, default=None,
                     help="network L2 penalty (f1 default: the CV choice; else NET_ALPHA)")
@@ -1689,4 +1790,4 @@ if __name__ == "__main__":
      "radius_refine": stage_radius_refine, "timing": stage_timing,
      "f2_base": stage_f2_base, "f2_extra": stage_f2_base,
      "frozen_prep": stage_frozen_prep, "screen_net": stage_screen_net,
-     "cv_net": stage_cv_net, "f2_wrap": stage_f2_wrap}[args.stage](args)
+     "cv_net": stage_cv_net, "f2_wrap": stage_f2_wrap, "f2_conf1": stage_f2_conf1}[args.stage](args)

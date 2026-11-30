@@ -669,6 +669,82 @@ def stage_wrapper(args):
     st.save()
 
 
+def stage_conf1(args):
+    """One-sided split conformal and C-MICL on WFP (JS, 2026-11-29), with the CV
+    network ((10, 5) at alpha 3): h80 from stage focp's stored
+    wfp_fits_h80_*.npz (never refit), C-MICL's width net refit as stage focp fits
+    it (it was not stored), Ovalle et al.'s train / cal split. For every alpha of
+    CONF_ALPHAS: conformal1 / cmicl1 (signed scores h80 - y, (h80 - y) / u;
+    probe_focp.one_sided_scores) and, on the SAME u, the published two-sided
+    conformal2 / cmicl2, so each one-sided row has an exactly paired two-sided
+    one. theta0 and the clean fit from wfp_fits_*.npz. Limit TIME_LIMIT."""
+    import torch
+    from probe_focp import MLPModel, arch_tag, chosen_net, one_sided_scores, width_net
+    torch.set_num_threads(args.threads)
+    w = WFP()
+    hidden, alpha, _ = chosen_net("wfp_net")
+    sfx = f"_{arch_tag(hidden)}"
+    X = w.X_all[w.rest]
+    k = args.redraw
+    ybar, ystar = labels(w, w.rest, args.seed, k)
+    cost = w.costs(k + 1)[k]
+    model = MLPModel(X, w.lb, w.ub_s, ybar, alpha=alpha, hidden=hidden)
+    fpath = os.path.join(OUT_DIR, f"wfp_fits_r{k}{sfx}_a{alpha:g}.npz")
+    hpath = os.path.join(OUT_DIR, f"wfp_fits_h80_r{k}{sfx}_a{alpha:g}.npz")
+    for f in (fpath, hpath):
+        if not os.path.exists(f):
+            raise SystemExit(f"{f} missing: run --stage focp --net cv first (fits are never refit)")
+    z = np.load(fpath)
+    theta0, th_clean = z["theta0"], z["th_clean"]
+    pos = {r: i for i, r in enumerate(w.rest)}
+    tr_i, cal_i = np.array([pos[r] for r in w.train]), np.array([pos[r] for r in w.cal])
+    hm = MLPModel(X[tr_i], w.lb, w.ub_s, ybar[tr_i], alpha=alpha, hidden=hidden)
+    th_h = np.load(hpath)["th_h"]
+    resid = np.abs(ybar[tr_i] - hm.predict(X[tr_i], th_h))
+    um, th_u = width_net(X[tr_i], resid, w.lb, w.ub_s, seed=k)
+    h_cal, u_cal = hm.predict(X[cal_i], th_h), um.predict(X[cal_i], th_u)
+    y_cal = ybar[cal_i]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r2 = np.abs(y_cal - h_cal) / u_cal
+    scores = {"conformal1": one_sided_scores(h_cal, y_cal), "cmicl1": one_sided_scores(h_cal, y_cal, u_cal),
+              "conformal2": np.abs(y_cal - h_cal), "cmicl2": np.where(np.isnan(r2), np.inf, r2)}
+    st = Recorder(f"wfp_conf1_r{k}{sfx}_a{alpha:g}",
+                  dict(redraw=k, alpha=alpha, hidden=list(hidden), sigma=SIGMA, T=T_PAL,
+                       n_cal=int(len(cal_i)), design="ovalle"))
+    rec = st.run(k)
+    rec["n_neg_u"] = int((u_cal <= 0).sum())
+    old = json.load(open(os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}.json")))["runs"][str(k)]
+    q_old = {(r["kind"], r["param"]): r["q"] for r in old["rows"] if r["kind"] in ("cmicl", "conformal")}
+    rec["pairing_check"] = {"conformal_0.1": [conformal_quantile(scores["conformal2"], 0.1), q_old.get(("conformal", 0.1))],
+                            "cmicl_0.1": [conformal_quantile(scores["cmicl2"], 0.1), q_old.get(("cmicl", 0.1))]}
+
+    def judge(xx):
+        return {"x": xx.tolist(), "obj": float(cost @ xx), "h": float(model.predict(xx[None], theta0)[0]),
+                "clean": float(model.predict(xx[None], th_clean)[0]), "truth": float(w.truth(xx)[0])}
+    done, add = rows_adder(rec, st, judge, k)
+    for a in CONF_ALPHAS:
+        for kind in ("conformal1", "cmicl1", "conformal2", "cmicl2"):
+            if (kind, a) in done:
+                continue
+            q = conformal_quantile(scores[kind], a)
+            if not np.isfinite(q):
+                add(kind, a, {"status": -1, "time_s": 0.0, "x": None}, q=q)
+                continue
+            m, x = w.master()
+            uu = w.u_of(x)
+            he = hm.gurobi_out(m, uu, th_h)
+            if kind.startswith("conformal"):
+                m.addConstr(he >= T_PAL + q)
+            else:
+                ue = um.gurobi_out(m, uu, th_u)
+                m.addConstr(he - q * ue >= T_PAL)
+                m.addConstr(ue >= 0.0)
+            add(kind, a, w.solve(m, x, cost), q=q)
+    rec["done"] = True
+    st.save()
+    print(f"wfp conf1 r{k}: pairing {rec['pairing_check']}", flush=True)
+
+
 def _report(tag, k, rec):
     rows = {(r["kind"], r["param"]): r for r in rec["rows"]}
     nom = rows.get(("nominal", 0.0), {})
@@ -688,7 +764,7 @@ def _save(name, obj):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["trees", "tree_screen", "tree_cv", "cv", "net_screen", "net_cv", "focp", "wrapper"], required=True)
+    ap.add_argument("--stage", choices=["trees", "tree_screen", "tree_cv", "cv", "net_screen", "net_cv", "focp", "wrapper", "conf1"], required=True)
     ap.add_argument("--hp", choices=["ovalle", "cv"], default="ovalle",
                     help="trees: Ovalle et al.'s fixed settings or the tree_cv choice (tags _cv)")
     ap.add_argument("--family", choices=["rf", "gbm", "lineardt"], default="rf")
@@ -716,4 +792,4 @@ if __name__ == "__main__":
     ap.add_argument("--arch", default="32x32", help="net_screen, net_cv: hidden sizes, e.g. 64x64x64")
     args = ap.parse_args()
     {"trees": stage_trees, "tree_screen": stage_tree_screen, "tree_cv": stage_tree_cv, "cv": stage_cv, "net_screen": stage_net_screen, "net_cv": stage_net_cv,
-     "focp": stage_focp, "wrapper": stage_wrapper}[args.stage](args)
+     "focp": stage_focp, "wrapper": stage_wrapper, "conf1": stage_conf1}[args.stage](args)

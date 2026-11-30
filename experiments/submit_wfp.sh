@@ -29,6 +29,8 @@
 #   STAGE=wrapper sbatch --array=0-99 -J wfp-wrap experiments/submit_wfp.sh
 #               W2: OptiCL's wrapper (P = 20) on the CV network, redraw T, at TL
 #               seconds (default 3600); needs stage focp --net cv's stored fits
+#   STAGE=conf1 sbatch --array=0-99 -J wfp-conf1 experiments/submit_wfp.sh
+#               one-sided split conformal and C-MICL beside the two-sided, redraw T
 # mit_preemptable with --requeue: fits are stored, rows and FO-CP cuts resume.
 # (Jobs 30855038/40/45 were submitted to mit_normal and moved while pending;
 # CV ran on mit_quicktest, about a minute per alpha.) ONE thread.
@@ -46,7 +48,7 @@ export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 
 T="${SLURM_ARRAY_TASK_ID:-0}"
-case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|wrapper}" in
+case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|wrapper|conf1}" in
   cv)
     ALPHAS=(0.01 0.1 0.3 1 3 10)
     python experiments/probe_wfp.py --stage cv --alpha "${ALPHAS[$T]}" ;;
@@ -66,4 +68,6 @@ case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|wrapper}" in
     python experiments/probe_wfp.py --stage focp --redraw "$T" --threads 1 --net "${NET:-fixed}" ${REDO_CMICL:+--redo-cmicl} ;;
   wrapper)
     python experiments/probe_wfp.py --stage wrapper --redraw "$T" --threads 1 --time-limit "${TL:-3600}" ;;
+  conf1)
+    python experiments/probe_wfp.py --stage conf1 --redraw "$T" --threads 1 ;;
 esac
