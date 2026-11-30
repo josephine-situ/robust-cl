@@ -690,6 +690,52 @@ def stage_wrapper(args):
     st.save()
 
 
+def stage_wrapfix(args):
+    """Dead bootstrap fits (2026-11-30, check_dead_fits.py: 39 of 6,930 WFP
+    bootstrap networks constant on the training rows). For redraw k: refit every
+    dead network of the P = 20 and P = 50 files with the guarded cold_fit (same
+    bootstrap sample, same first seed; the P = 50 file's first 20 are the P = 20
+    file's, so both get the same refit), and if any was dead move the redraw's
+    wrapper results to superseded_dead_theta0/ so stage wrapper reruns them."""
+    import shutil
+    import torch
+    from probe_focp import WRAP_FRAC, MLPModel, arch_tag, chosen_net
+    torch.set_num_threads(args.threads)
+    w = WFP()
+    hidden, alpha, _ = chosen_net("wfp_net")
+    sfx = f"_{arch_tag(hidden)}"
+    X = w.X_all[w.rest]
+    n = len(X)
+    k = args.redraw
+    ybar, _ = labels(w, w.rest, args.seed, k)
+    paths = {P: os.path.join(OUT_DIR, f"wfp_wrapfits_r{k}{sfx}_a{alpha:g}{'' if P == 20 else f'_P{P}'}.npz")
+             for P in (20, 50)}
+    fits = {P: list(np.load(p)["th_b"]) for P, p in paths.items() if os.path.exists(p)}
+    refit, fixed = {}, {}
+    for P, th_b in fits.items():
+        for p, th in enumerate(th_b):
+            ix = np.random.default_rng([args.seed, k, 3, p]).choice(n, int(round(WRAP_FRAC * n)), replace=True)
+            bm = MLPModel(X[ix], w.lb, w.ub_s, ybar[ix], alpha=alpha, hidden=hidden)
+            if np.ptp(bm.predict_scaled(th)) > 1e-6 * bm.sd:
+                continue
+            if p not in refit:
+                refit[p] = bm.cold_fit(ybar[ix], seed=1000 * k + p)
+            th_b[p] = refit[p][0]
+            fixed.setdefault(P, []).append(p)
+    if not fixed:
+        print(f"wrapfix r{k}: no dead bootstrap fits", flush=True)
+        return
+    dst = os.path.join(OUT_DIR, "superseded_dead_theta0")
+    os.makedirs(dst, exist_ok=True)
+    for P, idx in fixed.items():
+        shutil.copy(paths[P], os.path.join(dst, os.path.basename(paths[P])))
+        np.savez(paths[P], th_b=np.array(fits[P]))
+        res = os.path.join(OUT_DIR, f"wfp_wrap_r{k}{sfx}_a{alpha:g}_tl3600{'' if P == 20 else f'_P{P}'}.json")
+        if os.path.exists(res):
+            shutil.move(res, os.path.join(dst, os.path.basename(res)))
+    print(f"wrapfix r{k}: refit {fixed} (retries {[refit[p][1]['dead_retries'] for p in refit]})", flush=True)
+
+
 def stage_conf1(args):
     """One-sided split conformal and C-MICL on WFP (JS, 2026-11-29), with the CV
     network ((10, 5) at alpha 3): h80 from stage focp's stored
@@ -785,7 +831,7 @@ def _save(name, obj):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["trees", "tree_screen", "tree_cv", "cv", "net_screen", "net_cv", "focp", "wrapper", "conf1"], required=True)
+    ap.add_argument("--stage", choices=["trees", "tree_screen", "tree_cv", "cv", "net_screen", "net_cv", "focp", "wrapper", "wrapfix", "conf1"], required=True)
     ap.add_argument("--hp", choices=["ovalle", "cv"], default="ovalle",
                     help="trees: Ovalle et al.'s fixed settings or the tree_cv choice (tags _cv)")
     ap.add_argument("--family", choices=["rf", "gbm", "lineardt"], default="rf")
@@ -818,4 +864,4 @@ if __name__ == "__main__":
     ap.add_argument("--arch", default="32x32", help="net_screen, net_cv: hidden sizes, e.g. 64x64x64")
     args = ap.parse_args()
     {"trees": stage_trees, "tree_screen": stage_tree_screen, "tree_cv": stage_tree_cv, "cv": stage_cv, "net_screen": stage_net_screen, "net_cv": stage_net_cv,
-     "focp": stage_focp, "wrapper": stage_wrapper, "conf1": stage_conf1}[args.stage](args)
+     "focp": stage_focp, "wrapper": stage_wrapper, "wrapfix": stage_wrapfix, "conf1": stage_conf1}[args.stage](args)

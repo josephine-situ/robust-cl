@@ -1353,6 +1353,17 @@ Ratio to the true σ, mean (range):
   other stored fit is unchanged. Redraw 91 is being rerun through every WFP
   stage (job 31076799), with its old files in
   `results/paper_a/prelim/superseded_dead_theta0/`.
+- **A scan of every stored network fit** (`experiments/check_dead_fits.py`,
+  job 31076944) finds dead fits only among WFP's wrapper bootstrap networks.
+  The bootstrap networks are fit on half samples with replacement, and 39 of
+  6,930 are dead (10 of the 2,000 at P = 20), in 25 redraws. The reactor's
+  4,800 fits and WFP's other fits (θ₀, clean, h80) have none. A dead
+  bootstrap network is a constant. If that constant is ≥ 0.5 the model drops
+  out of the vote; if it is < 0.5 the master at a = 0 is infeasible, which
+  is probably W3's "redraw 66 infeasible at both P" (its model 4 is dead).
+  The dead networks are refit with the guard and those redraws' wrapper rows
+  rerun (job 31077168; `probe_wfp.py --stage wrapfix`, old files in
+  `superseded_dead_theta0/`). W2/W3 numbers may move slightly.
 - **Proposal: the df-corrected residual becomes recipe step 1, with best3
   as the cross-check.** It is deterministic, needs no refits, uses the same
   derivative as FO-CP's separation, and comes closest to the realized noise
