@@ -368,7 +368,7 @@ comparison) and the same master (no trust region).
 
 | # | Run | Design | Output |
 |---|---|---|---|
-| W1 | Reactor, a > 0 at a longer limit | `probe_focp.py --stage f2_wrap`: the stored bootstrap fits of job 30532214 (`f2base_*_fits.npz`, never refit), a ∈ {0, 0.05, 0.1, 0.2, 0.3, 0.5}, limit 3,600 s, a callback logging every incumbent and the bound, so the rate under any shorter limit can be read off one run. Pilot: 10 redraws per arm (`mit_preemptable`); full 100 per arm if the pilot's median solve is under about 20 minutes | the wrapper's curve in the equal-feasibility table; time to optimality against a, which feeds Q5. Pilot job 30996628: the first 105 of 120 solves all optimal, slowest 28 min (a = 0.2), so the full run was submitted (job 31000623, redraws 10-99 per arm) |
+| W1 | Reactor, a > 0 at a longer limit | `probe_focp.py --stage f2_wrap`: the stored bootstrap fits of job 30532214 (`f2base_*_fits.npz`, never refit), a ∈ {0, 0.05, 0.1, 0.2, 0.3, 0.5}, limit 3,600 s, a callback logging every incumbent and the bound, so the rate under any shorter limit can be read off one run. Pilot: 10 redraws per arm (`mit_preemptable`); full 100 per arm if the pilot's median solve is under about 20 minutes | the wrapper's curve in the equal-feasibility table; time to optimality against a, which feeds Q5. **Done 2026-11-29 (jobs 30996628, 31000623)**: cheapest at equal feasibility wherever it reaches the level (truth 0.9: 2.5% / 3.5% against FO-CP 3.6% / 4.2%), never 0.95 vs the ODE truth; a read with the oracle (0.09, 0). Q5: short limits inflate feasibility; ≥ 93% optimal at 600 s for a ≤ 0.1 |
 | W2 | WFP, new | `probe_wfp.py --stage wrapper`: P = 20 networks of the CV architecture ((10, 5), α = 3), each a cold fit on a bootstrap half sample with replacement (Maragno et al., Sec. 4.4.1), a ∈ {0, 0.05, 0.1, 0.2, 0.3, 0.5} (covers OptiCL's {0, 0.1, 0.2, 0.5}), same limit and log, 100 redraws, judged against the clean-label network and the true palatability | **done 2026-11-29 (job 30996678)**: every solve optimal in under 190 s; a = 0 reaches 0.92 against the clean-label model and 0.77 against the truth at 2.6%, so the wrapper never reaches 0.9 against the truth on WFP (FO-CP 0.95 at 4.2%; margin 0.9 at 3.9% in hindsight) |
 | W3 | Optional: the wrapper above a = 0 | P = 50 at a = 0 on the reactor, to see whether the wrapper reaches 0.95 against the truth (a = 0 with P = 20 stops at 0.90 on the ODE arm, so it has no point at 0.95) | the 0.95 row; decided after W1. **WFP done 2026-11-29 (job 31014998):** P = 50 at a = 0 reaches 0.97 / 0.89 (clean / truth) at 3.1%, below the margin's 3.9% at 0.9 vs truth. Next: FO-CP on WFP over a radius grid for the equal-feasibility comparison; vary P in the tables |
 
@@ -610,12 +610,14 @@ C-MICL over α); cost standard errors 0.2 to 0.4 points:
 | (i), truth, 0.95 | **4.7%** | 7.7% | 7.8% | never |
 | (i), clean, 0.9 | **2.9%** (s 0.65) | 3.4% | 4.0% | never |
 
-- **Not counting the wrapper** (2026-11-29): its a = 0 row, optimal in every
-  run, already reaches 0.90 / 0.97 against the truth (ODE / network arm) at
-  3.5%, below FO-CP's 4.2% / 3.6%, so the wrapper is the cheapest at 0.9
-  against the truth until its a > 0 sweep is rerun with a longer limit.
-- **H4: at equal feasibility against the truth FO-CP is the cheapest method
-  on both arms** among the margin, split conformal and C-MICL, by 0.1 to 0.6 points on arm (ii) and 1.9 to 3.0 points on
+- **With the wrapper (W1, 3,600 s, 2026-11-29): the wrapper is the cheapest
+  wherever it reaches the level** (truth 0.9: 2.5% / 3.5%; truth 0.95 on arm
+  (ii): 3.0%; clean 0.9: 2.1% / 2.6%), never 0.95 against the ODE truth
+  (FO-CP 4.7%). Its a was read with the oracle (0.09 on arm (ii), 0 on the
+  ODE arm), and at a fixed a its level varies by instance (a = 0: 0.90 to 0.97
+  here, 0.77 on WFP). `frontier_f2.py` now includes it.
+- **H4, revised: at equal feasibility against the truth FO-CP is the cheapest
+  method among the margin, split conformal and C-MICL** (not the wrapper), by 0.1 to 0.6 points on arm (ii) and 1.9 to 3.0 points on
   the ODE arm. Against the clean-label model it is cheapest on the ODE arm
   and 0.2 to 0.5 points dearer than the margin and split conformal on arm
   (ii), within about one standard error.
@@ -1082,7 +1084,7 @@ Dropped: classification, the ridge bias bound, counting K for forests.
 | I15 | Parallel starts in `ascend` (S1), one process per start (`FOCP_WORKERS`) | done, bit-identical | reactor runs, SS2 |
 | I16 | Closed-form `L_θy` (S2; the current Hessian route is already the fastest) | done, default after the paired check |
 | I20 | Derivatives on a GPU (`FOCP_DEVICE=cuda`), retraining on the CPU | done; end-to-end 6 to 7× over 6 CPU workers (job 31008422) | reactor runs, SS2 |
-| I17 | `probe_focp.py --stage f2_wrap` (W1): the reactor wrapper on the stored bootstrap fits, long limit, every incumbent logged and judged | done; pilot job 30996628 | equal-feasibility table |
+| I17 | `probe_focp.py --stage f2_wrap` (W1): the reactor wrapper on the stored bootstrap fits, long limit, every incumbent logged and judged | done; jobs 30996628, 31000623 (`wrap_limits.py` for limits) | equal-feasibility table |
 | I18 | `probe_wfp.py --stage wrapper` (W2) | done; job 30996678 (100 redraws) | WFP table |
 | I19 | SS2 networks: screen and CV per outcome, the truth networks, FO-CP with five sets and a joint radius (c) | after P2-net | third example |
 

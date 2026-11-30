@@ -128,6 +128,13 @@ Draft, with placeholders for the numbers:
    case studies from the constraint-learning literature, showing that the
    method reaches its target feasibility without tuning and at lower cost than
    a constant margin, the wrapper and conformal constraint learning. Where the
+   **[revised by W1, 2026-11-29: at equal feasibility the wrapper, tuned with
+   the oracle, is cheaper than FO-CP on the reactor wherever it reaches the
+   level; FO-CP beats the margin, split conformal and C-MICL. The claim
+   becomes: FO-CP reaches its target on every instance with no tuning, while
+   the wrapper's level at a fixed setting varies by instance (a = 0: 0.90 to
+   0.97 on the reactor, 0.77 on WFP) and its setting must be read with the
+   oracle.]**
    target cannot be met (several binding constraints), it prescribes with a
    certified level per decision instead of failing. **[to run]**
 5. **[added 2026-11-16, open]** A counterpart for models trained by a

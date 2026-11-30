@@ -1,13 +1,14 @@
 """F2 frontier: cost (% of the objective range over each run's nominal) at which FO-CP
 (radius grid, f2_*_s<scale>.json), the constant margin, split conformal and C-MICL
-(f2base_*.json) reach a feasibility level against the clean-label model or the truth,
+(f2base_*.json) and the wrapper at 3,600 s
+(f2wrap_*_tl3600.json) reach a feasibility level against the clean-label model or the truth,
 by linear interpolation along each method's parameter. The parameter is read with the
 oracle for EVERY method (the "at equal feasibility" device of the outline), and the
 run time and convergence of each FO-CP radius. Read-only.
 
     python experiments/frontier_f2.py
 """
-import json, glob, re, numpy as np, pandas as pd
+import json, glob, os, re, numpy as np, pandas as pd
 D = "results/paper_a/prelim"
 def interp(t, ref, lvl):
     t = t.sort_values("p")
@@ -25,6 +26,12 @@ for arm in ("net", "ode"):
         for x in r["rows"]:
             if x["kind"] in ("margin", "conformal", "cmicl") and x.get("obj") == x.get("obj"):
                 rows.append((x["kind"], x["param"], x["clean"] >= 50 - 1e-6, x["truth"] >= 50, 100 * (x["obj"] - nom) / r["obj_range"]))
+        wq = f"{D}/f2wrap_{arm}_r{k}_a1_tl3600.json"     # W1: the wrapper at 3,600 s (job 31000623)
+        if os.path.exists(wq):
+            for x in json.load(open(wq))["rows"]:
+                if x.get("obj") == x.get("obj"):
+                    rows.append(("wrapper", x["param"], x["clean"] >= 50 - 1e-6, x["truth"] >= 50,
+                                 100 * (x["obj"] - nom) / r["obj_range"]))
         for q in glob.glob(f"{D}/f2_{arm}_r{k}_a1_s*.json"):
             g = json.load(open(q)); f = g["variants"]["multi"]["final"]
             rows.append(("focp", g["r_scale"], f["clean"] >= 50, f["truth"] >= 50, 100 * (f["obj"] - g["nominal"]["obj"]) / g["obj_range"]))
@@ -33,9 +40,9 @@ for arm in ("net", "ode"):
     for ref in ("c", "t"):
         for lvl in (0.9, 0.95):
             out = []
-            for k in ("focp", "margin", "conformal", "cmicl"):
+            for k in ("focp", "margin", "conformal", "cmicl", "wrapper"):
                 t = df[df.k == k]
-                if k == "conformal" or k == "cmicl": t = t.assign(p=-t.p)  # smaller alpha = more conservative
+                if k in ("conformal", "cmicl", "wrapper"): t = t.assign(p=-t.p)  # smaller alpha / a = more conservative
                 r = interp(t, ref, lvl)
                 out.append(f"{k} " + (f"{r[0]:.2f}% (param {abs(r[1]):.3g})" if r else "never"))
             print(f"  vs {'clean' if ref=='c' else 'truth'} at {lvl}: " + "; ".join(out))

@@ -1313,6 +1313,54 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-29: Reactor wrapper at 3,600 s (W1): cheapest at equal feasibility, but needs the oracle
+
+OptiCL's wrapper (P = 20 bootstrap networks, violation limit a) on F2's stored
+bootstrap fits, 100 redraws per SS1 arm, 3,600 s limit with every incumbent
+logged and judged (jobs 30996628 pilot, 31000623; `summarize_wrap.py`,
+`frontier_f2.py`, `wrap_limits.py`). Cost as % of the objective range over
+nominal.
+
+| a | (ii) optimal / clean / truth / cost | (i) ODE optimal / clean / truth / cost | solve, median (ODE) |
+|---|---|---|---|
+| 0 | 1.00 / 1.00 / 0.97 / 3.5% | 1.00 / 0.98 / 0.90 / 3.5% | 6 s |
+| 0.05 | 1.00 / 0.95 / 0.94 / 2.8% | 1.00 / 0.98 / 0.89 / 2.9% | 35 s |
+| 0.1 | 0.99 / 0.95 / 0.89 / 2.4% | 1.00 / 0.86 / 0.76 / 2.4% | 64 s |
+| 0.2 | 0.97 / 0.87 / 0.79 / 1.9% | 0.97 / 0.82 / 0.65 / 2.0% | 202 s |
+| 0.5 | 0.87 / 0.59 / 0.48 / 0.6% | 0.84 / 0.45 / 0.30 / 0.6% | 874 s |
+
+Cost at equal feasibility (parameters read with the oracle for every method):
+
+| level | FO-CP | margin | split conformal | C-MICL | wrapper |
+|---|---|---|---|---|---|
+| (ii) truth 0.9 | 3.6% | 4.1% | 4.2% | never | **2.5%** (a 0.09) |
+| (ii) truth 0.95 | 4.4% | 4.5% | 4.7% | never | **3.0%** (a 0.03) |
+| (i) truth 0.9 | 4.2% | 6.2% | 6.8% | never | **3.5%** (a 0) |
+| (i) truth 0.95 | **4.7%** | 7.7% | 7.8% | never | never |
+| (ii) clean 0.9 | 2.9% | 2.7% | 2.5% | never | **2.1%** |
+| (i) clean 0.9 | 2.9% | 3.4% | 4.0% | never | **2.6%** |
+
+- **The wrapper is the cheapest method wherever it reaches the level**, by 0.4
+  to 1.4 points over FO-CP. It cannot reach 0.95 against the ODE truth with
+  P = 20 (FO-CP can, at 4.7%). This revises H4 as written ("FO-CP cheapest
+  at equal feasibility against the truth"): it held only among the margin,
+  split conformal and C-MICL.
+- **Its level depends on the instance, and its setting needs the oracle.**
+  The a that reaches 0.9 against the truth is 0.09 on one arm and 0 on the
+  other. At OptiCL's own WFP setting (a = 0) the wrapper delivers 0.97 / 0.90
+  on the reactor but 0.77 on WFP (W2). FO-CP reaches at least its target on
+  both instances (0.96 to 0.98 reactor, 0.95 WFP) from a radius computed
+  from the data. So FO-CP's case is the guarantee without tuning, not cost.
+- **Time limits bias feasibility upward (Q5).** At 120 s the incumbent of an
+  unfinished solve is more conservative than the optimum: at a = 0.2 on the
+  ODE arm truth feasibility is 0.77 at 120 s against 0.65 at optimality,
+  with 45% of runs optimal. At 600 s at least 93% of runs are optimal for
+  a ≤ 0.1, and at 3,600 s for a ≤ 0.2. Proposed rule for the final tables:
+  report a setting only where at least 95% of runs are proved optimal, and
+  give the limit; count incumbents of unfinished runs separately.
+- The old 120 s rows understated the loose settings' savings and overstated
+  their feasibility (a = 0.5: cost 4.7% at 120 s against 0.6% at optimality).
+
 ## 2026-11-29: WFP wrapper with 50 models (W3) nearly reaches 0.9 against the truth
 
 OptiCL's wrapper at its strictest setting (a = 0, every model must hold) with
