@@ -1313,6 +1313,26 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: P3 dropped (JS wants a new practical instance); its 17 finished runs favour FO-CP
+
+JS prefers a third multi-constraint example that is new and practical,
+ideally an existing OR problem, over extending the reactor, so P3 was
+cancelled (job 31094967). 17 of its 20 FO-CP runs had finished, and they are
+the first evidence for FO-CP with several learned constraints where there is
+headroom. Joint radius (c): 4.35 (Bonferroni 4.75).
+
+| | joint truth | joint clean | cost vs nominal |
+|---|---|---|---|
+| nominal | 0.15 | 0.20 | 0 |
+| FO-CP (17 runs) | **1.00** | 0.94 | **+6.7%** |
+| margin 1σ / 1.5σ / 2σ | 0.75 / 0.90 / 1.00 | 0.90 / 1.00 / 1.00 | +6.9 / +11.5 / +21.9% |
+
+- FO-CP reaches the truth level that the margin reaches only at 2σ, at a
+  third of that margin's cost. It also beats the 1.5σ margin, which is
+  still below 0.95.
+- The machinery (one set per constraint, a joint radius, a cut per violated
+  constraint, polished θ₀) carries over to whichever instance replaces P3.
+
 ## 2026-11-30: SS2 redesigned, saddle fix A passes on the reactor, and a multi-constraint reactor instance (P3) says GO
 
 **Decisions (JS).**
