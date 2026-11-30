@@ -431,11 +431,16 @@ Kept to about four pages. Proofs in the appendix.
   on a slightly different model, with a size that varies run to run, so at
   equal feasibility the margin row stands for both (F2: within 0.1 to 0.6
   points of each other).
-  [to run] One-sided score `ĥ − y` as the default (JS, 2026-11-29): only
-  `ĥ ≥ b` binds, and Ovalle et al.'s proof (App. B.2) uses only that side, so
-  `|residual|` gives a larger margin for the same `1 − α` guarantee. Current
-  results use `|residual|`. C-MICL stays two-sided as published, with a
-  one-sided variant beside it.
+  One-sided score `ĥ − y` as the default (JS, 2026-11-29): only `ĥ ≥ b`
+  binds, and Ovalle et al.'s proof (App. B.2) uses only that side. **Run
+  2026-11-29:** at α = 0.1 the one-sided version reaches only 0.76 against the
+  clean-label model on WFP and 0.76 against the truth on the reactor's ODE arm
+  (two-sided: 0.91, 0.89). Its 1 − α is marginal coverage at a random input,
+  and the optimizer selects the input where `ĥ` is most optimistic; the
+  two-sided score met the target only by doubling the tail. A point for
+  Section 1's motivation: a published guarantee that does not survive
+  selection. C-MICL's published two-sided score stays, with the one-sided as
+  a variant (both below 0.8).
 - **Wrapper** (OptiCL): P bootstrapped models.
 - **C-MICL** (Ovalle et al.): their published settings.
 - **One model per comparison.** Every baseline embeds the same model as the

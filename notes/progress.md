@@ -1313,6 +1313,44 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-29: One-sided split conformal misses its target at the optimizer's decision
+
+Split conformal and C-MICL with the signed score `ĥ − y` (only `ĥ ≥ b` binds;
+JS's decision of 2026-11-29), on the stored fits, paired with the published
+two-sided `|ĥ − y|` rows: reactor on F2's h80 and width net (jobs 31004868,
+30532214; the two-sided q re-derived and asserted equal), WFP with both sides
+on the same width net (job 31004797; the re-derived two-sided q matches the
+stored rows to 7·10⁻¹⁵). 100 redraws each. `experiments/summarize_conf1.py`.
+
+At the prescribed α = 0.1 (target 0.9), feasibility against the clean-label
+model / the truth, and cost over nominal:
+
+| | two-sided | one-sided |
+|---|---|---|
+| Split conformal, reactor network arm | 1.00 / 1.00, 6.3% | 0.99 / 0.94, 4.9% |
+| Split conformal, reactor ODE arm | 0.99 / 0.89, 6.6% | 0.95 / 0.76, 5.0% |
+| Split conformal, WFP | 0.91 / 0.74, 2.6% | **0.76 / 0.64**, 1.9% |
+| C-MICL, reactor (both arms) | 0.72 to 0.75 / 0.67 to 0.72 | 0.71 to 0.75 / 0.61 to 0.65 |
+| C-MICL, WFP | 0.76 / 0.67 | 0.71 / 0.61 |
+
+- **Correctly specified, split conformal's guarantee does not survive
+  optimization.** Its 1 − α is marginal coverage of a new label at a random
+  input. The optimizer picks the input where `ĥ` is most optimistic, so at
+  `x*` the one-sided version falls to 0.76 against the clean-label model on
+  WFP and 0.76 against the truth on the reactor's ODE arm. The two-sided score
+  met the target only because it doubles the tail (q 3.6 against 2.8 on the
+  reactor, 0.100 against 0.077 on WFP). This is the selection effect Paper A
+  is about, now shown on a method with a published guarantee. It supports
+  the paper's case more than the two-sided rows did.
+- **At equal feasibility nothing changes**: both versions are a constant
+  margin on the same 80%-row model, so they trace one curve, which the
+  margin row already stands for (decision of 2026-11-28).
+- C-MICL stays below 0.8 against either reference at every α on both sides:
+  its width saturates as before.
+- Our two-sided rows were therefore conservative, as suspected in the deck
+  review. The as-prescribed table should show the one-sided rows as the
+  default, the two-sided beside them as Ovalle et al.'s published score.
+
 ## 2026-11-29: FO-CP speed-ups pass the paired check: loop 13 → 3 minutes
 
 F2's multistart loop at s = 1 with S1 (six starts in parallel) and S2

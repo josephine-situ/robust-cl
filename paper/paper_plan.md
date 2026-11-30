@@ -107,7 +107,7 @@ How the margins differ:
 | Method | Varies with `x` | Source of the margin | Models embedded | Rows used to fit |
 |---|---|---|---|---|
 | Constant margin | no | chosen by the user | 1 | all |
-| Split conformal | no | quantile of held-out absolute residuals (to switch to one-sided `ĥ − y`, JS 2026-11-29: only `ĥ ≥ b` binds; C-MICL keeps its published two-sided score, one-sided as a variant) | 1 | 80% |
+| Split conformal | no | quantile of held-out residuals: one-sided `ĥ − y` (JS 2026-11-29: only `ĥ ≥ b` binds), the published two-sided score beside it. Run 2026-11-29: at α = 0.1 one-sided gives 0.76 against the clean-label model on WFP and 0.76 against the truth on the reactor's ODE arm (two-sided 0.91 and 0.89): its marginal guarantee does not hold at the optimizer's decision | 1 | 80% |
 | Wrapper | implicitly | disagreement of P bootstrapped models | P | all (resampled) |
 | C-MICL | yes | a second model fitted to the first one's residuals, scaled by a conformal quantile | 2 | 80% |
 | RC | yes | computed from the fitted model and training inputs | 1 | all |
@@ -1095,7 +1095,8 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
    cores). S3 and S4 not needed.
 3. Third example: JS confirms SS2 and its design; I14 (SS2 generator), then
    P2-net. Go: I19 and the SS2 runs. No-go: concrete.
-4. Open FO-CP items that carry over: one-sided split conformal; σ from CV
+4. Open FO-CP items that carry over: one-sided split conformal (done
+   2026-11-29, misses the target at `x*`; progress); σ from CV
    residuals (T2); radius (c) over-coverage (1.5×); Q5's time-limit rule,
    applied to every method from the incumbent logs.
 5. T7 and T8 (FO-CP's stopping and radius), alongside.
