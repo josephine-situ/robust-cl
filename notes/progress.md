@@ -1313,6 +1313,55 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: SS2 pilot (partial): radius (c) inflates because some θ₀ are saddles
+
+**Design.** I19's FO-CP on five SS2 cohorts (job 31077338; cohorts 0, 2
+and 3 resumed as job 31082659 after a checkpoint bug): five sets with the
+known binomial σ, one radius (c) joint over the outcomes (200 draws,
+ε = 0.1), radius scales 1, 0.5 and 0.25. The models are chosen by CV per
+outcome: DLT (5), blood (32, 32), constitutional (5), infection (20, 10),
+GI (10, 5).
+
+**What the pilot shows so far.**
+- **The joint radius is 10 to 54** across cohorts (Bonferroni over the five
+  outcomes: 13 to 68), against 4.3 on the reactor. Each time a single
+  outcome drives it, and never the (5) networks: per outcome, DLT is 2.8 to
+  4.9 and constitutional 3.1 to 4.1 (except cohort 1, at 23.6).
+- At that radius FO-CP abstains after one round of cuts on cohorts 0, 3
+  and 4 at s = 1 (and cohort 3 at s = 0.5). The worst relabelings push
+  predicted rates past 1 (cohort 4: +6 over the limit), so the ellipsoid
+  also needs the labels' bounds [0, 1].
+- A margin of 1 median σ on every limit still prescribes on 4 of the 5
+  cohorts; 1.5 median σ prescribes on none.
+
+**Diagnosis** (cohort 4, infection, the (20, 10) network):
+- **θ₀ is a saddle, not a minimum.** L-BFGS-B stops on a flat region with
+  16 negative Hessian eigenvalues, the most negative −0.26 (trace/p 0.17).
+- **Two consequences.** FO-CP's damping (2|λ_min|) becomes 3.1 × tr H/p and
+  shrinks the linearized sensitivity ‖s(x)‖ about 3×. Retraining on
+  perturbed labels slides off the saddle, so the retrained change in ĥ
+  correlates only 0.5 to 0.67 with the linearized one and is 2 to 3 times
+  larger.
+- **Radius (c) divides the one by the other**, so W's median is 29 (90th
+  percentile 44).
+- On the reactor, the most negative eigenvalue at θ₀ is about −2·10⁻⁴
+  (damping 0.01 to 0.07 × tr/p), so the problem is specific to SS2's larger
+  networks fit to 320 rows.
+
+**Two fixes, each tested on 20 draws of the same outcome and cohort:**
+
+| θ₀ | most negative eigenvalue | W median (90th percentile) |
+|---|---|---|
+| stored ((20, 10), default stop) | −0.26 | 29.1 (43.8) |
+| A: polished (ftol 10⁻¹⁶) and moved off the saddle along the negative direction | −0.0014 | 2.8 (3.5) |
+| B: (5) network, default fit | 0.0 | 3.1 (3.9) |
+
+Either fix brings W back to the reactor's scale. A changes the training map
+(its stopping rule) for every instance; B is a one-standard-error CV rule
+(the smallest network within 1 SE of the best), which picks (5) here (all
+CV differences are within 1 SE). Design call for JS. The pilot's s = 0.5
+and 0.25 runs and the baselines are still running.
+
 ## 2026-11-30: WFP after the dead-fit fixes: one frontier point changes hands
 
 Redraw 91 was rerun through every stage with a live θ₀ (job 31076799). The

@@ -371,8 +371,8 @@ def stage_run(args):
             if added == 0:
                 conv = True
                 break
-            np.savez(ck, **{f"cuts_{t}": np.array(cuts[t]).reshape(len(cuts[t]), -1) for t in TOX},
-                     **{f"zs_{t}": np.array(zs[t]).reshape(len(zs[t]), -1) for t in TOX})
+            np.savez(ck, **{f"cuts_{t}": np.array(cuts[t]).reshape(len(cuts[t]), models[t].p) for t in TOX},
+                     **{f"zs_{t}": np.array(zs[t]).reshape(len(zs[t]), s.n) for t in TOX})
             save()
         if res is not None and res["x"] is not None:
             x = res["x"]
