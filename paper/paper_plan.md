@@ -1150,7 +1150,16 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
    paired check passed, jobs 31089947/31085480), labels boxed in [0, 1].
    Union radius still 8.9 / 14.6 on redraws 0 / 1, so SS2 runs the
    certified fallback (job 31094168, redraw 0, cohorts 0 to 11).
-3b. P3 (JS asked for a second multi-constraint, non-chemotherapy problem):
+3c. New multi-constraint instance (JS, 2026-11-30: new and practical, OR or
+   ML, not routing, not the reactor; P3 dropped). Three go/no-go probes in
+   `probe_newinst.py`, all GO: distribution-grid EV/PV dispatch on the
+   33-bus feeder with four learned voltage limits (after Panagi et al.
+   2026), multi-product pricing with learned demand under capacity
+   (Ferreira et al. 2016), and a recommendation feed with learned retention,
+   complaint and small-creator limits. Nominal joint truth feasibility 0.00
+   / 0.00 / 0.10; margins of 2σ restore 1.00 at 11 / 36 / 37%. JS to pick
+   one or two; then screen + CV, FO-CP, baselines.
+3b. P3 (dropped 2026-11-30; JS asked for a second multi-constraint, non-chemotherapy problem):
    the reactor with benzene ≥ 50, ethane ≤ 0.055 and H2 recovery ≥ 0.62,
    exact ODE truth (`probe_p3multi.py`). GO (job 31094467): nominal joint
    truth feasibility 0.10, margins of 1 / 2 σ give 0.70 / 1.00 at +7 /

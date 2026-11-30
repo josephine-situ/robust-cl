@@ -1313,6 +1313,71 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: Three new multi-constraint instances pass go / no-go (grid, pricing, recommendation)
+
+JS asked for a new and practical multi-constraint example, from OR or ML but
+not routing or the reactor, and chose to probe three
+(`experiments/probe_newinst.py`). All three use one harness:
+- each instance supplies a decision box, linear side constraints, the true
+  output functions (so every decision is judged exactly), a noise model for
+  the labels, and the learned limits;
+- per noise redraw, one network per learned constraint is fitted to noisy
+  labels ((16, 16), α = 1, not yet chosen by screen and CV);
+- the nominal MIP and margins m × (each output's noise sd at its limit) are
+  solved and judged against the truth; 20 redraws each.
+
+**The instances.**
+- **Grid** (after Panagi, Spanias & Aristidou 2026, who embed a ReLU voltage
+  surrogate in a distribution-grid OPF without a guarantee). Two-period EV
+  and PV dispatch on the Baran & Wu 33-bus feeder (data from pandapower's
+  case file; the exact AC power flow, by backward-forward sweep, reproduces
+  the textbook 0.9131 pu at bus 17). Substation at 1.03 pu.
+  - Midday (35% load): EV charging ≤ 0.3 MW at buses 17, 32 and 28, and PV
+    ≤ 3 MW at buses 14, 30 and 24.
+  - Evening (50% load): EV charging ≤ 1.5 MW, with at most 1.5 MWh per bus.
+  - Value: 1 per MWh charged, 0.6 per MWh of PV used.
+  - Learned limits, from voltage measurements with noise sd 0.005 pu at 300
+    operating points: midday v14, v30 ≤ 1.05 and evening v17, v32 ≥ 0.95. At
+    the true optimum all four bind.
+- **Pricing** (Ferreira, Lee & Simchi-Levi 2016; Ito & Fujimaki 2017). Four
+  products priced in [2, 40]. Maximize learned revenue subject to learned
+  demand ≤ capacity per product. Truth: multinomial logit, 100 customers per
+  period. History: 500 periods with sales ~ Poisson (count noise,
+  heteroscedastic). Capacity is 0.8 × the demand at the unconstrained
+  optimum.
+- **Recommendation feed** (learned from A/B tests). Shares of five content
+  categories and an ad load ≤ 0.3. Maximize learned ad revenue subject to
+  learned retention ≥ 0.70, complaint rate ≤ 0.04 and small-creator click
+  share ≥ 0.40. Truth: a closed-form user-response model. History: 400
+  experiments with 200 to 2,000 users each, outcomes binomial (as on SS2).
+
+**Results** (joint truth feasibility; objective lost against the nominal,
+by the truth):
+
+| instance | nominal | binding at the nominal | margin 0.5σ | 1σ | 2σ |
+|---|---|---|---|---|---|
+| grid | **0.00** | 4 of 4, in 20/20 runs | 0.50 (2.6%) | 0.90 (5.3%) | 1.00 (10.8%) |
+| pricing | **0.00** | 3 to 4 of 4, in 16/20 | 0.20 (4.1%) | 0.80 (12.3%) | 1.00 (35.5%) |
+| recommendation | **0.10** | 3 of 3 in 11/20, 2 in 8/20 | 0.60 (7.1%) | 1.00 (15.9%) | 1.00 (36.9%) |
+
+- **All three are GO.** The nominal almost never meets every limit; several
+  constraints bind together; and unlike SS2 a margin of 1 to 2σ restores
+  feasibility on every run, so there is headroom to price. The cost of a
+  safe margin is large (11 to 37%), so a method that protects only where the
+  model is unreliable has room to be cheaper.
+- **Getting there took a few iterations** (superseded runs in
+  `results/paper_a/prelim/superseded_newinst/`).
+  - First grid design (one period): either one constraint bound (1,000
+    nearly noise-free points; half a σ fixed it) or none (the EVs' load
+    offset the PV).
+  - First recommendation design: its complaint limit never bound, so it was
+    tightened from 0.06 to 0.04.
+- **Next:** choose one or two for the paper, then the networks by screen and
+  CV, FO-CP with one set per constraint and a joint radius (the P3 and SS2
+  machinery), and the baselines. The grid has the strongest link to recent
+  work and the cleanest truth; pricing has the most OR history and
+  SS2-like count noise.
+
 ## 2026-11-30: P3 dropped (JS wants a new practical instance); its 17 finished runs favour FO-CP
 
 JS prefers a third multi-constraint example that is new and practical,

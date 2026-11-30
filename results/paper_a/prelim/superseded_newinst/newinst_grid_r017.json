@@ -1,0 +1,227 @@
+{
+ "inst": "grid",
+ "run": 17,
+ "limits": {
+  "v17": 0.95,
+  "v32": 0.95,
+  "v14": 1.05,
+  "v30": 1.05
+ },
+ "rows": [
+  {
+   "margin": 0.0,
+   "status": 2,
+   "time_s": 0.024751901626586914,
+   "feasible": true,
+   "x": [
+    0.6,
+    0.6,
+    0.6,
+    1.9482502949715017,
+    2.5,
+    2.5
+   ],
+   "obj_model": 5.968950176982901,
+   "per": {
+    "v17": {
+     "h": 1.0372145119771161,
+     "clean": 1.0369735166188043,
+     "truth": 1.0365916211945236,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "v32": {
+     "h": 1.0322511387246325,
+     "clean": 1.0322869761276612,
+     "truth": 1.0323074981175948,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "v14": {
+     "h": 1.05,
+     "clean": 1.0490113553893414,
+     "truth": 1.0485792674153898,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    },
+    "v30": {
+     "h": 1.0360026071511206,
+     "clean": 1.0352705973752159,
+     "truth": 1.0352608128145164,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": true,
+   "true_revenue": 5.968950176982901
+  },
+  {
+   "margin": 0.5,
+   "status": 2,
+   "time_s": 0.05687308311462402,
+   "feasible": true,
+   "x": [
+    0.6,
+    0.6,
+    0.6,
+    1.9179823606303652,
+    2.5,
+    2.5
+   ],
+   "obj_model": 5.950789416378219,
+   "per": {
+    "v17": {
+     "h": 1.03584717758862,
+     "clean": 1.03556896247042,
+     "truth": 1.0351924167183373,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "v32": {
+     "h": 1.0319270799410578,
+     "clean": 1.031942727751061,
+     "truth": 1.0319627016974926,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "v14": {
+     "h": 1.0485000000574105,
+     "clean": 1.0476582090510724,
+     "truth": 1.047196412117289,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    },
+    "v30": {
+     "h": 1.0356824106400224,
+     "clean": 1.0349247163109145,
+     "truth": 1.0349170065474724,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": true,
+   "true_revenue": 5.9507894163782185
+  },
+  {
+   "margin": 1.0,
+   "status": 2,
+   "time_s": 0.023767948150634766,
+   "feasible": true,
+   "x": [
+    0.6,
+    0.6,
+    0.6,
+    1.887714423972304,
+    2.5,
+    2.5
+   ],
+   "obj_model": 5.932628654383382,
+   "per": {
+    "v17": {
+     "h": 1.0344798430954583,
+     "clean": 1.0341644082145212,
+     "truth": 1.0337884641327697,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "v32": {
+     "h": 1.0316030211326774,
+     "clean": 1.0315984793481097,
+     "truth": 1.0316165550732035,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "v14": {
+     "h": 1.0470000000000002,
+     "clean": 1.0462297614889196,
+     "truth": 1.0458089092600613,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    },
+    "v30": {
+     "h": 1.035362214104414,
+     "clean": 1.0345788352201373,
+     "truth": 1.0345718546228173,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": true,
+   "true_revenue": 5.932628654383382
+  },
+  {
+   "margin": 2.0,
+   "status": 2,
+   "time_s": 0.020105361938476562,
+   "feasible": true,
+   "x": [
+    0.6,
+    0.6,
+    0.6,
+    1.827178552973103,
+    2.5,
+    2.5
+   ],
+   "obj_model": 5.896307131783862,
+   "per": {
+    "v17": {
+     "h": 1.0317451742138004,
+     "clean": 1.031355299810238,
+     "truth": 1.0309661521205877,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "v32": {
+     "h": 1.0309549035407224,
+     "clean": 1.030909982568558,
+     "truth": 1.030920168990524,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "v14": {
+     "h": 1.044,
+     "clean": 1.0433461744494987,
+     "truth": 1.0430198028643796,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    },
+    "v30": {
+     "h": 1.0347218210577076,
+     "clean": 1.0338870730650584,
+     "truth": 1.0338774717348178,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": true,
+   "true_revenue": 5.896307131783861
+  }
+ ],
+ "fit_rmse": {
+  "v17": 0.000553976077318769,
+  "v32": 0.0005341270974113045,
+  "v14": 0.0005632011936063321,
+  "v30": 0.00044329168469108205
+ },
+ "time_s": 1.3538298606872559
+}

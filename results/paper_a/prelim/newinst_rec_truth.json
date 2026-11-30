@@ -1,0 +1,42 @@
+{
+ "inst": "rec",
+ "limits": {
+  "retention": 0.7,
+  "complaint": 0.06,
+  "small": 0.4
+ },
+ "sense": {
+  "retention": 1.0,
+  "complaint": -1.0,
+  "small": 1.0
+ },
+ "feasible_share_joint": 0.10015,
+ "feasible_share": {
+  "retention": 0.53335,
+  "complaint": 0.76005,
+  "small": 0.1639
+ },
+ "pct": {
+  "retention": [
+   0.5643,
+   0.6426,
+   0.7078,
+   0.7669,
+   0.8178
+  ],
+  "complaint": [
+   0.0159,
+   0.0249,
+   0.0387,
+   0.0591,
+   0.0906
+  ],
+  "small": [
+   0.2255,
+   0.2746,
+   0.32,
+   0.374,
+   0.4532
+  ]
+ }
+}

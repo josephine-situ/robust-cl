@@ -1,0 +1,193 @@
+{
+ "inst": "rec",
+ "run": 4,
+ "limits": {
+  "retention": 0.7,
+  "complaint": 0.06,
+  "small": 0.4
+ },
+ "rows": [
+  {
+   "margin": 0.0,
+   "status": 2,
+   "time_s": 0.07819509506225586,
+   "feasible": true,
+   "x": [
+    0.24737362813864588,
+    0.4163542351229197,
+    0.0,
+    0.19344442158422873,
+    0.1428277151542057,
+    0.2344354667867871
+   ],
+   "obj_model": 0.20461624678317214,
+   "per": {
+    "retention": {
+     "h": 0.6999999999999998,
+     "clean": 0.6873965949724982,
+     "truth": 0.6957424979877521,
+     "truth_ok": false,
+     "clean_ok": false,
+     "binding": true
+    },
+    "complaint": {
+     "h": 0.04370342300007713,
+     "clean": 0.04623838818491518,
+     "truth": 0.045670837545909344,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "small": {
+     "h": 0.40000000000000013,
+     "clean": 0.39847971873383864,
+     "truth": 0.39815522906820044,
+     "truth_ok": false,
+     "clean_ok": false,
+     "binding": true
+    }
+   },
+   "truth_ok": false,
+   "clean_ok": false,
+   "true_revenue": 0.2069171546124669
+  },
+  {
+   "margin": 0.5,
+   "status": 2,
+   "time_s": 0.054021358489990234,
+   "feasible": true,
+   "x": [
+    0.2328606213308532,
+    0.42558932514746706,
+    0.0,
+    0.21122426452736037,
+    0.1303257889943194,
+    0.22288912135883024
+   ],
+   "obj_model": 0.19477812180963366,
+   "per": {
+    "retention": {
+     "h": 0.7093541434669347,
+     "clean": 0.6970029500531723,
+     "truth": 0.7057510896587599,
+     "truth_ok": true,
+     "clean_ok": false,
+     "binding": true
+    },
+    "complaint": {
+     "h": 0.040971794163779496,
+     "clean": 0.04280646083701255,
+     "truth": 0.04235964203183137,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "small": {
+     "h": 0.41000000000000003,
+     "clean": 0.40840513116247223,
+     "truth": 0.407919589415503,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": false,
+   "true_revenue": 0.1967063590117121
+  },
+  {
+   "margin": 1.0,
+   "status": 2,
+   "time_s": 0.06090092658996582,
+   "feasible": true,
+   "x": [
+    0.21834761452306015,
+    0.4348244151720139,
+    0.0,
+    0.22900410747049274,
+    0.11782386283443337,
+    0.2113427759308733
+   ],
+   "obj_model": 0.18493999683609527,
+   "per": {
+    "retention": {
+     "h": 0.7187082869338696,
+     "clean": 0.7064808776113998,
+     "truth": 0.7151895829589529,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    },
+    "complaint": {
+     "h": 0.03824070759627839,
+     "clean": 0.03986871009611661,
+     "truth": 0.03933666039462066,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "small": {
+     "h": 0.42000000000000015,
+     "clean": 0.418330543591106,
+     "truth": 0.41786988451092616,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": true,
+   "true_revenue": 0.1863700849153308
+  },
+  {
+   "margin": 2.0,
+   "status": 2,
+   "time_s": 0.03638195991516113,
+   "feasible": true,
+   "x": [
+    0.18932160090747457,
+    0.4532945952211093,
+    0.0,
+    0.2645637933567557,
+    0.09282001051466032,
+    0.18825008507495955
+   ],
+   "obj_model": 0.16526374688901846,
+   "per": {
+    "retention": {
+     "h": 0.7374165738677394,
+     "clean": 0.7254366977711187,
+     "truth": 0.732426080491096,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    },
+    "complaint": {
+     "h": 0.033986271036576705,
+     "clean": 0.03431098063623492,
+     "truth": 0.03405142057187637,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": false
+    },
+    "small": {
+     "h": 0.44000000000000017,
+     "clean": 0.4381813684483734,
+     "truth": 0.4383499349459851,
+     "truth_ok": true,
+     "clean_ok": true,
+     "binding": true
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": true,
+   "true_revenue": 0.16540470795247297
+  }
+ ],
+ "fit_rmse": {
+  "retention": 0.011769229154320262,
+  "complaint": 0.002127281129166208,
+  "small": 0.003360925702475431
+ },
+ "time_s": 1.2319786548614502
+}
