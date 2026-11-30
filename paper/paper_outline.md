@@ -21,8 +21,8 @@ only, `paper.tex` untouched.
   This supersedes, for the main line, "no single lead model" (JS, the same
   day: the RC across ridge, trees and the frozen network, FO-CP across smooth
   models). **[open]** the RC's place (FO-CP's closed-form case, a supporting
-  section, or an appendix), the tree results, and the third example
-  (proposed: SS2 chemotherapy with networks, Section 6.0).
+  section, or an appendix) and the tree results. The third example is SS2
+  chemotherapy with networks (confirmed by JS 2026-11-30, Section 6.0).
 - The abstract and contributions 1–4 still describe the RC alone. Rewrite
   them for two methods.
 
@@ -485,8 +485,8 @@ injected noise.
 - **WFP (6.4), regression.** The most reused instance in constraint
   learning; OptiCL generates its palatability from a closed-form function,
   so it has an exact truth. Both methods.
-- **Third example [open] (DB, 2026-11-29: chemotherapy or another).**
-  Proposed 2026-11-29 (JS to confirm): **SS2 with networks and FO-CP**,
+- **Third example (DB, 2026-11-29: chemotherapy or another).**
+  Confirmed 2026-11-30 (JS): **SS2 with networks and FO-CP** **[to run]**,
   behind the go/no-go probe P2-net. It is the one candidate that adds what
   the reactor and WFP lack: five learned constraints at once, per-arm
   binomial noise (heteroscedastic, non-Gaussian), small n (320), a decision
@@ -498,6 +498,13 @@ injected noise.
   limits against the truth in 0.77 of runs (0.80 against the clean-label
   model), with violated limits just under their fitted value: the same
   selection effect as on the reactor, now across several constraints.
+  FO-CP for five constraints: one set per outcome with the known binomial
+  σ, one radius (c) joint over the five (max over outcomes of each draw's
+  W), a cut per violated outcome per iteration; an infeasible master means
+  the cohort is abstained. Open: how often it abstains at ε = 0.1 (a smoke
+  test on one cohort did, as did split conformal below α = 0.5), and
+  whether the certified fallback (each prescription's own level) carries
+  the example.
 - **SS2, chemotherapy (RC).** The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test

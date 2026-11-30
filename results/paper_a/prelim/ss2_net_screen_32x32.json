@@ -1,0 +1,21 @@
+{
+ "hidden": [
+  32,
+  32
+ ],
+ "ok": true,
+ "n_relu": 64,
+ "max_time": 19.622591495513916,
+ "median_time": 4.393807649612427,
+ "status": [
+  2,
+  2,
+  2,
+  2,
+  2
+ ],
+ "problem": "nominal, five networks",
+ "limit_s": 60.0,
+ "cohorts": 5,
+ "wall_s": 73.11873316764832
+}
