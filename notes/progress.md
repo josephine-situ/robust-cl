@@ -1313,6 +1313,58 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: WFP at equal feasibility: FO-CP cheapest by a hair; estimated σ makes it dearer
+
+**FO-CP over a radius grid on WFP** (s ∈ {0.5, 0.75} × radius (c), job
+31018854, on the stored θ₀ and radius; s = 1 is the base run). CV network
+(10, 5), α = 3, 100 redraws, cost % of the run's nominal objective
+(`experiments/frontier_wfp.py`).
+
+| s | clean | truth | cost |
+|---|---|---|---|
+| 0.5 | 0.88 | 0.58 | 2.0% |
+| 0.75 | 0.97 | 0.81 | 3.1% |
+| 1 | 0.99 | 0.95 | 4.2% |
+
+Cost at equal feasibility, every method's parameter read with the oracle:
+
+| level | FO-CP | margin | conformal (1- / 2-sided) | C-MICL | wrapper |
+|---|---|---|---|---|---|
+| clean 0.9 | **2.27%** | 2.28% | 2.59 / 2.56% | never | 2.49% |
+| clean 0.95 | **2.85%** | 3.09% | 3.36 / 3.51% | never | 2.92% |
+| truth 0.9 | **3.81%** | 3.86% | never | never | never (P = 50, a = 0: 0.89 at 3.13%) |
+| truth 0.95 | **4.22%** | 4.29% | never | never | never |
+
+- **On WFP FO-CP is the cheapest at every level, but only just.** It ties the
+  margin tuned in hindsight (within 0.01 to 0.25 points, cost standard errors
+  0.3 to 0.5), and the wrapper stops short of 0.9 against the truth: with 50
+  models it gets 0.89 at 3.13%, cheaper than FO-CP's 3.81% at 0.9, so a
+  wrapper with more models would probably win there too. Read with the
+  reactor (W1), the cost ranking is instance-dependent; what holds on both
+  instances is that FO-CP reaches its target with no tuning.
+- Split conformal and C-MICL never reach 0.9 against the truth on WFP.
+
+**Estimated σ (recipe step 1) on WFP** (job 31014680; `summarize_sigma_hat.py`).
+σ̂ from 5-fold out-of-fold residuals of the same network: median 0.061 against
+the true 0.05 (the residuals include the (10, 5) network's misfit), and two
+redraws (50, 91) at 0.12, where one fold's cold fit evidently landed in a poor
+minimum.
+
+| | clean | truth | cost |
+|---|---|---|---|
+| true σ | 0.99 | 0.95 | 4.22% |
+| σ̂ | 1.00 | 0.99 | 5.04% (paired +0.83 points) |
+
+- **Estimating σ makes FO-CP more conservative, not less safe**: σ̂
+  overstates σ by about 22%, so feasibility rises to 0.99 against the truth
+  and cost by 0.8 points. The comparison with conformal and C-MICL is now on
+  equal terms on this point (all size their margins from residuals), and
+  FO-CP keeps its target.
+- **CV-based σ̂ is fragile to a bad cold fit**: two of 100 estimates doubled.
+  A robust alternative (median over folds, or the in-sample residual with a
+  degrees-of-freedom correction) is worth a look before the final runs.
+- Reactor σ̂ runs still in flight (GPU loops, jobs 31014177/78).
+
 ## 2026-11-29: Reactor wrapper at 3,600 s (W1): cheapest at equal feasibility, but needs the oracle
 
 OptiCL's wrapper (P = 20 bootstrap networks, violation limit a) on F2's stored

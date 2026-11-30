@@ -591,8 +591,15 @@ chemotherapy".
   with OptiCL App. C.1's closed-form palatability function as the truth
   (constants recovered from the public data or from the authors), noise
   injected at chosen levels. Both methods.
-- **Table 3.** Same columns as Table 1.
-  **[to run; instance not built]**
+- **Table 3.** Same columns as Table 1. Instance built (truth recovered
+  exactly); CV network (10, 5), α = 3; 100 redraws. **Preliminary
+  (2026-11-30):** FO-CP at radius (c) reaches 0.99 / 0.95 (clean / truth) at
+  4.2% (0.99 against the truth at 5.0% with σ estimated). At equal
+  feasibility it is the cheapest at every level but only by a hair (ties the
+  hindsight margin; the wrapper with 50 models reaches 0.89 against the
+  truth at 3.1%); split conformal and C-MICL never reach 0.9 against the
+  truth. So the WFP message is the guarantee without tuning, as on the
+  reactor once the tuned wrapper is counted.
 
 ## 7. Discussion
 

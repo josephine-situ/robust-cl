@@ -1114,7 +1114,10 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
 3. Third example: P2-net done, GO (2026-11-29). JS confirms SS2 and its
    design; then I19 (FO-CP with five sets, joint radius (c)) and the SS2 runs.
 4. Open FO-CP items that carry over: one-sided split conformal (done
-   2026-11-29, misses the target at `x*`; progress); σ from CV
+   2026-11-29, misses the target at `x*`; progress); σ from CV (WFP done
+   2026-11-30: σ̂ 22% high, FO-CP 0.99 vs truth at +0.8 points; two fold
+   fits failed, consider a robust σ̂; reactor running); WFP frontier (done:
+   FO-CP cheapest by a hair, ties the margin);
    residuals (T2); radius (c) over-coverage (1.5×); Q5's time-limit rule,
    applied to every method from the incumbent logs.
 5. T7 and T8 (FO-CP's stopping and radius), alongside.
