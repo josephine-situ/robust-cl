@@ -1313,6 +1313,53 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: A robust σ̂: the in-sample, df-corrected residual; and a dead θ₀ on WFP
+
+**Design.** Four estimators of σ for recipe step 1, on the same labels and
+folds for every redraw: 100 per reactor arm and 99 on WFP; one WFP redraw
+was still running at the time of writing (job 31075980;
+`experiments/probe_sigma_robust.py`).
+- **pooled:** the current estimator, the pooled 5-fold out-of-fold RMSE with
+  one cold fit per fold.
+- **median:** the median over folds of each fold's RMSE.
+- **best3:** pooled, with each fold the best of 3 cold fits by training loss.
+- **df:** in-sample and degrees-of-freedom corrected on the stored θ₀,
+  `‖ȳ − ĥ‖² / (n − tr S)`, with `S = ∂ĥ(X)/∂y` the implicit derivative
+  FO-CP already computes. It needs no refits (about 15 s).
+
+Ratio to the true σ, mean (range):
+
+| | realized noise | pooled (current) | median | best3 | df |
+|---|---|---|---|---|---|
+| reactor, net | 1.00 (0.95–1.04) | 1.07 (1.02–1.13) | 1.07 (1.01–1.13) | 1.07 (1.02–1.12) | **0.99** (0.94–1.04) |
+| reactor, ODE | 1.00 (0.95–1.04) | 1.10 (1.04–1.16) | 1.10 (1.03–1.18) | 1.10 (1.05–1.16) | **1.00** (0.94–1.06) |
+| WFP | 1.00 (0.97–1.03) | 1.25 (1.15–**2.39**) | 1.21 (1.14–1.34) | 1.20 (1.15–1.24) | **1.09** median (1.03–1.35; one at 4.6) |
+
+- **The out-of-fold estimators are biased upward by 7 to 25%.** Fitting on
+  4/5 of the data adds the fit's own estimation error to the residual, and
+  on the ODE arm and WFP the network's misfit as well. **The df-corrected
+  in-sample estimator is unbiased on the reactor and 9% high on WFP**,
+  where the (10, 5) network's misfit remains. Taking the median over folds,
+  or the best of 3 fits, removes WFP's two failed folds but not the bias.
+- **WFP's failed folds were dead networks:** a cold fit whose ReLUs are all
+  inactive predicts a constant, at training loss 0.5. **So was the stored
+  θ₀ of WFP redraw 91** (tr S = 1; the df outlier at 4.6). On that redraw
+  every method embedded a constant 0.508 ≥ 0.5. Nominal and FO-CP picked
+  the cheapest diet (truth −0.09), every margin was proved infeasible, and
+  the clean-label judge was constant too. So one of WFP's 100 runs was a
+  fitting failure, not a method failure. Fix: `MLPModel.cold_fit` now
+  rejects a fit that is constant on the training rows and refits from the
+  next seed. A fit that isn't dead is accepted on the first try, so every
+  other stored fit is unchanged. Redraw 91 is being rerun through every WFP
+  stage (job 31076799), with its old files in
+  `results/paper_a/prelim/superseded_dead_theta0/`.
+- **Proposal: the df-corrected residual becomes recipe step 1, with best3
+  as the cross-check.** It is deterministic, needs no refits, uses the same
+  derivative as FO-CP's separation, and comes closest to the realized noise
+  on every instance. Since its σ̂ is near the true σ, FO-CP with it should
+  land near the true-σ runs rather than the +0.3 to +0.8 points of the
+  out-of-fold σ̂. This is not yet rerun.
+
 ## 2026-11-30: JS confirms SS2; the time-limit rule applied to every result so far
 
 **Decisions (JS).** SS2 is the third example on the proposed design (P2-net

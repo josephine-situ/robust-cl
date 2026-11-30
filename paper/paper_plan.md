@@ -1124,14 +1124,27 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
    the cluster. Then W1 in full if the pilot allows.
 2. Speed-ups: done (S1 + S2; reactor loop about 3 minutes median on 6
    cores). S3 and S4 not needed.
-3. Third example: P2-net done, GO (2026-11-29). JS confirms SS2 and its
-   design; then I19 (FO-CP with five sets, joint radius (c)) and the SS2 runs.
+3. Third example: P2-net done, GO (2026-11-29); JS confirmed SS2
+   (2026-11-30). I19 built (`probe_ss2.py`: five sets with the known
+   binomial σ, joint radius (c) over the cohort's sampled slice, nominal and
+   margins on the same θ₀); model choice (screen + CV per outcome, jobs
+   31075956/57) and a 5-cohort pilot at s ∈ {1, 0.5, 0.25} (job 31076080)
+   queued. A local smoke test abstained at s = 1 (every outcome violated by
+   2 to 4 median σ after one round of cuts; a margin of 1.5 median σ was
+   already infeasible on that cohort), so the certified fallback (largest
+   radius scale per cohort, its own ε̂) may carry SS2. Then conformal,
+   C-MICL and the wrapper per outcome.
 4. Open FO-CP items that carry over: one-sided split conformal (done
    2026-11-29, misses the target at `x*`; progress); σ from CV (WFP done
    2026-11-30: σ̂ 22% high, FO-CP 0.99 vs truth at +0.8 points; two fold
    fits failed, consider a robust σ̂; reactor done 2026-11-30: σ̂ 7 to 10%
    high, FO-CP 0.98 / 1.00 vs truth at +0.3 / +0.65 points on net / ode, no
-   wild estimates; σ̂ becomes the as-prescribed headline); WFP frontier (done:
+   wild estimates; σ̂ becomes the as-prescribed headline; robust σ̂
+   compared 2026-11-30: the in-sample df-corrected residual
+   `‖ȳ − ĥ‖²/(n − tr S)` is unbiased on the reactor and 9% high on WFP
+   against 7 to 25% for out-of-fold estimators, proposed as step 1; WFP
+   redraw 91's θ₀ was a dead fit, now guarded in `cold_fit` and rerun, job
+   31076799); WFP frontier (done:
    FO-CP cheapest by a hair, ties the margin);
    residuals (T2); radius (c) over-coverage (1.5×); Q5's time-limit rule (settled and applied 2026-11-30),
    applied to every method from the incumbent logs.

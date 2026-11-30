@@ -190,15 +190,33 @@ class MLPModel:
                 a = torch.relu(z)
         return k
 
-    def cold_fit(self, ybar, seed):
-        """sklearn's fit (probe_rc_ridge's settings), polished to GTOL: theta0."""
+    def cold_fit(self, ybar, seed, tries=5):
+        """sklearn's fit (probe_rc_ridge's settings), polished to GTOL: theta0.
+
+        Dead-fit guard (2026-11-30): a fit that is constant on every training row
+        (all hidden units dead; WFP redraw 91's theta0, 2 of 500 sigma-hat fold
+        fits) is rejected and refit from the next seed (seed + 7919 j), up to
+        `tries` seeds; info["dead_retries"] counts the rejections. A fit that is
+        not dead is accepted on the first try exactly as before, so every stored
+        fit is unchanged."""
         from sklearn.neural_network import MLPRegressor
-        net = MLPRegressor(hidden_layer_sizes=self.hidden, activation="relu",
-                           solver="lbfgs", alpha=self.alpha, max_iter=2000,
-                           random_state=seed)
-        net.fit(self.U, (ybar - self.mu) / self.sd)
-        theta = self.pack(net.coefs_, [b.ravel() for b in net.intercepts_])
-        return self.train(ybar, theta)
+        for j in range(tries):
+            net = MLPRegressor(hidden_layer_sizes=self.hidden, activation="relu",
+                               solver="lbfgs", alpha=self.alpha, max_iter=2000,
+                               random_state=seed + 7919 * j)
+            net.fit(self.U, (ybar - self.mu) / self.sd)
+            theta = self.pack(net.coefs_, [b.ravel() for b in net.intercepts_])
+            theta, info = self.train(ybar, theta)
+            pred = self.predict_scaled(theta)
+            if np.ptp(pred) > 1e-6 * self.sd:
+                break
+        info["dead_retries"] = j
+        return theta, info
+
+    def predict_scaled(self, theta):
+        """h on the training rows."""
+        with torch.no_grad():
+            return self.pred_t(self.U_t, torch.tensor(theta)).numpy()
 
     def gurobi_out(self, m, u, theta):
         """h(x) for the embedded network, as a linear expression in the MIP."""

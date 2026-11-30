@@ -401,6 +401,174 @@ def stage_run(args):
 
 
 # --------------------------------------------------------------------------
+# Baselines on the same labels: split conformal and C-MICL per outcome, the wrapper
+# --------------------------------------------------------------------------
+def _stored(s, r, suffix=""):
+    """The run's chosen models, labels and stored fits (stage run writes them)."""
+    fpath = os.path.join(OUT_DIR, f"ss2_fits_r{r:03d}{suffix}.npz")
+    if not os.path.exists(fpath):
+        raise SystemExit(f"{fpath} missing: run --stage run first (fits are never refit)")
+    ch = {t: chosen(t) for t in TOX}
+    ys = {t: s.labels(r, t) for t in TOX}
+    models = {t: s.model(t, ys[t], *ch[t]) for t in TOX}
+    z = np.load(fpath)
+    th0 = {t: z[f"theta0_{t}"] for t in TOX}
+    thc = {t: z[f"clean_{t}"] for t in TOX}
+
+    def judge(xx):
+        out = {"x": xx.tolist(), "outcomes": {}}
+        for t in TOX:
+            out["outcomes"][t] = {"h": float(models[t].predict(xx[None], th0[t])[0]),
+                                  "clean": float(models[t].predict(xx[None], thc[t])[0]),
+                                  "truth": float(s.truth(t, xx)[0])}
+        out["truth_ok"] = all(out["outcomes"][t]["truth"] <= s.b[t] for t in TOX)
+        out["clean_ok"] = all(out["outcomes"][t]["clean"] <= s.b[t] + 1e-9 for t in TOX)
+        return out
+    return ch, ys, models, th0, thc, judge
+
+
+def stage_base(args):
+    """Split conformal and C-MICL per outcome (the same alpha on every outcome; the
+    frontier reads it with the oracle), each on h80 = the outcome's chosen network
+    fitted cold on a random 80% of the training arms, calibrated on the other 20%
+    (the reactor's split, Ovalle et al.'s cmicl.py); C-MICL's width net u on h80's
+    in-sample |residuals| (probe_focp.width_net). Scores: two-sided |y - h80|
+    (conformal2) and |y - h80| / u (cmicl2), as published, and one-sided h80 - y
+    style signed scores (conformal1, cmicl1; probe_focp.one_sided_scores; the
+    upper-limit constraint's direction is the label above the fit, so the scores
+    are y - h80 here). Constraints h80_k + q_k <= b_k, or h80_k + q_k u_k <= b_k
+    and u_k >= 0. Fits stored (ss2_fitsbase_r*.npz)."""
+    import torch
+    from probe_focp import width_net
+    from probe_rc_ridge import CAL_FRAC, CONF_ALPHAS
+    from src.methods.cmicl import conformal_quantile
+    torch.set_num_threads(args.threads)
+    s = SS2()
+    r = args.run
+    ch, ys, models, th0, thc, judge = _stored(s, r, args.suffix)
+    path = os.path.join(OUT_DIR, f"ss2_base_r{r:03d}{args.suffix}.json")
+    rec = json.load(open(path)) if os.path.exists(path) else {"run": r, "rows": []}
+    perm = np.random.default_rng([args.seed, r, 5]).permutation(s.n)
+    n_cal = int(round(CAL_FRAC * s.n))
+    cal, tr = np.sort(perm[:n_cal]), np.sort(perm[n_cal:])
+    bpath = os.path.join(OUT_DIR, f"ss2_fitsbase_r{r:03d}{args.suffix}.npz")
+    store = dict(np.load(bpath)) if os.path.exists(bpath) else {}
+    hm, um, th_h, th_u, sc = {}, {}, {}, {}, {}
+    for t in TOX:
+        y = ys[t]
+        hm[t] = MLPModel(s.X[tr], s.lb, s.ub_s, y[tr], alpha=ch[t][1], hidden=ch[t][0])
+        if f"h_{t}" not in store:
+            store[f"h_{t}"] = hm[t].cold_fit(y[tr], seed=r)[0]
+        th_h[t] = store[f"h_{t}"]
+        resid = np.abs(y[tr] - hm[t].predict(s.X[tr], th_h[t]))
+        um[t], th_u[t] = width_net(s.X[tr], resid, s.lb, s.ub_s, seed=r)
+        if f"u_{t}" in store:          # the stored width net wins (refits differ across nodes)
+            th_u[t] = store[f"u_{t}"]
+        store[f"u_{t}"] = th_u[t]
+        h_cal, u_cal = hm[t].predict(s.X[cal], th_h[t]), um[t].predict(s.X[cal], th_u[t])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            r2 = np.abs(y[cal] - h_cal) / u_cal
+            r1 = (y[cal] - h_cal) / u_cal
+        sc[t] = {"conformal2": np.abs(y[cal] - h_cal), "conformal1": y[cal] - h_cal,
+                 "cmicl2": np.where(np.isnan(r2) | (u_cal <= 0), np.inf, r2),
+                 "cmicl1": np.where(np.isnan(r1) | (u_cal <= 0), np.inf, r1)}
+    np.savez(bpath, **store)
+    rec.update(n_cal=n_cal, n_train=int(len(tr)))
+    done = {(row["kind"], row["param"]) for row in rec["rows"]}
+    for a in CONF_ALPHAS:
+        for kind in ("conformal2", "conformal1", "cmicl2", "cmicl1"):
+            if (kind, a) in done:
+                continue
+            q = {t: float(conformal_quantile(sc[t][kind], a)) for t in TOX}
+            row = {"kind": kind, "param": a, "q": q}
+            if not all(np.isfinite(v) for v in q.values()):
+                row.update(status=-1, time_s=0.0, prescribed=False, obj=None)
+            else:
+                m, x, u = s.master(r)
+                for t in TOX:
+                    he = hm[t].gurobi_out(m, u, th_h[t])
+                    if kind.startswith("conformal"):
+                        m.addConstr(he + q[t] <= s.b[t])
+                    else:
+                        ue = um[t].gurobi_out(m, u, th_u[t])
+                        m.addConstr(he + q[t] * ue <= s.b[t])
+                        m.addConstr(ue >= 0.0)
+                res = s.solve(m, x)
+                row.update(status=res["status"], time_s=res["time_s"], prescribed=res["x"] is not None,
+                           obj=res.get("obj"), mip_gap=res.get("mip_gap"))
+                if res["x"] is not None:
+                    row.update(judge(res["x"]))
+            rec["rows"].append(row)
+            _save(os.path.basename(path), rec)
+    rec["done"] = True
+    _save(os.path.basename(path), rec)
+    print(f"ss2 base r{r}: {len(rec['rows'])} rows", flush=True)
+
+
+def stage_wrapper(args):
+    """OptiCL's wrapper per outcome: P bootstrap networks of the outcome's chosen
+    class (cold fits on half samples with replacement, Maragno et al. 4.4.1), at
+    least ceil((1 - a) P) of each outcome's P models below b_k (indicators; a plain
+    conjunction at a = 0); a in --wrap-alphas, limit --time-limit, every incumbent
+    logged. Bootstrap fits stored (ss2_wrapfits_r*.npz)."""
+    import torch
+    from gurobipy import GRB
+    from probe_focp import WRAP_FRAC, _incumbent_log
+    torch.set_num_threads(args.threads)
+    s = SS2()
+    r = args.run
+    ch, ys, models, th0, thc, judge = _stored(s, r, args.suffix)
+    P = args.wrap_p
+    tl = float(args.time_limit)
+    path = os.path.join(OUT_DIR, f"ss2_wrap_r{r:03d}{args.suffix}_P{P}_tl{tl:g}.json")
+    rec = json.load(open(path)) if os.path.exists(path) else {"run": r, "P": P, "time_limit": tl, "rows": []}
+    bpath = os.path.join(OUT_DIR, f"ss2_wrapfits_r{r:03d}{args.suffix}.npz")
+    store = dict(np.load(bpath)) if os.path.exists(bpath) else {}
+    bms = {}
+    for t in TOX:
+        bms[t] = []
+        for p in range(P):
+            ix = np.random.default_rng([args.seed, r, 3, TOX.index(t), p]).choice(s.n, int(round(WRAP_FRAC * s.n)),
+                                                                                replace=True)
+            bm = MLPModel(s.X[ix], s.lb, s.ub_s, ys[t][ix], alpha=ch[t][1], hidden=ch[t][0])
+            key = f"{t}_{p}"
+            if key not in store:
+                store[key] = bm.cold_fit(ys[t][ix], seed=1000 * r + p)[0]
+            bms[t].append((bm, store[key]))
+        np.savez(bpath, **store)
+    done = {row["param"] for row in rec["rows"]}
+    for a in args.wrap_alphas:
+        if a in done:
+            continue
+        need = int(np.ceil((1 - a) * P - 1e-9))
+        m, x, u = s.master(r, limit=tl)
+        for t in TOX:
+            if need == P:
+                for bm, th in bms[t]:
+                    m.addConstr(bm.gurobi_out(m, u, th) <= s.b[t])
+            else:
+                zv = m.addVars(P, vtype=GRB.BINARY)
+                for p, (bm, th) in enumerate(bms[t]):
+                    m.addConstr((zv[p] == 1) >> (bm.gurobi_out(m, u, th) <= s.b[t]))
+                m.addConstr(zv.sum() >= need)
+        cb, log = _incumbent_log(m)
+        t0 = time.time()
+        m.optimize(cb)
+        row = {"kind": "wrapper", "param": a, "need": need, "status": int(m.Status), "time_s": time.time() - t0,
+               "prescribed": m.SolCount > 0, "obj": float(m.ObjVal) if m.SolCount > 0 else None,
+               "bound": float(m.ObjBound) if m.SolCount > 0 else None,
+               "mip_gap": float(m.MIPGap) if m.SolCount > 0 else None, "incumbents": log}
+        if m.SolCount > 0:
+            row.update(judge(np.array([v.X for v in x])))
+        rec["rows"].append(row)
+        _save(os.path.basename(path), rec)
+        print(f"ss2 wrapper r{r} P{P} a={a}: status {row['status']} truth_ok {row.get('truth_ok')} "
+              f"({row['time_s']:.0f}s)", flush=True)
+    rec["done"] = True
+    _save(os.path.basename(path), rec)
+
+
+# --------------------------------------------------------------------------
 # Summary
 # --------------------------------------------------------------------------
 def stage_summary(args):
@@ -416,6 +584,13 @@ def stage_summary(args):
     by = {}
     for x in recs:
         rows = {(row["kind"], row["param"]): row for row in x["rows"]}
+        extra = glob.glob(os.path.join(OUT_DIR, f"ss2_base_r{x['run']:03d}{args.suffix}.json"))
+        extra += glob.glob(os.path.join(OUT_DIR, f"ss2_wrap_r{x['run']:03d}{args.suffix}_P*_tl*.json"))
+        for q in extra:
+            e = json.load(open(q))
+            tag = f"wrapper P{e['P']} {e['time_limit']:g}s" if "P" in e else None
+            for row in e["rows"]:
+                rows[(tag or row["kind"], row["param"])] = row
         nom = rows.get(("nominal", 0.0))
         for key, row in rows.items():
             d = by.setdefault(key, {"n": 0, "presc": [], "truth": [], "clean": [], "loss": [], "time": []})
@@ -427,7 +602,9 @@ def stage_summary(args):
                 d["clean"].append(row["clean_ok"])
                 if nom and nom["prescribed"]:
                     d["loss"].append(row["obj"] - nom["obj"])
-    print("method param | runs | prescribed | joint truth | joint clean | objective - nominal | time median")
+    # the objective is minimized and equals minus the predicted survival (months), so
+    # "objective - nominal" is the predicted survival given up against the nominal
+    print("method param | runs | prescribed | joint truth | joint clean | survival lost vs nominal (months) | time median")
     for key in sorted(by, key=lambda k: (k[0], k[1])):
         d = by[key]
         print(f"{key[0]:8s} {key[1]:5g} | {d['n']:3d} | {np.mean(d['presc']):.2f} | "
@@ -442,13 +619,13 @@ def stage_summary(args):
     # the certified fallback (plan, "Infeasibility on chemotherapy", layer 2) on the grid:
     # per run, the largest s at which FO-CP prescribes, and its level eps_hat = P(W > s R)
     # from the run's own joint draws W_i = max_k W_ik
-    print("run | largest s prescribed | eps_hat at it | truth_ok | clean_ok")
+    print("run | largest s certified (prescribed and converged) | eps_hat at it | truth_ok | clean_ok")
     for x in recs:
         rad = x.get("radius", {})
         if "R" not in rad:
             continue
         Wj = np.max(np.array([rad["W"][t] for t in TOX]), axis=0)
-        fo = sorted([row for row in x["rows"] if row["kind"] == "focp" and row["prescribed"]],
+        fo = sorted([row for row in x["rows"] if row["kind"] == "focp" and row["prescribed"] and row.get("converged")],
                     key=lambda row: -row["param"])
         if fo:
             top = fo[0]
@@ -460,7 +637,7 @@ def stage_summary(args):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["screen", "cv", "run", "summary"], required=True)
+    ap.add_argument("--stage", choices=["screen", "cv", "run", "base", "wrapper", "summary"], required=True)
     ap.add_argument("--arch", default="10x5")
     ap.add_argument("--outcome", choices=TOX, default=None)
     ap.add_argument("--run", type=int, default=0)
@@ -474,5 +651,9 @@ if __name__ == "__main__":
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--suffix", default="")
+    ap.add_argument("--wrap-p", type=int, default=20)
+    ap.add_argument("--wrap-alphas", type=float, nargs="*", default=[0.0, 0.1, 0.2])
+    ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
     args = ap.parse_args()
-    {"screen": stage_screen, "cv": stage_cv, "run": stage_run, "summary": stage_summary}[args.stage](args)
+    {"screen": stage_screen, "cv": stage_cv, "run": stage_run, "base": stage_base, "wrapper": stage_wrapper,
+     "summary": stage_summary}[args.stage](args)
