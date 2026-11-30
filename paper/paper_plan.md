@@ -1145,7 +1145,16 @@ the reactor, WFP with FO-CP and the baselines except the wrapper.
    2 to 4 median σ after one round of cuts; a margin of 1.5 median σ was
    already infeasible on that cohort), so the certified fallback (largest
    radius scale per cohort, its own ε̂) may carry SS2. Then conformal,
-   C-MICL and the wrapper per outcome.
+   C-MICL and the wrapper per outcome. Redesigned 2026-11-30 (JS): one fit
+   per redraw for all 96 cohorts, union radius, θ₀ polished (fix A; reactor
+   paired check passed, jobs 31089947/31085480), labels boxed in [0, 1].
+   Union radius still 8.9 / 14.6 on redraws 0 / 1, so SS2 runs the
+   certified fallback (job 31094168, redraw 0, cohorts 0 to 11).
+3b. P3 (JS asked for a second multi-constraint, non-chemotherapy problem):
+   the reactor with benzene ≥ 50, ethane ≤ 0.055 and H2 recovery ≥ 0.62,
+   exact ODE truth (`probe_p3multi.py`). GO (job 31094467): nominal joint
+   truth feasibility 0.10, margins of 1 / 2 σ give 0.70 / 1.00 at +7 /
+   +22%. Next: FO-CP with three sets and a joint radius, and the baselines.
 4. Open FO-CP items that carry over: one-sided split conformal (done
    2026-11-29, misses the target at `x*`; progress); σ from CV (WFP done
    2026-11-30: σ̂ 22% high, FO-CP 0.99 vs truth at +0.8 points; two fold

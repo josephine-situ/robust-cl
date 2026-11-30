@@ -1313,6 +1313,81 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: SS2 redesigned, saddle fix A passes on the reactor, and a multi-constraint reactor instance (P3) says GO
+
+**Decisions (JS).**
+- SS2 follows the protocol: per noise redraw, one set of fits prescribes
+  for all 96 cohorts, with standard errors computed by redraw.
+- The main radius is taken over the union of the cohorts' slices, with each
+  cohort's own radius beside it.
+- Saddle fix A: θ₀ is polished to a local minimum (`probe_focp.polish`).
+- SS2 uses the certified fallback (below), and relabelings stay in [0, 1].
+- JS also asked for a second multi-constraint problem that is not
+  chemotherapy: P3, below.
+
+**Fix A on the reactor** (paired with the s = 1 frontier runs, 20 redraws
+per arm, jobs 31089947/31085480, GPU; `compare_f2_fast.py --new _pol_gpu`).
+- Polishing barely moves θ₀ (training loss in the fourth digit; damping
+  stays at 0.01 to 0.1 × tr/p).
+- Radius (c) drops by about 9% (net 4.21 → 3.86; ODE 4.44 → 4.04), and cost
+  by 0.4 to 0.5 points (sd 0.7 to 0.9).
+- Feasibility is unchanged: clean 1.00 / 1.00; truth 1.00 → 0.95 on net and
+  0.95 → 1.00 on ODE; the verdicts agree in 19 of 20 runs per arm.
+- So the fix is safe where θ₀ was already near a minimum, and slightly less
+  conservative.
+
+**SS2 under the new design** (job 31091705; 200 draws, 59,520 slice points).
+
+| redraw | R over the union (Bonferroni) | worst outcome | per-cohort R |
+|---|---|---|---|
+| 0 | 8.9 (9.8) | blood (32, 32), 8.7 | 5.4 to 6.9 |
+| 1 | 14.6 (17.7) | constitutional (5), 14.3 | 7.0 to 11.4 |
+
+- The union over 96 cohorts roughly doubles each outcome's typical
+  per-cohort W, and the joint radius is still far above the reactor's 4.
+- A one-round check at R ≈ 14 (before the [0, 1] box) pushed every
+  outcome's worst prediction over its limit by 0.3 to 0.9.
+- So SS2 at ε = 0.1, joint over five outcomes, has no room for a
+  label-noise guarantee on most cohorts. This is the "Infeasibility on
+  chemotherapy" situation the plan anticipated (C-MICL prescribed for 6%
+  of cohorts on the real data).
+- **Certified fallback** (plan, layer 2), running on redraw 0, cohorts 0 to
+  11 (job 31094168). Per cohort, FO-CP descends a ladder of radii, starting
+  at the cohort's own radius (ε = 0.1) and continuing at 4, 3, 2, 1.5, 1 and
+  0.5. It stops at the first radius where it converges and prescribes, and
+  reports that rung's level ε̂(r) = P(W_c > r) from the stored draws. With
+  polished θ₀ and the [0, 1] box, cohort 11's first round at its own radius
+  (5.8) violates by only 0.02 to 0.06.
+
+**P3: the reactor with three learned constraints** (`probe_p3multi.py`;
+data job 31094286, nominal job 31094467).
+- **Constraints**, all from the same ODE integration (exact truth): benzene
+  ≥ 50 g/h (SS1's floor), ethane slip ≤ 0.055 mmol/h (a by-product cap) and
+  H2 recovered through the membrane ≥ 0.62.
+- **Where the limits sit:** at the medians of the benzene-feasible part of
+  the domain, so 40% of that part stays feasible. Benzene and ethane
+  correlate at 0.85 across the training designs, so the cap trades off
+  directly against the floor.
+- **Noise:** Gaussian at SS1's noise-to-spread ratio (σ = 2, 0.0029,
+  0.023). One (32, 32) network per output (α = 1), on SS1's 1,000 designs
+  and Ovalle et al.'s cost vectors; 20 runs.
+
+| margin (× σ, every constraint) | feasible | joint truth | joint clean | benzene / ethane / H2 truth | cost |
+|---|---|---|---|---|---|
+| 0 (nominal) | 20/20 | 0.10 | 0.15 | 0.15 / 0.95 / 0.65 | 0 |
+| 1 | 20/20 | 0.70 | 0.90 | 0.70 / 1.00 / 0.95 | +7.2% |
+| 2 | 20/20 | 1.00 | 1.00 | all 1.00 | +22.0% |
+
+- **GO.** The nominal fails jointly in 90% of runs, and two constraints
+  bind in half of them (benzene with H2 recovery, or with ethane).
+- Unlike SS2, there is headroom: every margin up to 2σ stays feasible on
+  every run.
+- The selection effect is stronger than on SS1 alone (benzene truth 0.15),
+  because the extra constraints push the optimizer to where the benzene
+  network is optimistic.
+- Next: FO-CP with three sets and a joint radius on P3, on the reactor's
+  machinery, plus the margin, conformal, C-MICL and wrapper baselines.
+
 ## 2026-11-30: SS2 pilot (partial): radius (c) inflates because some θ₀ are saddles
 
 **Design.** I19's FO-CP on five SS2 cohorts (job 31077338; cohorts 0, 2
