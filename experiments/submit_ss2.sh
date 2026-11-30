@@ -19,7 +19,8 @@
 #   Per (redraw K, cohort = array index): FO-CP at R_union and R_cohort, nominal, margins,
 #   conformal, C-MICL, wrapper; resumable:
 #   STAGE=run K=0 sbatch --array=0-95 -J ss2-run --dependency=afterok:<fit> experiments/submit_ss2.sh
-#   (S="1 0.5" adds radius scales)
+#   (S="1 0.5" radius scales of R_union and R_cohort, S="" none; FB="4 3 2 1.5 1 0.5" the
+#   certified-fallback ladder below the cohort's own radius; TL the wrapper's limit, s)
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
 mkdir -p logs
@@ -39,5 +40,5 @@ case "${STAGE:?set STAGE=screen|cv|fit|run}" in
   fit)    export FOCP_WORKERS="${SLURM_CPUS_PER_TASK:-6}"
           python experiments/probe_ss2.py --stage fit --redraw "$T" ;;
   run)    export FOCP_WORKERS="${SLURM_CPUS_PER_TASK:-6}"
-          python experiments/probe_ss2.py --stage run --redraw "${K:?set K=redraw}" --cohort "$T" --scales ${S:-1} ;;
+          python experiments/probe_ss2.py --stage run --redraw "${K:?set K=redraw}" --cohort "$T"               --scales ${S-1} ${FB:+--fallback $FB} --time-limit "${TL:-3600}" ;;
 esac

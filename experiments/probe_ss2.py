@@ -504,6 +504,36 @@ def stage_run(args):
         if ("focp_cohort", sc) not in done:
             focp("focp_cohort", meta["R_cohort"][c], sc)
 
+    # Certified fallback (plan, "Infeasibility on chemotherapy", layer 2; JS 2026-11-30):
+    # a descending ladder of radii r, starting at the cohort's own radius (c) (eps =
+    # args.eps) and continuing down --fallback; stop at the first r where FO-CP
+    # converges and prescribes. Each rung carries its own level eps_hat(r) = P(W_c > r)
+    # from the redraw's stored draws (W_c = max over outcomes on cohort c's slice).
+    if args.fallback:
+        zW = np.load(P["W"])
+        Wc = np.max([zW[t][:, c] for t in TOX], axis=0)
+        ladder = [meta["R_cohort"][c]] + [r for r in sorted(args.fallback, reverse=True) if r < meta["R_cohort"][c]]
+        rec["fallback_ladder"] = ladder
+        for r in ladder:
+            key = ("focp_fb", round(r, 6))
+            if key not in done:
+                focp("focp_fb", 1.0, round(r, 6))
+                row = rec["rows"][-1]
+                row["eps_hat"] = float(np.mean(Wc > r))
+                save()
+            row = next(x for x in rec["rows"] if (x["kind"], x["param"]) == key)
+            if row["prescribed"] and row.get("converged"):
+                rec["certified"] = {"r": r, "eps_hat": row["eps_hat"], "truth_ok": row.get("truth_ok"),
+                                    "clean_ok": row.get("clean_ok"), "obj": row.get("obj")}
+                break
+        else:
+            rec["certified"] = None
+        save()
+
+    if args.skip_baselines:
+        rec["done"] = True
+        save()
+        return
     # split conformal and C-MICL per outcome, on the redraw's h80 and u
     zb = np.load(P["base"])
     cal, tr = zb["cal"], zb["tr"]
@@ -616,6 +646,19 @@ def stage_summary(args):
             g.setdefault(kk, []).append(v)
         means = [np.mean(v) for v in g.values()]
         return float(np.std(means, ddof=1) / np.sqrt(len(means)))
+    cert = [x for x in recs if "certified" in x]
+    if cert:
+        got = [x["certified"] for x in cert if x["certified"]]
+        print(f"certified fallback: {len(got)} of {len(cert)} cohorts certified at some radius; "
+              f"radius median {np.median([g['r'] for g in got]) if got else float('nan'):.2f}, "
+              f"eps_hat median {np.median([g['eps_hat'] for g in got]) if got else float('nan'):.2f} "
+              f"(quartiles {np.percentile([g['eps_hat'] for g in got], [25, 75]).round(2).tolist() if got else []}); "
+              f"truth-feasible {np.mean([bool(g['truth_ok']) for g in got]) if got else float('nan'):.2f}, "
+              f"clean {np.mean([bool(g['clean_ok']) for g in got]) if got else float('nan'):.2f}")
+        for x in cert:
+            g = x["certified"]
+            print(f"  k{x['redraw']} c{x['cohort']}: " + (f"r {g['r']:.2f}, eps_hat {g['eps_hat']:.2f}, truth_ok {g['truth_ok']}"
+                                                         if g else "none (abstained at every rung)"))
     print("method param | runs | prescribed | joint truth (se by redraw) | joint clean | survival lost (months) | "
           "optimal or proved infeasible | time median")
     for key in sorted(by, key=lambda kk: (kk[0], kk[1])):
@@ -644,6 +687,9 @@ if __name__ == "__main__":
     ap.add_argument("--lam-rel", type=float, default=None)
     ap.add_argument("--max-iter", type=int, default=20)
     ap.add_argument("--scales", type=float, nargs="*", default=[1.0], help="run: FO-CP radius scales")
+    ap.add_argument("--fallback", type=float, nargs="*", default=[],
+                    help="run: certified-fallback ladder of radii below the cohort's own (e.g. 4 3 2 1.5 1 0.5)")
+    ap.add_argument("--skip-baselines", action="store_true", help="run: FO-CP rows only")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--threads", type=int, default=1)

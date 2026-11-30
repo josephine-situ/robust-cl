@@ -348,11 +348,12 @@ class Sensitivity:
 # eigenvector (steps d in POLISH_STEPS, both signs), keeping the lowest loss.
 # FOCP_POLISH=1 applies it to the reactor's theta0 (fits_*_pol.npz, tags _pol).
 POLISH = os.environ.get("FOCP_POLISH", "0") == "1"
-POLISH_OPTS = {"maxiter": 100000, "maxfun": 200000, "ftol": 1e-16, "gtol": 1e-12}
-POLISH_STEPS = (1e-2, 1e-1, 1.0)
+POLISH_OPTS = {"maxiter": 20000, "maxfun": 40000, "ftol": 1e-14, "gtol": 1e-10}
+POLISH_STEPS = (1e-1, 1.0)
+POLISH_LAM = 0.1          # escape only if the damping 2|lambda_min| / (tr H / p) stays above this
 
 
-def polish(model, y, theta, rounds=2):
+def polish(model, y, theta, rounds=1):
     """theta0 -> a local minimum of model.loss_t on labels y (see above)."""
     y_t = torch.tensor(y)
 
@@ -367,7 +368,7 @@ def polish(model, y, theta, rounds=2):
     best = minimize(fg, theta, jac=True, method="L-BFGS-B", options=POLISH_OPTS)
     for _ in range(rounds):
         sv = Sensitivity(model, best.x, y)
-        if sv.w.min() >= -1e-6 * sv.trace_p:
+        if sv.auto_lam_rel() <= POLISH_LAM:
             break
         q, cand = sv.Q[:, 0], best
         for d in POLISH_STEPS:
