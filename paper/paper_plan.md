@@ -1140,8 +1140,12 @@ Status 2026-12-01 (overnight): built as `probe_multi.py` (+ `submit_multi.sh`).
 GRID DONE (progress 2026-12-01): FO-CP as prescribed (gap-aware radius)
 1.00 joint truth at 6.7%, the cheapest method at its nominal level; at equal
 feasibility it ties the margin, and the wrapper is cheapest at 0.9.
-PRICING running (job 31147208): FO-CP's masters time out as cuts accumulate
-(41 of 100 had no incumbent at 300 s on the partial look).
+PRICING DONE except the wrapper (progress 2026-12-01): FO-CP at 0.75 x R_gap
+prescribes on only 59 of 100 because its masters time out as cut networks
+accumulate (no abstentions; 0.97 truth when it prescribes); only the margin
+and conformal pass the time-limit rule. For JS: a one-SE model choice
+(pilot running, jobs 31172298/31172299, `--rule 1se`), a longer master
+limit, or dropping slack cuts.
 Tasks, in order, for each of the grid and pricing:
 1. Model choice per learned output: nominal MIO screen + 5-fold CV over
    architectures and α on a pilot draw (as `probe_ss2.py` stages screen/cv;

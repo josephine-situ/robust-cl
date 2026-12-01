@@ -523,6 +523,10 @@ injected noise.
   s ∈ {0.5, 0.75, 1} × R, margins, split conformal and C-MICL per output,
   the wrapper (P = 20 over a, P = 50 at a = 0); 100 redraws; the
   equal-feasibility frontier and the time-limit rule.
+  **Grid (2026-12-01):** FO-CP as prescribed (gap-aware radius) 1.00
+  joint truth at 6.7%, cheapest at its nominal level, cheapest at 0.95 at
+  equal feasibility. **Pricing:** FO-CP's masters time out (prescribes on
+  59%); only the margin and conformal pass the time rule; fix pending.
 - **SS2, chemotherapy (RC).** The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test
