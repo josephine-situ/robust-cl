@@ -1313,6 +1313,47 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-11-30: SS2's certified fallback certifies every cohort, but only at levels near 1
+
+**Design** (job 31094168; redraw 0, cohorts 0 to 11, the redesigned SS2 of
+the entry below: one polished fit per redraw, labels boxed in [0, 1]). Per
+cohort, FO-CP descends a ladder of radii: the cohort's own radius (c) at
+ε = 0.1 (5.7 to 6.9), then 4, 3, 2, 1.5, 1 and 0.5. It stops at the first
+radius where the loop converges and prescribes. That rung's level is
+ε̂(r) = P(W_c > r), read from the redraw's 200 stored draws of W_c (W_c is
+the worst whitened retrained change over the cohort's slice, max over the
+five outcomes).
+
+**Results.**
+
+| | cohorts | joint truth | joint clean | survival given up vs nominal |
+|---|---|---|---|---|
+| FO-CP at the cohort's own radius (ε = 0.1) | 0 of 12 prescribe | | | |
+| FO-CP at r = 4 (ε̂ 0.54 to 0.73) | 0 of 12 | | | |
+| certified fallback (first rung that prescribes) | 12 of 12 | 1.00 | 0.92 | 0.83 months |
+| nominal | 12 of 12 | 0.92 | 1.00 | 0 |
+| margin 0.25 / 0.5 / 1 median σ | 12 / 12 / 10 | 1.00 / 1.00 / 0.90 | 1.00 / 0.83 / 1.00 | 0.13 / 0.49 / 1.27 |
+| wrapper, P = 20, a = 0.2 / 0.1 / 0 | 12 / 12 / 10 | 1.00 | 1.00 | 0.11 / 0.28 / 1.05 |
+| split conformal, one-sided, α = 0.5 / 0.3 / 0.2 | 12 / 12 / 7 | 0.92 / 0.83 / 0.86 | | 0.04 / 0.77 / 1.22 |
+| C-MICL (either side, any α) | 0 of 12 | | | |
+
+- **The fallback certifies at r = 1 to 3, where ε̂ = 0.96 to 1.00.** The
+  first rung that prescribes is r = 1 (2 cohorts), 1.5 (1), 2 (5) or 3 (4).
+  A typical noise draw has W_c ≈ 4.5 (median; 1st percentile 2.5 to 3.0), so
+  nearly every draw leaves these balls. The certificate's probability
+  statement is vacuous on every cohort.
+- **The nominal was already truth-feasible on 11 of 12 cohorts** (cohort 10
+  violates GI). On this redraw SS2 has little selection effect to correct,
+  and a 0.25σ margin or the wrapper at a = 0.2 reaches 1.00 at a sixth of
+  the fallback's cost.
+- **So SS2, joint over five outcomes at ε = 0.1, is the "no room for a
+  label-noise guarantee" case.** FO-CP abstains at every meaningful level,
+  and that abstention is the honest output; the fallback adds a decision
+  but no usable guarantee. That supports moving the third example to the
+  grid and pricing. SS2 can stay in the paper as the abstention example, or
+  be dropped (JS's call). We spend no more compute on it until then.
+- No cohort timed out (the longest took 4.1 h of its 6 h).
+
 ## 2026-11-30: Three new multi-constraint instances pass go / no-go (grid, pricing, recommendation)
 
 JS asked for a new and practical multi-constraint example, from OR or ML but

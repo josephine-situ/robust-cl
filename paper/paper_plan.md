@@ -1154,9 +1154,11 @@ Tasks, in order, for each of the grid and pricing:
 4. 100 redraws (CPU, 6 workers; mit_preemptable), summary with the
    equal-feasibility frontier (as `frontier_wfp.py`) and the time-limit rule
    (`q5_optimal.py`).
-Still pending from today: the SS2 certified-fallback pilot (job 31094168,
-redraw 0, cohorts 0 to 11; write up with `probe_ss2.py --stage summary`;
-resubmit TIMEOUT cohorts with STAGE=run K=0 S="" FB="4 3 2 1.5 1 0.5" TL=600);
+SS2 certified-fallback pilot DONE (job 31094168; progress 2026-11-30 "SS2's
+certified fallback"): 12 of 12 cohorts certified, all truth-feasible, but only
+at r = 1 to 3 where ε̂ = 0.96 to 1.00 (vacuous); FO-CP abstains at ε = 0.1 on
+every cohort; the nominal is already truth-feasible on 11 of 12. No timeouts.
+JS's call: keep SS2 as the abstention example, or drop it. Also still open:
 JS's call on the df-corrected σ̂ as recipe step 1 (proposed, not rerun).
 
 Revised 2026-11-29 for DB's focus (networks and FO-CP, three examples).
