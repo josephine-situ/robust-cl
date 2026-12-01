@@ -1171,8 +1171,12 @@ Tasks, in order, for each of the grid and pricing:
 max over the domain sat where a product's demand is near 0 (h0 ≈ 1 to 2
 against a capacity of 13), where ‖σ s(x)‖ is small (σ = sqrt(d)) and a
 retrain moves h by 2 to 5 units: R = 27 on the pilot redraw. Those points
-cannot break a certificate. A draw breaks h0 + R‖σ s‖ ≤ b at x only if its
-adverse change exceeds the slack g(x) = sense (h0 − b) ≥ R‖σ s(x)‖, so
+cannot break a certificate. FO-CP adds no margin: its master is the
+nominal constraints plus the cut networks. But to first order, the cuts
+enforce max over ‖z‖ ≤ R of h(x; T(ȳ + σz)) = h0(x) + R‖σ s(x)‖ ≤ b, and
+radius (c)'s argument rests on that reading (the open step in FO-CP's
+guarantee). Given it, a draw can cause a violation at x only if its adverse
+change exceeds the slack g(x) = sense (h0 − b) ≥ R‖σ s(x)‖, so
 P(violation at x*) ≤ P(W_gap ≥ R) with W_gap = max over {adverse change
 > g ≥ 0} of g / ‖σ s‖. That is radius (c)'s argument, and W_gap ≤ W on
 every draw. Pilot: R_gap = 5.7 (per output 1.0 to 5.7, against 6 to 27).

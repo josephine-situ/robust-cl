@@ -1440,9 +1440,12 @@ redraws; standard errors are by redraw.
 - **FO-CP**: θ₀ polished; one set per output with the known σ; radius (c)
   joint over the four outputs on 5,000 points of the decision set, 200
   draws, ε = 0.1; a cut per violated output; cuts 0.05 σ inside.
-- **New: a gap-aware radius (c)** (proposed for JS; plan, Handoff). A draw
-  can break the certificate h0 + R‖σ s(x)‖ ≤ b at x only if its adverse
-  retrained change exceeds the slack g(x) = b − h0(x) (sense-signed). So
+- **New: a gap-aware radius (c)** (proposed for JS; plan, Handoff). FO-CP
+  adds no margin; its master is the nominal constraints plus the cuts. To
+  first order, the cuts enforce h0(x) + R‖σ s(x)‖ ≤ b, which is the reading
+  radius (c)'s argument already rests on. Given it, a draw can cause a
+  violation at x only if its adverse retrained change exceeds the slack
+  g(x) = b − h0(x) (sense-signed). So
   P(violation at x*) ≤ P(W_gap ≥ R), with W_gap = max over {change > g ≥ 0}
   of g / ‖σ s‖. This is radius (c)'s own argument, and W_gap ≤ W on every
   draw. It was found on pricing (next entry), where W's max sat at points

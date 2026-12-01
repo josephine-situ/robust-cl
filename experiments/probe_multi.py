@@ -325,8 +325,10 @@ def stage_fit(args):
         print(f"fit {args.inst} k{k}: {WRAP_P_MAX} bootstrap networks per output stored", flush=True)
     # Gap-aware radius (2026-12-01, found on pricing: W's max sat where demand ~ 0,
     # far below capacity, where ||sigma s|| is small and a retrain moves h by 2-5
-    # units; R = 27). A draw can break a certificate h0 + R ||sigma s|| <= b at x
-    # only if its adverse change exceeds the slack g(x) = sense (h0 - b) >= R ||sigma s||,
+    # units; R = 27). FO-CP adds no margin (master = nominal + cut networks), but to
+    # first order its cuts enforce h0 + R ||sigma s|| <= b, the reading radius (c)'s
+    # argument rests on. Given it, a draw can cause a violation at x only if its
+    # adverse change exceeds the slack g(x) = sense (h0 - b) >= R ||sigma s||,
     # so P(violation at x*) <= P(W_gap >= R) with W_gap = max over {adv > g >= 0} of
     # g / ||sigma s|| <= W: the same argument as radius (c), strictly tighter.
     # R_gap comes from the same draws as R; on redraws fitted before it, from fresh
