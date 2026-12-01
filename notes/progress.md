@@ -1313,6 +1313,72 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-01: Grid example on 100 redraws: FO-CP as prescribed reaches 1.00 at 6.7%; a gap-aware radius halves its cost
+
+**Data and design** (`probe_multi.py`; fit job 31135438, run 31135495, gap
+radius 31155758, gap FO-CP 31164129). Two-period EV / PV dispatch on the
+33-bus feeder (see the go / no-go entry below). Four learned voltage limits
+(midday v14, v30 ≤ 1.05; evening v17, v32 ≥ 0.95), each from 300 operating
+points with Gaussian noise of sd 0.005 pu. Exact AC power flow is the truth;
+the objective (1 per MWh charged, 0.6 per MWh of PV) is known. 100 noise
+redraws; standard errors are by redraw.
+- **Models**, one network per output, by the nominal MIO screen (every
+  architecture solves in under 6 s) and argmin 5-fold CV on a pilot draw:
+  v14 (16, 16) α = 1, v30 (10, 5) α = 3, v17 (10, 5) α = 1, v32 (32, 32)
+  α = 3. CV MSE sits at the noise floor (2.5·10⁻⁵) for every architecture,
+  all within one standard error.
+- **FO-CP**: θ₀ polished; one set per output with the known σ; radius (c)
+  joint over the four outputs on 5,000 points of the decision set, 200
+  draws, ε = 0.1; a cut per violated output; cuts 0.05 σ inside.
+- **New: a gap-aware radius (c)** (proposed for JS; plan, Handoff). A draw
+  can break the certificate h0 + R‖σ s(x)‖ ≤ b at x only if its adverse
+  retrained change exceeds the slack g(x) = b − h0(x) (sense-signed). So
+  P(violation at x*) ≤ P(W_gap ≥ R), with W_gap = max over {change > g ≥ 0}
+  of g / ‖σ s‖. This is radius (c)'s own argument, and W_gap ≤ W on every
+  draw. It was found on pricing (next entry), where W's max sat at points
+  far from any limit.
+- **Radii.** R has median 5.1 (4.4 to 9.6; Bonferroni 5.8). R_gap has
+  median 3.3 (2.9 to 4.5; per output 2.3 to 2.8).
+
+**Results** (joint over the four limits; objective lost vs the nominal, by
+the truth):
+
+| method | joint truth | joint clean | objective lost |
+|---|---|---|---|
+| nominal | 0.02 | 0.06 | 0 |
+| **FO-CP at R_gap (as prescribed, ε = 0.1)** | **1.00** | 1.00 | **6.7%** |
+| FO-CP at 0.75 / 1.5 × R_gap | 0.98 / 1.00 | 0.98 / 1.00 | 4.8 / 11.4% |
+| FO-CP at 0.5 / 0.75 / 1 × R | 0.99 / 1.00 / 1.00 | | 5.2 / 8.5 / 12.3% |
+| margin 0.5 / 1 / 1.5 σ | 0.72 / 0.98 / 1.00 | 0.80 / 0.98 / 1.00 | 2.6 / 5.2 / 8.0% |
+| split conformal one-sided, α = 0.1 (as prescribed) / 0.2 | 1.00 / 0.90 | 1.00 / 0.96 | 7.5 / 4.8% |
+| split conformal two-sided, α = 0.1 / 0.5 | 1.00 / 0.83 | | 9.4 / 3.8% |
+| wrapper P = 20, a = 0 / 0.05 / 0.1; P = 50, a = 0 | 0.94 / 0.87 / 0.74; 0.98 | 0.98 / 0.94 / 0.83; 1.00 | 4.7 / 3.4 / 2.8; 5.7% |
+| C-MICL (either side) | prescribes only at α = 0.5 (52%), truth 0.17 to 0.19 | | |
+
+- **FO-CP as prescribed meets every limit on all 100 redraws at 6.7%.**
+  That is the cheapest of the methods run at their nominal level: one-sided
+  conformal at α = 0.1 costs 7.5%, two-sided 9.4%, and C-MICL cannot
+  prescribe. Its loop converges every time, in 3 rounds (median, 45 s).
+- **The gap-aware radius cuts FO-CP's cost from 12.3% to 6.7%** at the same
+  feasibility (1.00). The plain radius is set by points where the
+  constraint is slack and cannot be violated.
+- **At equal feasibility against the truth** (interpolated along each
+  method's parameter):
+  - At 0.9: the wrapper is cheapest at 4.0%, then the margin 4.4%,
+    conformal 4.7 to 4.8% and FO-CP ≤ 4.8%.
+  - At 0.95: FO-CP ≤ 4.8%, the margin 4.9%, the wrapper 5.0%, conformal
+    5.4 to 6.1%.
+  - FO-CP's loosest point (0.75 R_gap) already reaches 0.98, so its numbers
+    are upper bounds. A 0.5 × R_gap pass is running (job 31165372).
+- **Why the margin is competitive here.** The grid's noise is homoscedastic
+  and Gaussian, and the voltage surrogates are close to linear, so one
+  constant margin fits every point about equally well. FO-CP matches the
+  best margin without tuning it.
+- **Time-limit rule.** Every setting passes except the wrapper at a = 0.3
+  (0.93 proved optimal at 3,600 s) and C-MICL. C-MICL's (32, 32) width
+  networks make its masters hit 300 s, and below α = 0.5 its quantile is
+  infinite: the width net is ≤ 0 on some calibration points, as published.
+
 ## 2026-11-30: SS2's certified fallback certifies every cohort, but only at levels near 1
 
 **Design** (job 31094168; redraw 0, cohorts 0 to 11, the redesigned SS2 of
