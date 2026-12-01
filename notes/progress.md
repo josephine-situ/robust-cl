@@ -1373,14 +1373,32 @@ by the truth; feasibility over the runs that prescribe):
   surface is curved, so a constant margin is not ideal either (1.5σ is
   needed for 0.98, at 22%).
 - **Proposed fixes, for JS.**
-  1. A one-standard-error model choice: the smallest network within one
-     standard error of the best CV MSE. It picks (10, 5) for d0, d1 and d3
-     (d2 stays (16, 16)), about halving each cut's size. A 20-redraw pilot
-     is running (jobs 31172298/31172299, `--rule 1se`, FO-CP at 0.75 and
-     1 × R_gap and the margins).
+  1. ~~A one-standard-error model choice~~: tried and NOT a fix. It picks
+     the smallest network within one standard error of the best CV MSE:
+     (10, 5) for d0, d1 and d3 (d2 stays (16, 16)), about halving each
+     cut. Pilot: jobs 31172298/31172299, `--rule 1se`, 19 of 20 redraws,
+     compared with the argmin run on the same redraws (FO-CP at 0.75 / 1 ×
+     R_gap; margin 1 / 1.5 σ):
+
+     | | argmin | one-SE |
+     |---|---|---|
+     | FO-CP prescribes | 10 / 3 of 19 | **15 / 12 of 19** |
+     | FO-CP joint truth / clean | 1.00 / 1.00 | **0.93 / 1.00** |
+     | FO-CP revenue lost | 28 / 44% | 35 / 48% |
+     | R_gap median | 6.0 | 7.9 |
+     | margin 1 / 1.5 σ, truth | 0.89 / 0.95 | **0.53 / 0.84** |
+     | fit RMSE vs the clean demand | 2.06 | 2.24 |
+
+     - The masters do solve more often, and FO-CP still meets its
+       guarantee against the clean-label model (1.00).
+     - But the smaller networks underfit the MNL demand, so every method
+       loses truth feasibility. That is bias, which label-noise protection
+       does not cover. Their radius is also larger, so FO-CP costs more.
   2. A longer master limit (1,200 s), at about 4× the compute.
   3. Smaller masters (dropping cuts that have been slack for several
-     rounds): an implementation change to FO-CP.
+     rounds): an implementation change to FO-CP. This is the most
+     promising, since the argmin models keep FO-CP at 1.00 truth whenever
+     it prescribes.
 - The wrapper is still running (3,600 s per setting) and will be added to
   this entry.
 
