@@ -1154,6 +1154,18 @@ Tasks, in order, for each of the grid and pricing:
 4. 100 redraws (CPU, 6 workers; mit_preemptable), summary with the
    equal-feasibility frontier (as `frontier_wfp.py`) and the time-limit rule
    (`q5_optimal.py`).
+**Proposed (2026-12-01, for JS): a gap-aware radius (c).** On pricing, W's
+max over the domain sat where a product's demand is near 0 (h0 ≈ 1 to 2
+against a capacity of 13), where ‖σ s(x)‖ is small (σ = sqrt(d)) and a
+retrain moves h by 2 to 5 units: R = 27 on the pilot redraw. Those points
+cannot break a certificate. A draw breaks h0 + R‖σ s‖ ≤ b at x only if its
+adverse change exceeds the slack g(x) = sense (h0 − b) ≥ R‖σ s(x)‖, so
+P(violation at x*) ≤ P(W_gap ≥ R) with W_gap = max over {adverse change
+> g ≥ 0} of g / ‖σ s‖. That is radius (c)'s argument, and W_gap ≤ W on
+every draw. Pilot: R_gap = 5.7 (per output 1.0 to 5.7, against 6 to 27).
+`probe_multi.py` runs FO-CP at both (s × R, s ∈ {0.5, 0.75, 1}; s × R_gap,
+s ∈ {0.75, 1, 1.5}). If it holds up, it is the as-prescribed radius
+everywhere (outline Section 3; the reactor and WFP would need it recomputed).
 SS2 certified-fallback pilot DONE (job 31094168; progress 2026-11-30 "SS2's
 certified fallback"): 12 of 12 cohorts certified, all truth-feasible, but only
 at r = 1 to 3 where ε̂ = 0.96 to 1.00 (vacuous); FO-CP abstains at ε = 0.1 on
