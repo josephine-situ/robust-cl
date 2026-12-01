@@ -206,8 +206,18 @@ def stage_cv(args):
         cv_net(hidden, make_model, X, y, ALPHAS, f"multi_{args.inst}_cv_{o}_{arch_tag(hidden)}.json")
 
 
+RULE = "argmin"        # --rule: "argmin" (the rule used everywhere) or "1se" (outputs under multi_<inst>_1se_*)
+
+
+def _tag(inst):
+    return inst if RULE == "argmin" else f"{inst}_{RULE}"
+
+
 def chosen(inst, o):
-    """(hidden, alpha) for output o: argmin CV MSE over the screened architectures."""
+    """(hidden, alpha) for output o over the screened architectures: argmin CV MSE,
+    or with RULE "1se" the smallest network (fewest ReLUs, then the largest alpha)
+    whose CV MSE is within one standard error of the minimum (proposed 2026-12-01:
+    pricing's argmin networks made FO-CP's masters time out)."""
     ok = {tuple(json.load(open(p))["hidden"]) for p in glob.glob(os.path.join(OUT_DIR, f"multi_{inst}_screen_*.json"))
           if json.load(open(p))["ok"]}
     rows = []
@@ -218,6 +228,9 @@ def chosen(inst, o):
     if not rows:
         raise SystemExit(f"no CV rows for {inst} {o}: run --stage screen and --stage cv first")
     best = min(rows, key=lambda r: r["cv_mse"])
+    if RULE == "1se":
+        best = min([r for r in rows if r["cv_mse"] <= best["cv_mse"] + best["cv_se"]],
+                   key=lambda r: (sum(r["hidden"]), -r["alpha"]))
     return best["hidden"], best["alpha"]
 
 
@@ -225,7 +238,7 @@ def chosen(inst, o):
 # Per redraw: fits and radius (c)
 # --------------------------------------------------------------------------
 def _paths(inst, k):
-    b = os.path.join(OUT_DIR, f"multi_{inst}_k{k:03d}")
+    b = os.path.join(OUT_DIR, f"multi_{_tag(inst)}_k{k:03d}")
     return {"fits": b + "_fits.npz", "base": b + "_fitsbase.npz", "wrap": b + "_wrapfits.npz",
             "W": b + "_W.npz", "fit_json": b + "_fit.json", "run": b + ".json", "cuts": b + "_{tag}_cuts.npz"}
 
@@ -595,7 +608,7 @@ def _interp(points, lvl):
 
 
 def stage_summary(args):
-    inst = args.inst
+    inst = _tag(args.inst)
     fits = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(OUT_DIR, f"multi_{inst}_k[0-9][0-9][0-9]_fit.json")))]
     fits = [f for f in fits if "R" in f]
     if fits:
@@ -688,6 +701,8 @@ if __name__ == "__main__":
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
+    ap.add_argument("--rule", choices=["argmin", "1se"], default="argmin", help="model choice rule")
     args = ap.parse_args()
+    RULE = args.rule
     {"screen": stage_screen, "cv": stage_cv, "fit": stage_fit, "run": stage_run,
      "summary": stage_summary}[args.stage](args)

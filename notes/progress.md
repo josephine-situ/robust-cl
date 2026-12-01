@@ -1313,6 +1313,77 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-01: Pricing example on 100 redraws: the master problems, not the guarantee, stop FO-CP
+
+**Data and design** (`probe_multi.py`; fit job 31139376, run 31147208; an
+earlier run, 31141223, was cancelled, see below). Four products priced in
+[2, 40]. The truth is multinomial logit with 100 customers per period.
+History: 500 periods of random prices, sales ~ Poisson(d_j(p)), so the
+noise is heteroscedastic counts with sd sqrt(d). Learned constraints: demand
+d_j ≤ C_j (capacity, 0.8 × the demand at the unconstrained optimum, so all
+four bind). The objective is a network fitted once per redraw to the
+observed revenue and used by every method; decisions are judged by the
+true MNL revenue. 100 redraws.
+- **Models** (screen + argmin CV): d0 (16, 16) α = 0.3, d1 (16, 16) α = 1,
+  d2 (16, 16) α = 0.3, d3 (20, 10) α = 0.3, revenue (16, 16) α = 1. The
+  (32, 32) network failed the screen (60 s). CV differences between
+  (10, 5), (16, 16) and (20, 10) are within one standard error for d0, d1
+  and d3.
+- **FO-CP**: as on the grid, with the known per-row σ = sqrt(d_j(p_i)) and
+  relabelings kept ≥ 0.
+- **Radius.** The plain radius (c) has median 15.3 (8.9 to 38.1). Its max
+  sits where a product's demand is near 0, far below capacity, where
+  ‖σ s(x)‖ is small. The gap-aware radius (grid entry) has median 5.8
+  (3.7 to 12.8). The first run used s × R; its masters hit 300 s by the
+  sixth round at a 40% revenue loss, so it was cancelled and rerun at
+  s × R_gap only.
+
+**Results** (joint over the four capacities; revenue lost vs the nominal,
+by the truth; feasibility over the runs that prescribe):
+
+| method | prescribes | joint truth | joint clean | revenue lost | proved optimal |
+|---|---|---|---|---|---|
+| nominal | 1.00 | 0.01 | 0.06 | 0 | 1.00 |
+| FO-CP at 0.75 / 1 / 1.5 × R_gap | **0.59 / 0.37 / 0.13** | 0.97 / 0.97 / 1.00 | 0.98 / 0.97 / 1.00 | 27 / 41 / 60% | 0.15 / 0.05 / 0 |
+| margin 1 / 1.5 / 2 σ | 1.00 | 0.87 / 0.98 / 1.00 | 0.92 / 0.98 / 1.00 | 11.7 / 22.0 / 34.5% | 1.00 |
+| conformal one-sided α = 0.1 (as prescribed) | 1.00 | 0.87 | 0.92 | 18.7% | 1.00 |
+| conformal two-sided α = 0.1 / 0.2 | 1.00 | 1.00 / 0.93 | 0.99 / 0.93 | 41.1 / 17.5% | 1.00 |
+| C-MICL two-sided α = 0.2 / 0.1 | 0.62 / 0.11 | 0.87 / 1.00 | | 34 / 52% | ≤ 0.08 |
+| wrapper P = 20, a = 0 (partial, 97 runs) | 1.00 | 0.79 | 0.88 | 9.9% | 0.73 |
+
+- **FO-CP rarely prescribes, for a computational reason.** At 0.75 × R_gap,
+  41 of 100 runs end with a master that found no feasible point in 300 s.
+  None of them is an abstention (a proved-infeasible master). Each round
+  adds a cut per violated output, and each cut embeds one more (16, 16)
+  network, besides the revenue network. By round 6 to 7 the master holds
+  12 to 16 extra networks, and the loop needs 12 rounds (median); only 49%
+  converge in 20. When FO-CP does prescribe, the guarantee holds (0.97
+  joint truth), but its revenue loss is inflated by masters that stopped
+  at an incumbent (44 of 59; 10 of those also stopped at 20 rounds
+  without converging).
+- **Every method that embeds many networks fails the time-limit rule on
+  pricing**: FO-CP, the wrapper and C-MICL. Only the margin and conformal,
+  which embed one copy of each network, solve. On this instance the
+  cheapest route to 0.9 against the truth is the margin, at 14.5%
+  interpolated; conformal one-sided at its nominal α = 0.1 reaches 0.87.
+- **Statistically, pricing is harder than the grid.** Retraining on a
+  relabeled Poisson history moves these networks by several σ at the
+  binding prices: the separation finds 2 to 5 σ violations in the first
+  rounds even at R ≈ 4. The noise is heteroscedastic and the demand
+  surface is curved, so a constant margin is not ideal either (1.5σ is
+  needed for 0.98, at 22%).
+- **Proposed fixes, for JS.**
+  1. A one-standard-error model choice: the smallest network within one
+     standard error of the best CV MSE. It picks (10, 5) for d0, d1 and d3
+     (d2 stays (16, 16)), about halving each cut's size. A 20-redraw pilot
+     is running (jobs 31172298/31172299, `--rule 1se`, FO-CP at 0.75 and
+     1 × R_gap and the margins).
+  2. A longer master limit (1,200 s), at about 4× the compute.
+  3. Smaller masters (dropping cuts that have been slack for several
+     rounds): an implementation change to FO-CP.
+- The wrapper is still running (3,600 s per setting) and will be added to
+  this entry.
+
 ## 2026-12-01: Grid example on 100 redraws: FO-CP as prescribed reaches 1.00 at 6.7%; a gap-aware radius halves its cost
 
 **Data and design** (`probe_multi.py`; fit job 31135438, run 31135495, gap
