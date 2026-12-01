@@ -18,8 +18,8 @@ Since the meeting with DB (2026-11-16):
   form, not the radius argument.
 - Semi-synthetic instances first, real data last, taken from instances used
   in the optimization literature rather than new constraints on the reactor.
-  Order: reactor (SS1); WFP as regression with its closed-form truth; SS2,
-  semi-synthetic chemotherapy (RC only); real chemotherapy. Workload
+  Order: reactor (SS1); WFP as regression with its closed-form truth; the
+  grid and pricing (SS2 dropped, JS 2026-12-01); real chemotherapy. Workload
   dispatching is optional. Classification comes after regression.
 - The objective stays nominal; a robust objective (epigraph) is deferred.
 - Every part of FO-CP is prior work (bilevel label poisoning, influence
@@ -90,6 +90,8 @@ judge are already in the repo. Concrete would be a third single-constraint,
 homoscedastic Gaussian instance; workload dispatching's simulator and the
 oil-well data are not public (`paper_a_literature.md`, "Instances").
 
+**SS2 dropped (JS, 2026-12-01)**, after the certified-fallback pilot (job 31094168): the
+multi-constraint examples are the grid and pricing.
 **Decided 2026-11-30 (JS): SS2 is the third example, on the proposed design**
 (P2-net GO; "Third example" below). Also agreed: (a) the time-limit rule
 (Q5) for every final table: a setting is reported only where at least 95%
@@ -926,7 +928,7 @@ understates the error.
 
 ## Chemotherapy
 
-### Third example: SS2 with networks (proposed 2026-11-29; confirmed by JS 2026-11-30)
+### Third example: SS2 with networks (proposed 2026-11-29; confirmed by JS 2026-11-30; DROPPED by JS 2026-12-01)
 
 Semi-synthetic, so that every decision is judged exactly, as on the reactor
 and WFP. The design mirrors SS1; each choice below is a proposal.
@@ -1181,7 +1183,7 @@ SS2 certified-fallback pilot DONE (job 31094168; progress 2026-11-30 "SS2's
 certified fallback"): 12 of 12 cohorts certified, all truth-feasible, but only
 at r = 1 to 3 where ε̂ = 0.96 to 1.00 (vacuous); FO-CP abstains at ε = 0.1 on
 every cohort; the nominal is already truth-feasible on 11 of 12. No timeouts.
-JS's call: keep SS2 as the abstention example, or drop it. Also still open:
+JS DROPPED SS2 (2026-12-01). Also still open:
 JS's call on the df-corrected σ̂ as recipe step 1 (proposed, not rerun).
 
 Revised 2026-11-29 for DB's focus (networks and FO-CP, three examples).

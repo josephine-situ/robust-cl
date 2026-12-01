@@ -23,8 +23,9 @@ only, `paper.tex` untouched.
   models). **[open]** the RC's place (FO-CP's closed-form case, a supporting
   section, or an appendix) and the tree results. The multi-constraint
   examples are the distribution grid and pricing (JS, 2026-11-30 evening;
-  Section 6.0); SS2 chemotherapy is the abstention case (its certified
-  fallback is vacuous), kept or dropped at JS's call.
+  Section 6.0). SS2 chemotherapy is dropped (JS, 2026-12-01): FO-CP
+  abstains at ε = 0.1 on every cohort and its certified fallback is
+  vacuous.
 - The abstract and contributions 1–4 still describe the RC alone. Rewrite
   them for two methods.
 
@@ -488,7 +489,8 @@ injected noise.
   learning; OptiCL generates its palatability from a closed-form function,
   so it has an exact truth. Both methods.
 - **Third example (DB, 2026-11-29: chemotherapy or another).**
-  Confirmed 2026-11-30 (JS): **SS2 with networks and FO-CP** **[to run]**,
+  **SS2 dropped (JS, 2026-12-01)**: superseded by the grid and pricing below.
+  Confirmed 2026-11-30 (JS): **SS2 with networks and FO-CP**,
   behind the go/no-go probe P2-net. It is the one candidate that adds what
   the reactor and WFP lack: five learned constraints at once, per-arm
   binomial noise (heteroscedastic, non-Gaussian), small n (320), a decision
@@ -527,7 +529,7 @@ injected noise.
   joint truth at 6.7%, cheapest at its nominal level, cheapest at 0.95 at
   equal feasibility. **Pricing:** FO-CP's masters time out (prescribes on
   59%); only the margin and conformal pass the time rule; fix pending.
-- **SS2, chemotherapy (RC).** The real arms' covariates and treatments, one
+- **SS2, chemotherapy (RC).** Dropped (JS, 2026-12-01). The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test
   of infeasibility handling.

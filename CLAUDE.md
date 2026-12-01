@@ -78,8 +78,9 @@ uv run python experiments/verify_embedding.py [--problem reactor]   # MIP vs skl
   naming the cost distribution.** Before calling a `cmicl` number theirs, read the
   DIFFERENCES section of `src/methods/cmicl.py`. Facts: `notes/ops/reactor-and-cmicl.md`.
 - **Chemotherapy**: 416 real arms, six outcomes, Maragno et al.'s protocol (96
-  held-out arms, full-cohort ensemble judge). SS2 (semi-synthetic, binomial σ per
-  arm) needs a generator (I14).
+  held-out arms, full-cohort ensemble judge). SS2 (semi-synthetic) was dropped
+  (JS, 2026-12-01); the multi-constraint examples are the grid and pricing
+  (`experiments/probe_multi.py`).
 - **WFP diet**: not in the repo.
 - The analytic synthetic instance is dropped.
 

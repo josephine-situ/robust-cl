@@ -1313,6 +1313,14 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-01: SS2 dropped (JS)
+
+After the certified-fallback pilot (entry 2026-11-30 below), JS dropped SS2.
+At ε = 0.1, FO-CP abstains on every cohort. The fallback certifies only at
+levels near 1, and the nominal already meets the limits on 11 of 12
+cohorts. The multi-constraint examples are now the grid and pricing. SS2's
+code (`probe_ss2.py`) and results stay in the repo.
+
 ## 2026-12-01: Pricing example on 100 redraws: the master problems, not the guarantee, stop FO-CP
 
 **Data and design** (`probe_multi.py`; fit job 31139376, run 31147208; an
