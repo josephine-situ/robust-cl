@@ -21,8 +21,10 @@ only, `paper.tex` untouched.
   This supersedes, for the main line, "no single lead model" (JS, the same
   day: the RC across ridge, trees and the frozen network, FO-CP across smooth
   models). **[open]** the RC's place (FO-CP's closed-form case, a supporting
-  section, or an appendix) and the tree results. The third example is SS2
-  chemotherapy with networks (confirmed by JS 2026-11-30, Section 6.0).
+  section, or an appendix) and the tree results. The multi-constraint
+  examples are the distribution grid and pricing (JS, 2026-11-30 evening;
+  Section 6.0); SS2 chemotherapy is the abstention case (its certified
+  fallback is vacuous), kept or dropped at JS's call.
 - The abstract and contributions 1–4 still describe the RC alone. Rewrite
   them for two methods.
 
@@ -505,6 +507,22 @@ injected noise.
   test on one cohort did, as did split conformal below α = 0.5), and
   whether the certified fallback (each prescription's own level) carries
   the example.
+- **Grid and pricing (JS, 2026-11-30 evening) [to run]: the
+  multi-constraint examples.** Both passed go / no-go (`probe_newinst.py`):
+  the nominal meets every learned limit against the truth in 0 of 20 runs,
+  and a 2σ margin restores 1.00 at 11% (grid) and 36% (pricing) of the
+  objective, so there is room to price. *Grid*: two-period EV / PV dispatch
+  on the 33-bus feeder, four learned voltage limits from noisy measurements
+  (Gaussian, sd 0.005 pu, n = 300), exact AC power flow as the truth, known
+  linear objective (after Panagi et al. 2026). *Pricing*: four products,
+  learned demand ≤ capacity per product from Poisson sales (n = 500), MNL
+  truth, learned revenue objective, the same for every method (Ferreira et
+  al. 2016). Pipeline (`probe_multi.py`): a network per output by MIO
+  screen + CV; per redraw, θ₀ polished, the joint radius (c) over the
+  outputs (known σ: 0.005 or sqrt(d) per row, counts boxed at 0); FO-CP at
+  s ∈ {0.5, 0.75, 1} × R, margins, split conformal and C-MICL per output,
+  the wrapper (P = 20 over a, P = 50 at a = 0); 100 redraws; the
+  equal-feasibility frontier and the time-limit rule.
 - **SS2, chemotherapy (RC).** The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test

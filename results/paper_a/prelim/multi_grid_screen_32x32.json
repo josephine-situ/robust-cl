@@ -1,0 +1,30 @@
+{
+ "inst": "grid",
+ "hidden": [
+  32,
+  32
+ ],
+ "ok": true,
+ "n_relu": 64,
+ "max_time": 5.225849866867065,
+ "median_time": 0.8823802471160889,
+ "status": [
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2
+ ],
+ "problem": "nominal and margins 1, 2 sd, every output's network embedded",
+ "limit_s": 60.0,
+ "draws": [
+  900,
+  901,
+  902
+ ],
+ "wall_s": 40.32989978790283
+}
