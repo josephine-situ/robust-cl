@@ -1362,14 +1362,17 @@ the truth):
 - **The gap-aware radius cuts FO-CP's cost from 12.3% to 6.7%** at the same
   feasibility (1.00). The plain radius is set by points where the
   constraint is slack and cannot be violated.
-- **At equal feasibility against the truth** (interpolated along each
-  method's parameter):
-  - At 0.9: the wrapper is cheapest at 4.0%, then the margin 4.4%,
-    conformal 4.7 to 4.8% and FO-CP ≤ 4.8%.
-  - At 0.95: FO-CP ≤ 4.8%, the margin 4.9%, the wrapper 5.0%, conformal
-    5.4 to 6.1%.
-  - FO-CP's loosest point (0.75 R_gap) already reaches 0.98, so its numbers
-    are upper bounds. A 0.5 × R_gap pass is running (job 31165372).
+- **At equal feasibility** (interpolated along each method's parameter;
+  FO-CP along s × R_gap, s ∈ {0.5, 0.75, 1, 1.5}, with 0.5 × R_gap giving
+  0.80 truth at 3.0%, job 31165372, 98 of 100 redraws):
+  - Against the truth at 0.95: **FO-CP is cheapest at 4.5%**, then the
+    margin 4.9%, the wrapper 5.0%, conformal 5.4 to 6.1%.
+  - Against the truth at 0.9: the wrapper 4.0% and FO-CP 4.0% tie, then the
+    margin 4.4%, conformal 4.7 to 4.8%.
+  - Against the clean-label model at 0.9 / 0.95: FO-CP 3.1 / 4.2%, the
+    wrapper 3.2 / 3.8%, the margin 4.1 / 4.8%.
+  - FO-CP at the plain radius R is dearer (5.2%) at every level: its
+    loosest point, 0.5 × R, already gives 0.99.
 - **Why the margin is competitive here.** The grid's noise is homoscedastic
   and Gaussian, and the voltage surrogates are close to linear, so one
   constant margin fits every point about equally well. FO-CP matches the
