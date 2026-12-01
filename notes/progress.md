@@ -1349,7 +1349,8 @@ by the truth; feasibility over the runs that prescribe):
 | conformal one-sided α = 0.1 (as prescribed) | 1.00 | 0.87 | 0.92 | 18.7% | 1.00 |
 | conformal two-sided α = 0.1 / 0.2 | 1.00 | 1.00 / 0.93 | 0.99 / 0.93 | 41.1 / 17.5% | 1.00 |
 | C-MICL two-sided α = 0.2 / 0.1 | 0.62 / 0.11 | 0.87 / 1.00 | | 34 / 52% | ≤ 0.08 |
-| wrapper P = 20, a = 0 (partial, 97 runs) | 1.00 | 0.79 | 0.88 | 9.9% | 0.73 |
+| wrapper P = 20, a = 0 / 0.05 / 0.1 | 1.00 / 0.97 / 0.92 | 0.80 / 0.51 / 0.36 | 0.88 / 0.77 / 0.59 | 10.1 / 8.6 / 6.5% | 0.71 / 0.05 / 0.03 |
+| wrapper P = 50, a = 0 (98 runs) | 0.85 | 0.99 | 1.00 | 28.2% | 0.00 |
 
 - **FO-CP rarely prescribes, for a computational reason.** At 0.75 × R_gap,
   41 of 100 runs end with a master that found no feasible point in 300 s.
@@ -1399,8 +1400,20 @@ by the truth; feasibility over the runs that prescribe):
      rounds): an implementation change to FO-CP. This is the most
      promising, since the argmin models keep FO-CP at 1.00 truth whenever
      it prescribes.
-- The wrapper is still running (3,600 s per setting) and will be added to
-  this entry.
+- **The wrapper (3,600 s limit) also fails the time rule.** P = 20 at a = 0
+  is proved optimal on 71% of runs, and every other setting on 5% or
+  fewer. P = 50 at a = 0 never is (0.99 truth when it prescribes, 85% of
+  runs, at 28%).
+- **At equal feasibility against the truth** (interpolated; FO-CP over the
+  runs where it prescribes, so flattered):
+  - At 0.9: the margin 14.5%, two-sided conformal 16.8%, the wrapper
+    19.7%, one-sided conformal 24.7%, FO-CP ≤ 26.8%, C-MICL 37.6%.
+  - At 0.95: the margin 19.2%, two-sided conformal 24.2%, the wrapper
+    24.5%, FO-CP ≤ 26.8%.
+  - The margin is cheapest at every level, and it is also the only method
+    besides conformal that passes the time rule. Seven redraws also carry
+    a `focp` row at 0.5 × R from the cancelled first run (31141223); it is
+    not a setting.
 
 ## 2026-12-01: Grid example on 100 redraws: FO-CP as prescribed reaches 1.00 at 6.7%; a gap-aware radius halves its cost
 

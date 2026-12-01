@@ -2117,6 +2117,48 @@
     ]
    ],
    "bound": 1009.1793668378353
+  },
+  {
+   "kind": "wrapper",
+   "param": 0.2,
+   "status": 9,
+   "time_s": 3600.013396501541,
+   "prescribed": false,
+   "obj": null,
+   "mip_gap": null,
+   "need": 16,
+   "P": 20,
+   "time_limit": 3600.0,
+   "incumbents": [],
+   "bound": null
+  },
+  {
+   "kind": "wrapper",
+   "param": 0.3,
+   "status": 9,
+   "time_s": 3600.007752418518,
+   "prescribed": false,
+   "obj": null,
+   "mip_gap": null,
+   "need": 14,
+   "P": 20,
+   "time_limit": 3600.0,
+   "incumbents": [],
+   "bound": null
+  },
+  {
+   "kind": "wrapper_P50",
+   "param": 0.0,
+   "status": 9,
+   "time_s": 3600.0226435661316,
+   "prescribed": false,
+   "obj": null,
+   "mip_gap": null,
+   "need": 50,
+   "P": 50,
+   "time_limit": 3600.0,
+   "incumbents": [],
+   "bound": null
   }
  ],
  "limits": {
@@ -2907,5 +2949,6 @@
     }
    }
   ]
- }
+ },
+ "done": true
 }
