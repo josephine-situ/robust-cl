@@ -435,13 +435,36 @@ def stage_run(args):
         done.add((kind, param))
         save()
 
-    def net_master(shift=0.0, cuts=None):
+    def net_master(shift=0.0, cuts=None, start=None):
         m, x, u = S.master(obj_fit)
         for o in S.outputs:
             S.con(m, o, models[o].gurobi_out(m, u, th0[o]), shift * S.sd[o])
             for th in (cuts or {}).get(o, []):
                 S.con(m, o, models[o].gurobi_out(m, u, th), tau[o])
+        if start is not None:              # a partial MIP start on x; Gurobi completes the rest
+            for v, val in zip(x, start):
+                v.Start = float(val)
         return S.solve(m, x)
+
+    def model_obj(xx):
+        if S.learned_obj:
+            mo, tho = obj_fit
+            return float(mo.predict(xx[None], tho)[0])
+        return float(np.dot(S.inst.known_obj(), xx))
+
+    def best_start(cands, cuts_on):
+        """MIP start (2026-12-01): among decisions already in hand, the best by the
+        model objective that satisfies every nominal constraint and every cut in the
+        master (checked by evaluating the networks); None if none does."""
+        best, bv = None, -np.inf
+        for xx in cands:
+            ok = all(S.sense[o] * (float(models[o].predict(xx[None], th0[o])[0]) - S.limit[o]) >= 0
+                     for o in S.outputs)
+            ok = ok and all(S.sense[o] * (float(models[o].predict(xx[None], th)[0]) - S.limit[o]) >= tau[o]
+                            for o in S.outputs for th in cuts_on[o])
+            if ok and model_obj(xx) > bv:
+                best, bv = xx, model_obj(xx)
+        return best
 
     if ("nominal", 0.0) not in done:
         add("nominal", 0.0, net_master())
@@ -449,7 +472,7 @@ def stage_run(args):
         if ("margin", mg) not in done:
             add("margin", mg, net_master(shift=mg))
 
-    def focp(sc, kind="focp", keep=0):
+    def focp(sc, kind="focp", keep=0, mip_start=False):
         """FO-CP at s x R (kind focp) or s x R_gap (focp_gap). keep = K > 0: the cut
         pool (2026-12-01, pricing's masters timed out as cut networks piled up).
         Each master holds, per output, only the K cuts with the least slack at the
@@ -475,13 +498,19 @@ def stage_run(args):
             return S.sense[o] * (float(models[o].predict(x[None], cuts[o][j])[0]) - S.limit[o]) - tau[o]
         t_loop, conv, res = time.time(), False, None
         n_masters = 0
+        cands = [np.array(r_["x"]) for r_ in rec["rows"] if r_["kind"] == "margin" and r_["prescribed"]]
+        n_started = 0
         while len(loop) < args.max_iter and n_masters < 3 * args.max_iter:
-            res = net_master(cuts={o: [cuts[o][j] for j in sorted(active[o])] for o in S.outputs})
+            cuts_on = {o: [cuts[o][j] for j in sorted(active[o])] for o in S.outputs}
+            st = best_start(cands, cuts_on) if mip_start else None
+            n_started += st is not None
+            res = net_master(cuts=cuts_on, start=st)
             n_masters += 1
             statuses.append(res["status"])
             if res["x"] is None:
                 break
             x = res["x"]
+            cands.append(x)
             if keep:
                 back = {o: [j for j in range(len(cuts[o])) if j not in active[o]
                             and slack(o, j, x) < -1e-3 * S.sd[o]] for o in S.outputs}
@@ -543,7 +572,7 @@ def stage_run(args):
                 att[o] = {"worst": aw, "gap_sd": S.sense[o] * (aw - S.limit[o]) / S.sd[o]}
             add(kind, sc, dict(res, time_s=time.time() - t_loop), R=R, iters=len(loop), converged=conv,
                 attack=att, n_cuts={o: len(cuts[o]) for o in S.outputs},
-                master_statuses=statuses, keep=keep, n_masters=n_masters,
+                master_statuses=statuses, keep=keep, n_masters=n_masters, mip_start=mip_start, n_started=n_started,
                 all_cuts_ok=bool(all(slack(o, j, x) >= -1e-3 * S.sd[o] for o in S.outputs for j in range(len(cuts[o])))))
         else:
             add(kind, sc, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop, "x": None},
@@ -553,10 +582,10 @@ def stage_run(args):
     for sc in args.scales:
         if ("focp", sc) not in done:
             focp(sc)
-    gk = "focp_gap" + (f"_cm{args.cut_keep}" if args.cut_keep else "")
+    gk = "focp_gap" + (f"_cm{args.cut_keep}" if args.cut_keep else "") + ("s" if args.mip_start else "")
     for sc in args.gap_scales:
         if meta.get("R_gap") is not None and (gk, sc) not in done:
-            focp(sc, gk, keep=args.cut_keep)
+            focp(sc, gk, keep=args.cut_keep, mip_start=args.mip_start)
 
     if not args.skip_baselines:
         # split conformal and C-MICL per output, on the redraw's h80 and u
@@ -779,6 +808,8 @@ if __name__ == "__main__":
     ap.add_argument("--gap-scales", type=float, nargs="*", default=[0.75, 1.0, 1.5], help="run: FO-CP at s x R_gap")
     ap.add_argument("--cut-keep", type=int, default=0,
                     help="run: FO-CP at R_gap with a cut pool, K active cuts per output (rows focp_gap_cm<K>)")
+    ap.add_argument("--mip-start", action="store_true",
+                    help="run: FO-CP masters get a MIP start (best decision in hand feasible for every cut; rows ...s)")
     ap.add_argument("--skip-baselines", action="store_true")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
