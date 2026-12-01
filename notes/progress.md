@@ -1313,6 +1313,63 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-01: FO-CP's certified slack is about R‖σ s‖, but up to 25 to 30% short on a third of binding limits
+
+**Question.** FO-CP adds no margin; its master is the nominal constraints
+plus the cut networks. Radius (c)'s argument, plain or gap-aware, reads the
+certificate at the decision x* to first order: the slack g(x*) = b − h0(x*)
+(sense-signed) is at least R‖σ s(x*)‖. Does that hold at the decisions FO-CP
+actually returns?
+
+**Check** (`probe_multi.py --stage firstorder`, job 31205456; read-only).
+At every prescribed FO-CP decision, per output: ‖σ s(x*)‖ at θ₀, the slack
+ratio g / (R‖σ s‖), and the a posteriori attack's retrained worst change
+over R‖σ s‖. Grid: redraws 20 to 99, 2,240 (decision, output) pairs, nearly
+all binding. Pricing: redraws 22 to 99, where FO-CP prescribed.
+
+| | slack / R‖σ s‖, median | share below 1 | 5th percentile | attack's worst / R‖σ s‖, median (5th to 95th) |
+|---|---|---|---|---|
+| grid, FO-CP at R_gap | 1.04 | 0.35 | 0.76 | 0.98 (0.71 to 1.31) |
+| grid, FO-CP at 0.5 / 1.5 × R_gap | 1.03 / 1.03 | 0.44 / 0.28 | 0.68 / 0.85 | 0.93 / 1.00 |
+| grid, FO-CP at R | 1.04 | 0.30 | 0.84 | 1.01 |
+| pricing, at R_gap, binding outputs (56) | 1.00 | 0.46 | | 0.97 |
+
+- **On the median, the first-order reading is right.** The cuts leave a
+  slack of almost exactly R‖σ s(x*)‖ at binding limits, and the retrained
+  worst case in the ball matches the linear one.
+- **It is not uniform.** On a third of the grid's binding limits, the cuts
+  certify less slack than R‖σ s‖, by up to 25 to 30% (5th percentile 0.70
+  to 0.76). There, retraining responds less than linearly to the worst
+  relabeling, so the retrained cut binds with less slack. The attack is a
+  local ascent, so its "worst" is a lower bound; but FO-CP's own slack
+  agrees with it.
+- **What it means for the guarantee.** Radius (c), plain or gap-aware, is
+  calibrated in units of ‖σ s‖. FO-CP's certificate is in units of the
+  retrained worst case, and those differ pointwise by about ±30%. The step
+  "x* is FO-CP-feasible, so g(x*) ≥ R‖σ s(x*)‖" holds on average, not
+  surely; it is the open item in FO-CP's guarantee, now measured. It did not
+  show up in feasibility (grid 1.00 against the 0.9 target): the radius's
+  other conservatism (a sup over the domain, joint over the outputs)
+  absorbs it.
+- **Options, for JS.**
+  1. State the guarantee to first order and report this check beside it.
+  2. Close the step a posteriori. At the returned x*, estimate the level
+     directly: refit on the radius draws and count how often the retrained
+     change at x* exceeds the slack g(x*). This is a pointwise bootstrap
+     level at the decision, about 200 retrains per redraw (minutes). It
+     measures the guarantee FO-CP actually delivered, in the certificate's
+     own units.
+  3. Inflate R by the worst observed ratio (about 1.3). That is crude.
+
+  I recommend 2 as a report beside every FO-CP decision, with 1 as the
+  stated theorem.
+
+**Cut pool on the grid** (job 31205355, redraws 0 to 19, K = 2 active cuts
+per output): nothing changes. Feasibility is 0.95 / 1.00 at 0.75 / 1 ×
+R_gap, as without the pool, and cost 5.04 / 7.23% against 5.06 / 7.19%.
+Every returned x satisfies every cut. On pricing it is still running (job
+31205354).
+
 ## 2026-12-01: SS2 dropped (JS)
 
 After the certified-fallback pilot (entry 2026-11-30 below), JS dropped SS2.
