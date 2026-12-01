@@ -1,0 +1,657 @@
+"""The grid and pricing examples (JS, 2026-11-30; paper_plan.md, Sequence,
+"Handoff 2026-11-30 evening"): FO-CP and the baselines with several learned
+constraints, on the instances of probe_newinst.py (both GO). A probe for Paper A:
+it imports no runner and writes only under results/paper_a/prelim/
+(multi_<inst>_*).
+
+  grid     two-period EV / PV dispatch on the 33-bus feeder; four learned voltage
+           limits (midday v14, v30 <= 1.05; evening v17, v32 >= 0.95); labels =
+           exact AC power flow + N(0, 0.005^2) at 300 operating points; known
+           linear objective
+  pricing  four products, learned demand d_j(p) <= C_j; labels Poisson(d_j(p)) at
+           500 historical price vectors; the objective (revenue) is a network
+           fitted to the observed revenue, once per redraw, the same for every
+           method (as on SS2); judged by the true MNL revenue
+
+Stages (one network per learned output, and for pricing one for the objective):
+  screen   per architecture, all outputs at alpha = 1 on the screen draws
+           (SCREEN_DRAWS); the nominal and the 1 and 2 sd margins must solve to
+           optimality (or be proved infeasible) within SCREEN_LIMIT s
+  cv       per architecture and output, 5-fold CV over ALPHAS on the pilot draw
+           (PILOT); the model per output is the argmin CV MSE over the screened
+           architectures (the rule used everywhere)
+  fit      per noise redraw k: theta0 = the cold fit POLISHED to a local minimum
+           (probe_focp.polish, fix A); the clean-label fit T(y*) from theta0; the
+           objective network; the baselines' own fits (h80 and C-MICL's width net
+           on an 80 / 20 split; WRAP_P_MAX bootstrap networks per output); radius
+           (c) JOINT over the outputs on a domain sample (draw i: e'_o = sigma_o
+           N(0, I) for every o, labels kept in their bounds; W_io = max over the
+           sample of the ADVERSE change of h_o (up for a cap, down for a floor)
+           over ||sigma_o s_o(x)||; W_i = max_o W_io; R = the ceil((N+1)(1-eps))-th
+           smallest)
+  run      per redraw k: the nominal; margins m x the output's noise sd at its
+           limit; FO-CP at scales s x R (one set per output, a cut per violated
+           output, cuts tau = 0.05 sd inside; then the a posteriori attack); split
+           conformal and C-MICL per output (one- and two-sided over CONF_ALPHAS);
+           the wrapper (P = 20 over WRAP_ALPHAS, P = 50 at a = 0; incumbents
+           logged). Resumable per row and per FO-CP iteration.
+  summary  per method and setting: prescribed, joint truth / clean feasibility
+           (standard errors by redraw), true objective lost against the nominal,
+           the equal-feasibility frontier (frontier_wfp.py's interpolation) and
+           the time-limit rule (q5_optimal.py: >= 95% proved optimal or infeasible)
+
+Noise sd sigma_o per row (the KNOWN sd, as SS1's sigma = 2 and SS2's binomial sd):
+grid 0.005 on every row; pricing sqrt(d_j(p_i)) (Poisson), labels boxed at 0.
+
+    python experiments/probe_multi.py --inst grid --stage screen --arch 16x16
+    python experiments/probe_multi.py --inst grid --stage cv --arch 16x16
+    python experiments/probe_multi.py --inst grid --stage fit --redraw 0
+    python experiments/probe_multi.py --inst grid --stage run --redraw 0
+    python experiments/probe_multi.py --inst grid --stage summary
+"""
+import argparse
+import glob
+import json
+import os
+import sys
+import time
+
+import numpy as np
+import gurobipy as gp
+from gurobipy import GRB
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from probe_focp import (WORKERS, MLPModel, Sensitivity, _pool, _save, arch_tag, ascend,  # noqa: E402
+                        cv_net, parse_arch)
+from probe_newinst import INSTANCES  # noqa: E402
+
+OUT_DIR = os.path.join("results", "paper_a", "prelim")
+ALPHAS = [0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
+MARGINS = [0.25, 0.5, 1.0, 1.5, 2.0, 3.0]          # x each output's noise sd at its limit
+SCALES = [0.5, 0.75, 1.0]                          # FO-CP: s x radius (c)
+WRAP_ALPHAS = [0.0, 0.05, 0.1, 0.2, 0.3]
+WRAP_P, WRAP_P_MAX = 20, 50
+TIME_LIMIT = 300
+SCREEN_DRAWS, SCREEN_LIMIT = (900, 901, 902), 60.0
+PILOT = 999
+SOLVED = (2, 3, 4)                                 # optimal, infeasible, infeasible or unbounded
+OBJ = "_obj"
+
+
+class Multi:
+    def __init__(self, name):
+        self.name = name
+        self.inst = INSTANCES[name]()
+        inst = self.inst
+        self.lb = inst.lb
+        self.ub_s = np.where(inst.ub > inst.lb, inst.ub, inst.lb + 1)
+        self.outputs = list(inst.outputs)
+        self.sense, self.limit, self.sd = inst.sense, inst.limit, inst.noise_sd_at_limit
+        self.learned_obj = not hasattr(inst, "known_obj")
+        self.box = (0.0, np.inf) if name == "pricing" else None
+        self.fitted = self.outputs + ([OBJ] if self.learned_obj else [])
+
+    def data(self, k):
+        """Redraw k's history: X, noisy labels, clean labels, observed objective."""
+        return self.inst.history(k)
+
+    def sigma(self, o, clean):
+        if self.name == "pricing":
+            return np.sqrt(np.maximum(clean[o], 1e-6))
+        return np.full(len(clean[o]), float(self.inst.SD))
+
+    def model(self, X, y, hidden, alpha):
+        return MLPModel(X, self.lb, self.ub_s, y, alpha=alpha, hidden=hidden)
+
+    def true_obj(self, x):
+        if self.name == "pricing":
+            return float(self.inst.revenue(x[None])[0])
+        return float(self.inst.true_obj(x))
+
+    def master(self, obj_fit=None, limit=TIME_LIMIT):
+        m = gp.Model()
+        m.Params.OutputFlag = 0
+        m.Params.TimeLimit = limit
+        m.Params.Threads = int(os.environ.get("GRB_THREADS", "1"))
+        inst = self.inst
+        x = [m.addVar(lb=float(inst.lb[j]), ub=float(inst.ub[j])) for j in range(len(inst.lb))]
+        inst.side(m, x)
+        u = [2.0 * (x[j] - self.lb[j]) / (self.ub_s[j] - self.lb[j]) - 1.0 for j in range(len(x))]
+        if self.learned_obj:
+            mo, tho = obj_fit
+            oexpr = mo.gurobi_out(m, u, tho)
+        else:
+            oexpr = gp.quicksum(float(cj) * x[j] for j, cj in enumerate(inst.known_obj()))
+        m.setObjective(oexpr, GRB.MAXIMIZE)
+        return m, x, u
+
+    def con(self, m, o, expr, shift=0.0):
+        """sense * h >= sense * limit + shift (shift > 0 tightens)."""
+        s = self.sense[o]
+        m.addConstr(s * expr >= s * self.limit[o] + shift)
+
+    def solve(self, m, x, cb=None):
+        t0 = time.time()
+        m.optimize(cb) if cb is not None else m.optimize()
+        out = {"status": int(m.Status), "time_s": time.time() - t0, "x": None}
+        if m.SolCount > 0:
+            out.update(x=np.clip(np.array([v.X for v in x]), self.inst.lb, self.inst.ub), obj=float(m.ObjVal),
+                       mip_gap=float(m.MIPGap) if m.IsMIP else 0.0)
+        return out
+
+    def domain_sample(self, n, seed):
+        """Uniform on the decision box, kept where the side constraints hold."""
+        rng = np.random.default_rng([seed, 23])
+        X = rng.uniform(self.inst.lb, self.inst.ub, size=(4 * n, len(self.inst.lb)))
+        if self.name == "grid":
+            X = X[np.all(X[:, :3] + X[:, 6:9] <= self.inst.CAP, axis=1)]
+        return X[:n]
+
+
+# --------------------------------------------------------------------------
+# Model choice
+# --------------------------------------------------------------------------
+def stage_screen(args):
+    import torch
+    torch.set_num_threads(1)
+    S = Multi(args.inst)
+    hidden = parse_arch(args.arch)
+    t0 = time.time()
+    times, status = [], []
+    ok = True
+    for d in SCREEN_DRAWS:
+        X, labels, clean, obj = S.data(d)
+        fits = {}
+        for o in S.fitted:
+            y = obj if o == OBJ else labels[o]
+            mm = S.model(X, y, hidden, 1.0)
+            fits[o] = (mm, mm.cold_fit(y, seed=0)[0])
+        for mg in (0.0, 1.0, 2.0):
+            m, x, u = S.master(fits.get(OBJ), limit=SCREEN_LIMIT)
+            for o in S.outputs:
+                mm, th = fits[o]
+                S.con(m, o, mm.gurobi_out(m, u, th), mg * S.sd[o])
+            res = S.solve(m, x)
+            times.append(res["time_s"])
+            status.append(res["status"])
+            if res["status"] not in SOLVED or res["time_s"] > SCREEN_LIMIT:
+                ok = False
+                break
+        if not ok:
+            break
+    out = {"inst": args.inst, "hidden": list(hidden), "ok": bool(ok), "n_relu": int(sum(hidden)),
+           "max_time": max(times), "median_time": float(np.median(times)), "status": status,
+           "problem": "nominal and margins 1, 2 sd, every output's network embedded",
+           "limit_s": SCREEN_LIMIT, "draws": list(SCREEN_DRAWS), "wall_s": time.time() - t0}
+    _save(f"multi_{args.inst}_screen_{arch_tag(hidden)}.json", out)
+    print(f"{args.inst} screen {arch_tag(hidden)}: {'ok' if ok else 'OUT'}, max {max(times):.1f}s, "
+          f"statuses {status}", flush=True)
+
+
+def stage_cv(args):
+    import torch
+    torch.set_num_threads(1)
+    S = Multi(args.inst)
+    hidden = parse_arch(args.arch)
+    sp = os.path.join(OUT_DIR, f"multi_{args.inst}_screen_{arch_tag(hidden)}.json")
+    if not (os.path.exists(sp) and json.load(open(sp))["ok"]):
+        print(f"{arch_tag(hidden)} did not pass the screen (or has not run): no CV")
+        return
+    X, labels, clean, obj = S.data(PILOT)
+    for o in ([args.output] if args.output else S.fitted):
+        y = obj if o == OBJ else labels[o]
+
+        def make_model(h, a, Xt, yt):
+            return S.model(Xt, yt, h, a)
+        cv_net(hidden, make_model, X, y, ALPHAS, f"multi_{args.inst}_cv_{o}_{arch_tag(hidden)}.json")
+
+
+def chosen(inst, o):
+    """(hidden, alpha) for output o: argmin CV MSE over the screened architectures."""
+    ok = {tuple(json.load(open(p))["hidden"]) for p in glob.glob(os.path.join(OUT_DIR, f"multi_{inst}_screen_*.json"))
+          if json.load(open(p))["ok"]}
+    rows = []
+    for p in glob.glob(os.path.join(OUT_DIR, f"multi_{inst}_cv_{o}_*.json")):
+        f = json.load(open(p))
+        if tuple(f["hidden"]) in ok:
+            rows += [dict(r, hidden=tuple(f["hidden"])) for r in f["rows"]]
+    if not rows:
+        raise SystemExit(f"no CV rows for {inst} {o}: run --stage screen and --stage cv first")
+    best = min(rows, key=lambda r: r["cv_mse"])
+    return best["hidden"], best["alpha"]
+
+
+# --------------------------------------------------------------------------
+# Per redraw: fits and radius (c)
+# --------------------------------------------------------------------------
+def _paths(inst, k):
+    b = os.path.join(OUT_DIR, f"multi_{inst}_k{k:03d}")
+    return {"fits": b + "_fits.npz", "base": b + "_fitsbase.npz", "wrap": b + "_wrapfits.npz",
+            "W": b + "_W.npz", "fit_json": b + "_fit.json", "run": b + ".json", "cuts": b + "_{tag}_cuts.npz"}
+
+
+def _clip(y, box):
+    return y if box is None else np.clip(y, box[0], box[1])
+
+
+def _w_draw(model, y, th0, Xs, h0, snorm, sig, sense, box, seed):
+    """One W for one output (module level, for the worker pool): the max over the
+    domain sample of the adverse change (sense-signed) over ||sigma s(x)||."""
+    e = sig * np.random.default_rng(list(seed)).standard_normal(len(y))
+    th, _ = model.train(_clip(y + e, box), th0)
+    return float((-sense * (model.predict(Xs, th) - h0) / snorm).max())
+
+
+def stage_fit(args):
+    import torch
+    from probe_focp import WRAP_FRAC, polish, width_net
+    from probe_rc_ridge import CAL_FRAC
+    torch.set_num_threads(args.threads)
+    S = Multi(args.inst)
+    k = args.redraw
+    P = _paths(args.inst, k)
+    meta = json.load(open(P["fit_json"])) if os.path.exists(P["fit_json"]) else {"inst": args.inst, "redraw": k}
+
+    def save():
+        _save(os.path.basename(P["fit_json"]), meta)
+    ch = {o: chosen(args.inst, o) for o in S.fitted}
+    meta["models"] = {o: {"hidden": list(ch[o][0]), "alpha": ch[o][1]} for o in S.fitted}
+    X, labels, clean, obj = S.data(k)
+    ys = dict(labels, **({OBJ: obj} if S.learned_obj else {}))
+    n = len(X)
+    models = {o: S.model(X, ys[o], *ch[o]) for o in S.fitted}
+    if os.path.exists(P["fits"]):
+        z = np.load(P["fits"])
+        th0 = {o: z[f"theta0_{o}"] for o in S.outputs}
+    else:
+        th0, store, meta["polish"] = {}, {}, {}
+        for o in S.outputs:
+            raw, info = models[o].cold_fit(ys[o], seed=k)
+            th0[o], pinfo = polish(models[o], ys[o], raw)
+            store.update({f"theta0_{o}": th0[o], f"raw_{o}": raw,
+                          f"clean_{o}": models[o].train(clean[o], th0[o])[0]})
+            meta["polish"][o] = dict(pinfo, dead_retries=info["dead_retries"])
+            print(f"fit {args.inst} k{k} {o}: eigmin {pinfo['eigmin_in']:.2e} -> {pinfo['eigmin_out']:.2e}, "
+                  f"lam_rel {pinfo['lam_rel_in']:.3f} -> {pinfo['lam_rel_out']:.3f}", flush=True)
+        if S.learned_obj:
+            store[f"theta_{OBJ}"] = models[OBJ].cold_fit(ys[OBJ], seed=k)[0]
+        meta["fit_rmse_vs_clean"] = {o: float(np.sqrt(np.mean((models[o].predict(X, th0[o]) - clean[o]) ** 2)))
+                                     for o in S.outputs}
+        np.savez(P["fits"], **store)
+        save()
+    if not os.path.exists(P["base"]):
+        perm = np.random.default_rng([args.seed, k, 5]).permutation(n)
+        n_cal = int(round(CAL_FRAC * n))
+        cal, tr = np.sort(perm[:n_cal]), np.sort(perm[n_cal:])
+        store = {"cal": cal, "tr": tr}
+        for o in S.outputs:
+            hm = S.model(X[tr], ys[o][tr], *ch[o])
+            store[f"h_{o}"] = hm.cold_fit(ys[o][tr], seed=k)[0]
+            resid = np.abs(ys[o][tr] - hm.predict(X[tr], store[f"h_{o}"]))
+            store[f"u_{o}"] = width_net(X[tr], resid, S.lb, S.ub_s, seed=k)[1]
+        np.savez(P["base"], **store)
+        print(f"fit {args.inst} k{k}: baseline fits stored", flush=True)
+    if not os.path.exists(P["wrap"]):
+        store = {}
+        for j, o in enumerate(S.outputs):
+            for p in range(WRAP_P_MAX):
+                ix = np.random.default_rng([args.seed, k, 3, j, p]).choice(n, int(round(WRAP_FRAC * n)), replace=True)
+                bm = S.model(X[ix], ys[o][ix], *ch[o])
+                store[f"{o}_{p}"] = bm.cold_fit(ys[o][ix], seed=1000 * k + p)[0]
+                store[f"ix_{o}_{p}"] = ix
+        np.savez(P["wrap"], **store)
+        print(f"fit {args.inst} k{k}: {WRAP_P_MAX} bootstrap networks per output stored", flush=True)
+    if "R" not in meta:
+        Xs = S.domain_sample(args.n_sample, args.seed)
+        sig = {o: S.sigma(o, clean) for o in S.outputs}
+        snorm, h0 = {}, {}
+        for o in S.outputs:
+            sens = Sensitivity(models[o], th0[o], ys[o])
+            snorm[o] = np.concatenate([np.linalg.norm(sig[o][:, None] * sens.dh_dy(Xs[i:i + 2000], None), axis=0)
+                                       for i in range(0, len(Xs), 2000)])
+            h0[o] = models[o].predict(Xs, th0[o])
+        t1 = time.time()
+        jobs = [(o, i) for i in range(args.n_draws) for o in S.outputs]
+        argl = [(models[o], ys[o], th0[o], Xs, h0[o], snorm[o], sig[o], S.sense[o], S.box,
+                 (args.seed, k, 11, i, j)) for o, i in jobs for j in [S.outputs.index(o)]]
+        out = (list(_pool(WORKERS).map(_w_draw, *zip(*argl))) if WORKERS > 1 else [_w_draw(*a) for a in argl])
+        W = {o: np.array([w for (oo, _), w in zip(jobs, out) if oo == o]) for o in S.outputs}
+        np.savez(P["W"], **W)
+        N = args.n_draws
+        kk = min(int(np.ceil((N + 1) * (1 - args.eps))), N)
+        kb = min(int(np.ceil((N + 1) * (1 - args.eps / len(S.outputs)))), N)
+        Wj = np.max([W[o] for o in S.outputs], axis=0)
+        meta.update(R=float(np.sort(Wj)[kk - 1]), R_by_output={o: float(np.sort(W[o])[kk - 1]) for o in S.outputs},
+                    R_bonferroni=float(max(np.sort(W[o])[kb - 1] for o in S.outputs)),
+                    n_points=int(len(Xs)), n_draws=N, eps=args.eps, radius_s=time.time() - t1)
+        save()
+    print(f"fit {args.inst} k{k}: R {meta['R']:.2f} (by output "
+          + ", ".join(f"{o} {v:.2f}" for o, v in meta["R_by_output"].items())
+          + f"; Bonferroni {meta['R_bonferroni']:.2f})", flush=True)
+
+
+def _load(S, k):
+    P = _paths(S.name, k)
+    if not os.path.exists(P["fit_json"]) or "R" not in json.load(open(P["fit_json"])):
+        raise SystemExit(f"run --stage fit --redraw {k} first")
+    meta = json.load(open(P["fit_json"]))
+    ch = {o: (tuple(meta["models"][o]["hidden"]), meta["models"][o]["alpha"]) for o in S.fitted}
+    X, labels, clean, obj = S.data(k)
+    ys = dict(labels, **({OBJ: obj} if S.learned_obj else {}))
+    models = {o: S.model(X, ys[o], *ch[o]) for o in S.fitted}
+    z = np.load(P["fits"])
+    th0 = {o: z[f"theta0_{o}"] for o in S.outputs}
+    thc = {o: z[f"clean_{o}"] for o in S.outputs}
+    obj_fit = (models[OBJ], z[f"theta_{OBJ}"]) if S.learned_obj else None
+    return meta, ch, X, ys, clean, models, th0, thc, obj_fit
+
+
+# --------------------------------------------------------------------------
+# Per redraw: every method
+# --------------------------------------------------------------------------
+def stage_run(args):
+    import torch
+    from probe_focp import _incumbent_log
+    from probe_rc_ridge import CONF_ALPHAS
+    from src.methods.cmicl import conformal_quantile
+    torch.set_num_threads(args.threads)
+    S = Multi(args.inst)
+    k = args.redraw
+    meta, ch, X, ys, clean, models, th0, thc, obj_fit = _load(S, k)
+    P = _paths(args.inst, k)
+    path = P["run"]
+    rec = json.load(open(path)) if os.path.exists(path) else {"inst": args.inst, "redraw": k, "rows": []}
+    rec.update(limits=S.limit, sense=S.sense, sd=S.sd, R=meta["R"])
+    sig = {o: S.sigma(o, clean) for o in S.outputs}
+    tau = {o: 0.05 * S.sd[o] for o in S.outputs}
+    n = len(X)
+
+    def save():
+        _save(os.path.basename(path), rec)
+
+    def judge(xx):
+        out = {"x": xx.tolist(), "true_obj": S.true_obj(xx), "per": {}}
+        T = S.inst.truth(xx)
+        for o in S.outputs:
+            c = float(models[o].predict(xx[None], thc[o])[0])
+            t = float(T[o][0])
+            out["per"][o] = {"h": float(models[o].predict(xx[None], th0[o])[0]), "clean": c, "truth": t,
+                             "truth_ok": bool(S.sense[o] * (t - S.limit[o]) >= 0),
+                             "clean_ok": bool(S.sense[o] * (c - S.limit[o]) >= -1e-9)}
+        out["truth_ok"] = all(v["truth_ok"] for v in out["per"].values())
+        out["clean_ok"] = all(v["clean_ok"] for v in out["per"].values())
+        return out
+    done = {(r_["kind"], r_["param"]) for r_ in rec["rows"]}
+
+    def add(kind, param, res, **extra):
+        row = {"kind": kind, "param": param, "status": res["status"], "time_s": res["time_s"],
+               "prescribed": res["x"] is not None, "obj": res.get("obj"), "mip_gap": res.get("mip_gap")}
+        if res["x"] is not None:
+            row.update(judge(res["x"]))
+        row.update(extra)
+        rec["rows"].append(row)
+        done.add((kind, param))
+        save()
+
+    def net_master(shift=0.0, cuts=None):
+        m, x, u = S.master(obj_fit)
+        for o in S.outputs:
+            S.con(m, o, models[o].gurobi_out(m, u, th0[o]), shift * S.sd[o])
+            for th in (cuts or {}).get(o, []):
+                S.con(m, o, models[o].gurobi_out(m, u, th), tau[o])
+        return S.solve(m, x)
+
+    if ("nominal", 0.0) not in done:
+        add("nominal", 0.0, net_master())
+    for mg in MARGINS:
+        if ("margin", mg) not in done:
+            add("margin", mg, net_master(shift=mg))
+
+    def focp(sc):
+        R = meta["R"] * sc
+        tag = f"focp_s{sc:g}"
+        ck = P["cuts"].format(tag=tag)
+        loop = rec.setdefault("loops", {}).setdefault(tag, [])
+        cuts, zs = {o: [] for o in S.outputs}, {o: [] for o in S.outputs}
+        if os.path.exists(ck) and loop:
+            zc = np.load(ck)
+            for o in S.outputs:
+                cuts[o], zs[o] = list(zc[f"cuts_{o}"]), list(zc[f"zs_{o}"])
+        rng = np.random.default_rng([args.seed, k, 13, len(loop), int(round(100 * sc))])
+        t_loop, conv, res = time.time(), False, None
+        while len(loop) < args.max_iter:
+            res = net_master(cuts=cuts)
+            if res["x"] is None:
+                break
+            x = res["x"]
+            it = {"obj": res["obj"], "master_s": res["time_s"], "status": res["status"], "worst": {}, "sep_s": {},
+                  "n_cuts": {o: len(cuts[o]) for o in S.outputs}}
+            added = 0
+            for o in S.outputs:
+                sgn = -S.sense[o]                     # the adversary lowers a floor, raises a cap
+                starts = [("zero", np.zeros(n))]
+                if cuts[o]:
+                    hs = [sgn * float(models[o].predict(x[None], th)[0]) for th in cuts[o]]
+                    starts.append(("warm", zs[o][int(np.argmax(hs))]))
+                for j in range(4):
+                    g = rng.standard_normal(n)
+                    starts.append((f"random{j}", R * g / np.linalg.norm(g)))
+                t1 = time.time()
+                best = ascend(models[o], x, ys[o], sig[o], R, th0[o], starts, None, sign=sgn, max_steps=20,
+                              box=S.box)
+                worst = float(models[o].predict(x[None], best["theta"])[0])
+                it["worst"][o], it["sep_s"][o] = worst, time.time() - t1
+                if S.sense[o] * (worst - S.limit[o]) < 0:
+                    cuts[o].append(best["theta"])
+                    zs[o].append(best["z"])
+                    added += 1
+            loop.append(it)
+            print(f"{args.inst} k{k} {tag} iter {len(loop)}: obj {res['obj']:.3f} cuts +{added} "
+                  + " ".join(f"{o} {S.sense[o] * (it['worst'][o] - S.limit[o]) / S.sd[o]:+.2f}sd" for o in S.outputs)
+                  + f" (master {res['time_s']:.1f}s, sep {sum(it['sep_s'].values()):.0f}s)", flush=True)
+            if added == 0:
+                conv = True
+                break
+            np.savez(ck, **{f"cuts_{o}": np.array(cuts[o]).reshape(len(cuts[o]), models[o].p) for o in S.outputs},
+                     **{f"zs_{o}": np.array(zs[o]).reshape(len(zs[o]), n) for o in S.outputs})
+            save()
+        if res is not None and res["x"] is not None:
+            x, att = res["x"], {}
+            for o in S.outputs:
+                sgn = -S.sense[o]
+                starts = [("zero", np.zeros(n))] + [(f"random{j}", R * g / np.linalg.norm(g))
+                                                    for j, g in enumerate(rng.standard_normal((args.attack_starts, n)))]
+                a = ascend(models[o], x, ys[o], sig[o], R, th0[o], starts, None, sign=sgn,
+                           max_steps=args.attack_steps, halvings=8, box=S.box)
+                aw = float(models[o].predict(x[None], a["theta"])[0])
+                att[o] = {"worst": aw, "gap_sd": S.sense[o] * (aw - S.limit[o]) / S.sd[o]}
+            add("focp", sc, dict(res, time_s=time.time() - t_loop), R=R, iters=len(loop), converged=conv,
+                attack=att, n_cuts={o: len(cuts[o]) for o in S.outputs},
+                master_statuses=[i["status"] for i in loop])
+        else:
+            add("focp", sc, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop, "x": None},
+                R=R, iters=len(loop), converged=False,
+                abstained=bool(res is not None and res["status"] in (3, 4)))
+
+    for sc in args.scales:
+        if ("focp", sc) not in done:
+            focp(sc)
+
+    if not args.skip_baselines:
+        # split conformal and C-MICL per output, on the redraw's h80 and u
+        zb = np.load(P["base"])
+        cal, tr = zb["cal"], zb["tr"]
+        hm, um, th_h, th_u, scores = {}, {}, {}, {}, {}
+        for o in S.outputs:
+            y, s_ = ys[o], S.sense[o]
+            hm[o] = S.model(X[tr], y[tr], *ch[o])
+            th_h[o], th_u[o] = zb[f"h_{o}"], zb[f"u_{o}"]
+            resid = np.abs(y[tr] - hm[o].predict(X[tr], th_h[o]))
+            um[o] = MLPModel(X[tr], S.lb, S.ub_s, resid, alpha=0.01)       # width net: (32, 32), mu 0, sd 1
+            um[o].mu, um[o].sd = 0.0, 1.0
+            h_cal, u_cal = hm[o].predict(X[cal], th_h[o]), um[o].predict(X[cal], th_u[o])
+            adv = s_ * (h_cal - y[cal])                                      # adverse residual: model too optimistic
+            with np.errstate(divide="ignore", invalid="ignore"):
+                r2, r1 = np.abs(y[cal] - h_cal) / u_cal, adv / u_cal
+            scores[o] = {"conformal2": np.abs(y[cal] - h_cal), "conformal1": adv,
+                         "cmicl2": np.where(np.isnan(r2) | (u_cal <= 0), np.inf, r2),
+                         "cmicl1": np.where(np.isnan(r1) | (u_cal <= 0), np.inf, r1)}
+        for a in CONF_ALPHAS:
+            for kind in ("conformal2", "conformal1", "cmicl2", "cmicl1"):
+                if (kind, a) in done:
+                    continue
+                q = {o: float(conformal_quantile(scores[o][kind], a)) for o in S.outputs}
+                if not all(np.isfinite(v) for v in q.values()):
+                    add(kind, a, {"status": -1, "time_s": 0.0, "x": None}, q=q)
+                    continue
+                m, x, u = S.master(obj_fit)
+                for o in S.outputs:
+                    he = hm[o].gurobi_out(m, u, th_h[o])
+                    if kind.startswith("conformal"):
+                        m.addConstr(S.sense[o] * he - q[o] >= S.sense[o] * S.limit[o])
+                    else:
+                        ue = um[o].gurobi_out(m, u, th_u[o])
+                        m.addConstr(S.sense[o] * he - q[o] * ue >= S.sense[o] * S.limit[o])
+                        m.addConstr(ue >= 0.0)
+                add(kind, a, S.solve(m, x), q=q)
+
+        # the wrapper: P bootstrap networks per output, at least ceil((1 - a) P) satisfied
+        zw = np.load(P["wrap"])
+        bms = {o: [(S.model(X[zw[f"ix_{o}_{p}"]], ys[o][zw[f"ix_{o}_{p}"]], *ch[o]), zw[f"{o}_{p}"])
+                   for p in range(WRAP_P_MAX)] for o in S.outputs}
+        for Pn, alphas in ((WRAP_P, WRAP_ALPHAS), (WRAP_P_MAX, [0.0])):
+            for a in alphas:
+                key = ("wrapper" if Pn == WRAP_P else f"wrapper_P{Pn}", a)
+                if key in done:
+                    continue
+                need = int(np.ceil((1 - a) * Pn - 1e-9))
+                m, x, u = S.master(obj_fit, limit=args.time_limit)
+                for o in S.outputs:
+                    s_, b_ = S.sense[o], S.limit[o]
+                    if need == Pn:
+                        for bm, th in bms[o][:Pn]:
+                            m.addConstr(s_ * bm.gurobi_out(m, u, th) >= s_ * b_)
+                    else:
+                        zv = m.addVars(Pn, vtype=GRB.BINARY)
+                        for p, (bm, th) in enumerate(bms[o][:Pn]):
+                            m.addConstr((zv[p] == 1) >> (s_ * bm.gurobi_out(m, u, th) >= s_ * b_))
+                        m.addConstr(zv.sum() >= need)
+                cb, log = _incumbent_log(m)
+                res = S.solve(m, x, cb)
+                add(key[0], a, res, need=need, P=Pn, time_limit=args.time_limit, incumbents=log,
+                    bound=float(m.ObjBound) if m.SolCount > 0 else None)
+    rec["done"] = True
+    save()
+    rows = {(r_["kind"], r_["param"]): r_ for r_ in rec["rows"]}
+    print(f"{args.inst} k{k} done: " + "; ".join(
+        f"{kd} {pm:g}: {'none' if not r_['prescribed'] else ('ok' if r_['truth_ok'] else 'VIOL')}"
+        for (kd, pm), r_ in rows.items() if kd in ("nominal", "focp", "margin")), flush=True)
+
+
+# --------------------------------------------------------------------------
+# Summary, frontier, time-limit rule
+# --------------------------------------------------------------------------
+def _interp(points, lvl):
+    """points: (rate, cost) from loosest to strictest setting (frontier_wfp.py)."""
+    r = np.array([p[0] for p in points])
+    c = np.array([p[1] for p in points])
+    if (r >= lvl).sum() == 0:
+        return None
+    i = int(np.argmax(r >= lvl))
+    if i == 0:
+        return c[0]
+    w = (lvl - r[i - 1]) / (r[i] - r[i - 1])
+    return c[i - 1] + w * (c[i] - c[i - 1])
+
+
+def stage_summary(args):
+    inst = args.inst
+    fits = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(OUT_DIR, f"multi_{inst}_k[0-9][0-9][0-9]_fit.json")))]
+    fits = [f for f in fits if "R" in f]
+    if fits:
+        f0 = fits[0]
+        print(f"{inst}: models " + ", ".join(f"{o} {arch_tag(v['hidden'])} a{v['alpha']:g}" for o, v in f0["models"].items()))
+        Rs = np.array([f["R"] for f in fits])
+        print(f"{len(fits)} redraws fitted; radius (c) median {np.median(Rs):.2f} (range {Rs.min():.2f} to {Rs.max():.2f}); "
+              f"Bonferroni median {np.median([f['R_bonferroni'] for f in fits]):.2f}; by output median "
+              + ", ".join(f"{o} {np.median([f['R_by_output'][o] for f in fits]):.2f}" for o in f0["R_by_output"]))
+        print("polish: eigmin_out median " + ", ".join(
+            f"{o} {np.median([f['polish'][o]['eigmin_out'] for f in fits if 'polish' in f]):.1e}" for o in f0["R_by_output"]))
+    recs = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(OUT_DIR, f"multi_{inst}_k[0-9][0-9][0-9].json")))]
+    recs = [r for r in recs if any(x["kind"] == "nominal" for x in r["rows"])]
+    print(f"{len(recs)} runs")
+    rows = []
+    for r in recs:
+        nom = next(x for x in r["rows"] if x["kind"] == "nominal")
+        for x in r["rows"]:
+            kind, prm = x["kind"], x["param"]
+            if kind == "wrapper_P50":
+                kind, prm = "wrapper", -1.0                 # P = 50 at a = 0: stricter than any P = 20 setting
+            st = x["status"]
+            if kind == "focp" and x.get("master_statuses"):
+                st = x["master_statuses"][-1]
+            rows.append({"k": r["redraw"], "method": kind, "p": prm, "presc": x["prescribed"],
+                         "t": bool(x.get("truth_ok")), "c": bool(x.get("clean_ok")), "status": st,
+                         "loss": (100 * (nom["true_obj"] - x["true_obj"]) / abs(nom["true_obj"])
+                                  if x["prescribed"] and nom["prescribed"] else np.nan),
+                         "time": x["time_s"], "iters": x.get("iters"), "conv": x.get("converged")})
+    import pandas as pd
+    df = pd.DataFrame(rows)
+    if df.empty:
+        return
+
+    def se(g, col):
+        m = g.groupby("k")[col].mean()
+        return float(m.std(ddof=1) / np.sqrt(len(m))) if len(m) > 1 else np.nan
+    print("method param | runs | prescribed | joint truth (se) | joint clean (se) | objective lost % (truth) | "
+          "proved optimal or infeasible | time median")
+    tab = []
+    for (mth, prm), g in df.groupby(["method", "p"]):
+        pr = g[g.presc]
+        okf = float(np.mean(np.isin(g.status, SOLVED)))
+        tab.append({"method": mth, "p": prm, "truth": pr.t.mean() if len(pr) else np.nan,
+                    "clean": pr.c.mean() if len(pr) else np.nan, "cost": pr.loss.mean(), "presc": g.presc.mean()})
+        print(f"{mth:11s} {prm:6g} | {len(g):3d} | {g.presc.mean():.2f} | {pr.t.mean() if len(pr) else np.nan:.2f} "
+              f"({se(pr, 't') if len(pr) else np.nan:.2f}) | {pr.c.mean() if len(pr) else np.nan:.2f} "
+              f"({se(pr, 'c') if len(pr) else np.nan:.2f}) | {pr.loss.mean():+.2f} | {okf:.2f}"
+              f"{'' if okf >= 0.95 else ' FAILS the time rule'} | {g.time.median():.1f}s")
+    fo = df[df.method == "focp"]
+    if len(fo):
+        print("FO-CP loop: iterations median " + ", ".join(
+            f"s {s:g}: {g.iters.median():.0f} (converged {np.mean(g.conv.astype(bool)):.2f})" for s, g in fo.groupby("p")))
+    tab = pd.DataFrame(tab)
+    order = {"focp": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
+             "cmicl2": False, "wrapper": False}
+    for ref, lab in (("clean", "clean-label model"), ("truth", "truth")):
+        for lvl in (0.9, 0.95):
+            out = []
+            for mth, asc in order.items():
+                t = tab[(tab.method == mth) & tab[ref].notna()].sort_values("p", ascending=asc)
+                if t.empty:
+                    continue
+                c = _interp(list(zip(t[ref], t.cost)), lvl)
+                out.append(f"{mth} " + (f"{c:.2f}%" if c is not None else "never"))
+            print(f"at equal feasibility vs the {lab}, {lvl}: " + "; ".join(out))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--inst", choices=["grid", "pricing"], required=True)
+    ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary"], required=True)
+    ap.add_argument("--arch", default="16x16")
+    ap.add_argument("--output", default=None, help="cv: one output only")
+    ap.add_argument("--redraw", type=int, default=0)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--n-draws", type=int, default=200)
+    ap.add_argument("--n-sample", type=int, default=5000)
+    ap.add_argument("--eps", type=float, default=0.1)
+    ap.add_argument("--max-iter", type=int, default=20)
+    ap.add_argument("--scales", type=float, nargs="*", default=SCALES)
+    ap.add_argument("--skip-baselines", action="store_true")
+    ap.add_argument("--attack-starts", type=int, default=5)
+    ap.add_argument("--attack-steps", type=int, default=20)
+    ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
+    args = ap.parse_args()
+    {"screen": stage_screen, "cv": stage_cv, "fit": stage_fit, "run": stage_run,
+     "summary": stage_summary}[args.stage](args)
