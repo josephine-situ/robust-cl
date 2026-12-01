@@ -1128,6 +1128,37 @@ arrays. The simulated radius at 200 draws is a cluster job.
 
 ## Sequence
 
+**Handoff (2026-11-30 evening; for the next session).** JS chose to build
+TWO new multi-constraint examples, the grid and pricing (`probe_newinst.py`,
+both GO; see progress 2026-11-30 "Three new multi-constraint instances").
+Rationale: pricing has the broadest application base and OR readership
+(Ferreira, Lee & Simchi-Levi 2016, 751 citations); the grid is where networks
+are embedded as constraints today without guarantees (Panagi et al. 2026;
+Zeng, Liu & Zhang, IEEE TPWRS 2026 on the same 33-bus feeder; Kody et al.
+2022). The recommendation feed is not pursued.
+Tasks, in order, for each of the grid and pricing:
+1. Model choice per learned output: nominal MIO screen + 5-fold CV over
+   architectures and α on a pilot draw (as `probe_ss2.py` stages screen/cv;
+   argmin CV, the rule used everywhere).
+2. A per-redraw `fit` stage: polished θ₀ (`probe_focp.polish`, fix A),
+   clean-label fits, radius (c) joint over the outputs on a domain sample
+   (Gaussian σ for the grid; Poisson σ = sqrt(d) per row for pricing, as
+   SS2's per-row binomial σ, labels boxed at 0 for counts), and the
+   baselines' own fits.
+3. A `run` stage: nominal, margins, FO-CP (one set per output, joint radius,
+   a cut per violated output, attack), split conformal and C-MICL per output
+   (one- and two-sided), the wrapper (P = 20, a grid; P = 50 at a = 0).
+   Reuse `probe_ss2.py`'s run stage and `probe_p3multi.py`'s FO-CP stage
+   (both already do multi-constraint FO-CP; P3's 17 runs: joint truth 1.00
+   at +6.7% vs a 2σ margin at +21.9%).
+4. 100 redraws (CPU, 6 workers; mit_preemptable), summary with the
+   equal-feasibility frontier (as `frontier_wfp.py`) and the time-limit rule
+   (`q5_optimal.py`).
+Still pending from today: the SS2 certified-fallback pilot (job 31094168,
+redraw 0, cohorts 0 to 11; write up with `probe_ss2.py --stage summary`;
+resubmit TIMEOUT cohorts with STAGE=run K=0 S="" FB="4 3 2 1.5 1 0.5" TL=600);
+JS's call on the df-corrected σ̂ as recipe step 1 (proposed, not rerun).
+
 Revised 2026-11-29 for DB's focus (networks and FO-CP, three examples).
 Done: F−1, P1, the FO-CP gate (F0, F1), F2 and its baselines and frontier on
 the reactor, WFP with FO-CP and the baselines except the wrapper.
