@@ -234,12 +234,21 @@ def _clip(y, box):
     return y if box is None else np.clip(y, box[0], box[1])
 
 
-def _w_draw(model, y, th0, Xs, h0, snorm, sig, sense, box, seed):
-    """One W for one output (module level, for the worker pool): the max over the
-    domain sample of the adverse change (sense-signed) over ||sigma s(x)||."""
+def _w_draw(model, y, th0, Xs, h0, snorm, sig, sense, box, seed, limit=None):
+    """One draw for one output (module level, for the worker pool): W = the max over
+    the domain sample of the adverse change (sense-signed) over ||sigma s(x)||; and,
+    given the limit, the gap-aware W_gap = the max of g(x) / ||sigma s(x)|| over the
+    points where the adverse change exceeds the nominal slack g = sense (h0 - b) >= 0
+    (0 if there is none)."""
     e = sig * np.random.default_rng(list(seed)).standard_normal(len(y))
     th, _ = model.train(_clip(y + e, box), th0)
-    return float((-sense * (model.predict(Xs, th) - h0) / snorm).max())
+    adv = -sense * (model.predict(Xs, th) - h0)
+    W = float((adv / snorm).max())
+    if limit is None:
+        return W
+    g = sense * (h0 - limit)
+    hit = (g >= 0) & (adv > g)
+    return W, (float((g[hit] / snorm[hit]).max()) if hit.any() else 0.0)
 
 
 def stage_fit(args):
@@ -301,7 +310,15 @@ def stage_fit(args):
                 store[f"ix_{o}_{p}"] = ix
         np.savez(P["wrap"], **store)
         print(f"fit {args.inst} k{k}: {WRAP_P_MAX} bootstrap networks per output stored", flush=True)
-    if "R" not in meta:
+    # Gap-aware radius (2026-12-01, found on pricing: W's max sat where demand ~ 0,
+    # far below capacity, where ||sigma s|| is small and a retrain moves h by 2-5
+    # units; R = 27). A draw can break a certificate h0 + R ||sigma s|| <= b at x
+    # only if its adverse change exceeds the slack g(x) = sense (h0 - b) >= R ||sigma s||,
+    # so P(violation at x*) <= P(W_gap >= R) with W_gap = max over {adv > g >= 0} of
+    # g / ||sigma s|| <= W: the same argument as radius (c), strictly tighter.
+    # R_gap comes from the same draws as R; on redraws fitted before it, from fresh
+    # draws (seed suffix 1; stored in *_Wgap.npz, R untouched).
+    if "R" not in meta or "R_gap" not in meta:
         Xs = S.domain_sample(args.n_sample, args.seed)
         sig = {o: S.sigma(o, clean) for o in S.outputs}
         snorm, h0 = {}, {}
@@ -312,22 +329,32 @@ def stage_fit(args):
             h0[o] = models[o].predict(Xs, th0[o])
         t1 = time.time()
         jobs = [(o, i) for i in range(args.n_draws) for o in S.outputs]
+        fresh = "R" in meta                   # R exists: these draws only give R_gap
         argl = [(models[o], ys[o], th0[o], Xs, h0[o], snorm[o], sig[o], S.sense[o], S.box,
-                 (args.seed, k, 11, i, j)) for o, i in jobs for j in [S.outputs.index(o)]]
+                 (args.seed, k, 11, i, j) + ((1,) if fresh else ()), S.limit[o])
+                for o, i in jobs for j in [S.outputs.index(o)]]
         out = (list(_pool(WORKERS).map(_w_draw, *zip(*argl))) if WORKERS > 1 else [_w_draw(*a) for a in argl])
-        W = {o: np.array([w for (oo, _), w in zip(jobs, out) if oo == o]) for o in S.outputs}
-        np.savez(P["W"], **W)
+        W = {o: np.array([w[0] for (oo, _), w in zip(jobs, out) if oo == o]) for o in S.outputs}
+        Wg = {o: np.array([w[1] for (oo, _), w in zip(jobs, out) if oo == o]) for o in S.outputs}
         N = args.n_draws
         kk = min(int(np.ceil((N + 1) * (1 - args.eps))), N)
         kb = min(int(np.ceil((N + 1) * (1 - args.eps / len(S.outputs)))), N)
-        Wj = np.max([W[o] for o in S.outputs], axis=0)
-        meta.update(R=float(np.sort(Wj)[kk - 1]), R_by_output={o: float(np.sort(W[o])[kk - 1]) for o in S.outputs},
-                    R_bonferroni=float(max(np.sort(W[o])[kb - 1] for o in S.outputs)),
-                    n_points=int(len(Xs)), n_draws=N, eps=args.eps, radius_s=time.time() - t1)
+        if not fresh:
+            np.savez(P["W"], **W)
+            Wj = np.max([W[o] for o in S.outputs], axis=0)
+            meta.update(R=float(np.sort(Wj)[kk - 1]), R_by_output={o: float(np.sort(W[o])[kk - 1]) for o in S.outputs},
+                        R_bonferroni=float(max(np.sort(W[o])[kb - 1] for o in S.outputs)),
+                        n_points=int(len(Xs)), n_draws=N, eps=args.eps, radius_s=time.time() - t1)
+        np.savez(P["W"].replace("_W.npz", "_Wgap.npz"), **Wg, **{f"W_{o}": W[o] for o in S.outputs})
+        Wgj = np.max([Wg[o] for o in S.outputs], axis=0)
+        meta.update(R_gap=float(np.sort(Wgj)[kk - 1]),
+                    R_gap_by_output={o: float(np.sort(Wg[o])[kk - 1]) for o in S.outputs},
+                    R_gap_fresh_draws=fresh)
         save()
     print(f"fit {args.inst} k{k}: R {meta['R']:.2f} (by output "
           + ", ".join(f"{o} {v:.2f}" for o, v in meta["R_by_output"].items())
-          + f"; Bonferroni {meta['R_bonferroni']:.2f})", flush=True)
+          + f"; Bonferroni {meta['R_bonferroni']:.2f}); gap-aware R_gap {meta['R_gap']:.2f} (by output "
+          + ", ".join(f"{o} {v:.2f}" for o, v in meta["R_gap_by_output"].items()) + ")", flush=True)
 
 
 def _load(S, k):
@@ -361,7 +388,7 @@ def stage_run(args):
     P = _paths(args.inst, k)
     path = P["run"]
     rec = json.load(open(path)) if os.path.exists(path) else {"inst": args.inst, "redraw": k, "rows": []}
-    rec.update(limits=S.limit, sense=S.sense, sd=S.sd, R=meta["R"])
+    rec.update(limits=S.limit, sense=S.sense, sd=S.sd, R=meta["R"], R_gap=meta.get("R_gap"))
     sig = {o: S.sigma(o, clean) for o in S.outputs}
     tau = {o: 0.05 * S.sd[o] for o in S.outputs}
     n = len(X)
@@ -407,9 +434,9 @@ def stage_run(args):
         if ("margin", mg) not in done:
             add("margin", mg, net_master(shift=mg))
 
-    def focp(sc):
-        R = meta["R"] * sc
-        tag = f"focp_s{sc:g}"
+    def focp(sc, kind="focp"):
+        R = (meta["R_gap"] if kind == "focp_gap" else meta["R"]) * sc
+        tag = f"{kind}_s{sc:g}"
         ck = P["cuts"].format(tag=tag)
         loop = rec.setdefault("loops", {}).setdefault(tag, [])
         cuts, zs = {o: [] for o in S.outputs}, {o: [] for o in S.outputs}
@@ -465,17 +492,20 @@ def stage_run(args):
                            max_steps=args.attack_steps, halvings=8, box=S.box)
                 aw = float(models[o].predict(x[None], a["theta"])[0])
                 att[o] = {"worst": aw, "gap_sd": S.sense[o] * (aw - S.limit[o]) / S.sd[o]}
-            add("focp", sc, dict(res, time_s=time.time() - t_loop), R=R, iters=len(loop), converged=conv,
+            add(kind, sc, dict(res, time_s=time.time() - t_loop), R=R, iters=len(loop), converged=conv,
                 attack=att, n_cuts={o: len(cuts[o]) for o in S.outputs},
                 master_statuses=[i["status"] for i in loop])
         else:
-            add("focp", sc, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop, "x": None},
+            add(kind, sc, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop, "x": None},
                 R=R, iters=len(loop), converged=False,
                 abstained=bool(res is not None and res["status"] in (3, 4)))
 
     for sc in args.scales:
         if ("focp", sc) not in done:
             focp(sc)
+    for sc in args.gap_scales:
+        if meta.get("R_gap") is not None and ("focp_gap", sc) not in done:
+            focp(sc, "focp_gap")
 
     if not args.skip_baselines:
         # split conformal and C-MICL per output, on the redraw's h80 and u
@@ -575,6 +605,10 @@ def stage_summary(args):
         print(f"{len(fits)} redraws fitted; radius (c) median {np.median(Rs):.2f} (range {Rs.min():.2f} to {Rs.max():.2f}); "
               f"Bonferroni median {np.median([f['R_bonferroni'] for f in fits]):.2f}; by output median "
               + ", ".join(f"{o} {np.median([f['R_by_output'][o] for f in fits]):.2f}" for o in f0["R_by_output"]))
+        if all("R_gap" in f for f in fits):
+            Rg = np.array([f["R_gap"] for f in fits])
+            print(f"gap-aware R_gap median {np.median(Rg):.2f} (range {Rg.min():.2f} to {Rg.max():.2f}); by output median "
+                  + ", ".join(f"{o} {np.median([f['R_gap_by_output'][o] for f in fits]):.2f}" for o in f0["R_by_output"]))
         print("polish: eigmin_out median " + ", ".join(
             f"{o} {np.median([f['polish'][o]['eigmin_out'] for f in fits if 'polish' in f]):.1e}" for o in f0["R_by_output"]))
     recs = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(OUT_DIR, f"multi_{inst}_k[0-9][0-9][0-9].json")))]
@@ -588,7 +622,7 @@ def stage_summary(args):
             if kind == "wrapper_P50":
                 kind, prm = "wrapper", -1.0                 # P = 50 at a = 0: stricter than any P = 20 setting
             st = x["status"]
-            if kind == "focp" and x.get("master_statuses"):
+            if kind.startswith("focp") and x.get("master_statuses"):
                 st = x["master_statuses"][-1]
             rows.append({"k": r["redraw"], "method": kind, "p": prm, "presc": x["prescribed"],
                          "t": bool(x.get("truth_ok")), "c": bool(x.get("clean_ok")), "status": st,
@@ -615,12 +649,13 @@ def stage_summary(args):
               f"({se(pr, 't') if len(pr) else np.nan:.2f}) | {pr.c.mean() if len(pr) else np.nan:.2f} "
               f"({se(pr, 'c') if len(pr) else np.nan:.2f}) | {pr.loss.mean():+.2f} | {okf:.2f}"
               f"{'' if okf >= 0.95 else ' FAILS the time rule'} | {g.time.median():.1f}s")
-    fo = df[df.method == "focp"]
+    fo = df[df.method.str.startswith("focp")]
     if len(fo):
         print("FO-CP loop: iterations median " + ", ".join(
-            f"s {s:g}: {g.iters.median():.0f} (converged {np.mean(g.conv.astype(bool)):.2f})" for s, g in fo.groupby("p")))
+            f"{m_} s {s:g}: {g.iters.median():.0f} (converged {np.mean(g.conv.astype(bool)):.2f})"
+            for (m_, s), g in fo.groupby(["method", "p"])))
     tab = pd.DataFrame(tab)
-    order = {"focp": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
+    order = {"focp": True, "focp_gap": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
              "cmicl2": False, "wrapper": False}
     for ref, lab in (("clean", "clean-label model"), ("truth", "truth")):
         for lvl in (0.9, 0.95):
@@ -647,6 +682,7 @@ if __name__ == "__main__":
     ap.add_argument("--eps", type=float, default=0.1)
     ap.add_argument("--max-iter", type=int, default=20)
     ap.add_argument("--scales", type=float, nargs="*", default=SCALES)
+    ap.add_argument("--gap-scales", type=float, nargs="*", default=[0.75, 1.0, 1.5], help="run: FO-CP at s x R_gap")
     ap.add_argument("--skip-baselines", action="store_true")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
