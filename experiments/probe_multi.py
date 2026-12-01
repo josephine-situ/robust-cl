@@ -449,8 +449,16 @@ def stage_run(args):
         if ("margin", mg) not in done:
             add("margin", mg, net_master(shift=mg))
 
-    def focp(sc, kind="focp"):
-        R = (meta["R_gap"] if kind == "focp_gap" else meta["R"]) * sc
+    def focp(sc, kind="focp", keep=0):
+        """FO-CP at s x R (kind focp) or s x R_gap (focp_gap). keep = K > 0: the cut
+        pool (2026-12-01, pricing's masters timed out as cut networks piled up).
+        Each master holds, per output, only the K cuts with the least slack at the
+        previous x plus the cuts just added; the rest wait in a pool. Before any
+        separation, every pooled cut is evaluated at the new x (one network
+        evaluation each); violated ones are reactivated and the master re-solved.
+        So the returned x satisfies EVERY cut, as without the pool."""
+        base = "focp_gap" if kind.startswith("focp_gap") else "focp"
+        R = (meta["R_gap"] if base == "focp_gap" else meta["R"]) * sc
         tag = f"{kind}_s{sc:g}"
         ck = P["cuts"].format(tag=tag)
         loop = rec.setdefault("loops", {}).setdefault(tag, [])
@@ -460,14 +468,32 @@ def stage_run(args):
             for o in S.outputs:
                 cuts[o], zs[o] = list(zc[f"cuts_{o}"]), list(zc[f"zs_{o}"])
         rng = np.random.default_rng([args.seed, k, 13, len(loop), int(round(100 * sc))])
+        active = {o: set(range(len(cuts[o]))) for o in S.outputs}
+        statuses = [i["status"] for i in loop]
+
+        def slack(o, j, x):          # sense (h_cut - b) - tau: >= 0 satisfied
+            return S.sense[o] * (float(models[o].predict(x[None], cuts[o][j])[0]) - S.limit[o]) - tau[o]
         t_loop, conv, res = time.time(), False, None
-        while len(loop) < args.max_iter:
-            res = net_master(cuts=cuts)
+        n_masters = 0
+        while len(loop) < args.max_iter and n_masters < 3 * args.max_iter:
+            res = net_master(cuts={o: [cuts[o][j] for j in sorted(active[o])] for o in S.outputs})
+            n_masters += 1
+            statuses.append(res["status"])
             if res["x"] is None:
                 break
             x = res["x"]
+            if keep:
+                back = {o: [j for j in range(len(cuts[o])) if j not in active[o]
+                            and slack(o, j, x) < -1e-3 * S.sd[o]] for o in S.outputs}
+                if any(back.values()):
+                    for o in S.outputs:
+                        active[o].update(back[o])
+                    print(f"{args.inst} k{k} {tag}: {sum(map(len, back.values()))} pooled cuts violated, reactivated "
+                          f"(master {res['time_s']:.1f}s)", flush=True)
+                    continue
             it = {"obj": res["obj"], "master_s": res["time_s"], "status": res["status"], "worst": {}, "sep_s": {},
-                  "n_cuts": {o: len(cuts[o]) for o in S.outputs}}
+                  "n_cuts": {o: len(cuts[o]) for o in S.outputs}, "n_active": {o: len(active[o]) for o in S.outputs},
+                  "n_masters": n_masters}
             added = 0
             for o in S.outputs:
                 sgn = -S.sense[o]                     # the adversary lowers a floor, raises a cap
@@ -487,6 +513,14 @@ def stage_run(args):
                     cuts[o].append(best["theta"])
                     zs[o].append(best["z"])
                     added += 1
+            if keep:                  # prune: the K least-slack old cuts per output, plus the new ones
+                for o in S.outputs:
+                    old = sorted(active[o], key=lambda j: slack(o, j, x))
+                    new = {j for j in range(len(cuts[o])) if j not in active[o] and j >= it["n_cuts"][o]}
+                    active[o] = set(old[:keep]) | new
+            else:
+                for o in S.outputs:
+                    active[o] = set(range(len(cuts[o])))
             loop.append(it)
             print(f"{args.inst} k{k} {tag} iter {len(loop)}: obj {res['obj']:.3f} cuts +{added} "
                   + " ".join(f"{o} {S.sense[o] * (it['worst'][o] - S.limit[o]) / S.sd[o]:+.2f}sd" for o in S.outputs)
@@ -509,7 +543,8 @@ def stage_run(args):
                 att[o] = {"worst": aw, "gap_sd": S.sense[o] * (aw - S.limit[o]) / S.sd[o]}
             add(kind, sc, dict(res, time_s=time.time() - t_loop), R=R, iters=len(loop), converged=conv,
                 attack=att, n_cuts={o: len(cuts[o]) for o in S.outputs},
-                master_statuses=[i["status"] for i in loop])
+                master_statuses=statuses, keep=keep, n_masters=n_masters,
+                all_cuts_ok=bool(all(slack(o, j, x) >= -1e-3 * S.sd[o] for o in S.outputs for j in range(len(cuts[o])))))
         else:
             add(kind, sc, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop, "x": None},
                 R=R, iters=len(loop), converged=False,
@@ -518,9 +553,10 @@ def stage_run(args):
     for sc in args.scales:
         if ("focp", sc) not in done:
             focp(sc)
+    gk = "focp_gap" + (f"_cm{args.cut_keep}" if args.cut_keep else "")
     for sc in args.gap_scales:
-        if meta.get("R_gap") is not None and ("focp_gap", sc) not in done:
-            focp(sc, "focp_gap")
+        if meta.get("R_gap") is not None and (gk, sc) not in done:
+            focp(sc, gk, keep=args.cut_keep)
 
     if not args.skip_baselines:
         # split conformal and C-MICL per output, on the redraw's h80 and u
@@ -591,6 +627,44 @@ def stage_run(args):
     print(f"{args.inst} k{k} done: " + "; ".join(
         f"{kd} {pm:g}: {'none' if not r_['prescribed'] else ('ok' if r_['truth_ok'] else 'VIOL')}"
         for (kd, pm), r_ in rows.items() if kd in ("nominal", "focp", "margin")), flush=True)
+
+
+# --------------------------------------------------------------------------
+# The first-order step (read-only check, 2026-12-01)
+# --------------------------------------------------------------------------
+def stage_firstorder(args):
+    """Radius (c)'s argument (plain or gap-aware) reads FO-CP's certificate at its
+    decision x* to first order: slack g(x*) = sense (h0(x*) - b) >= R ||sigma s(x*)||.
+    FO-CP itself only embeds cuts. Per redraw and output, at x* of each FO-CP row:
+    g / (R ||sigma s||) (>= 1: the step holds), and the a posteriori attack's
+    retrained worst change over the linear one, adv / (R ||sigma s||). Writes
+    multi_<tag>_firstorder.json."""
+    import torch
+    torch.set_num_threads(args.threads)
+    S = Multi(args.inst)
+    out = []
+    for k in range(args.first, args.first + args.n):
+        path = _paths(args.inst, k)["run"]
+        if not os.path.exists(path):
+            continue
+        rec = json.load(open(path))
+        meta, ch, X, ys, clean, models, th0, thc, obj_fit = _load(S, k)
+        sig = {o: S.sigma(o, clean) for o in S.outputs}
+        sens = {o: Sensitivity(models[o], th0[o], ys[o]) for o in S.outputs}
+        for row in rec["rows"]:
+            if not (row["kind"].startswith("focp") and row["prescribed"] and row.get("attack")):
+                continue
+            x = np.array(row["x"])
+            for o in S.outputs:
+                sn = float(np.linalg.norm(sig[o] * sens[o].dh_dy(x[None], None)[:, 0]))
+                h0 = float(models[o].predict(x[None], th0[o])[0])
+                g = S.sense[o] * (h0 - S.limit[o])
+                adv = -S.sense[o] * (row["attack"][o]["worst"] - h0)
+                out.append({"k": k, "kind": row["kind"], "param": row["param"], "output": o, "R": row["R"],
+                            "snorm": sn, "g": g, "adv": adv, "g_ratio": g / (row["R"] * sn),
+                            "adv_ratio": adv / (row["R"] * sn), "truth_ok": row["per"][o]["truth_ok"]})
+        print(f"firstorder {args.inst} k{k}: {len(out)} rows so far", flush=True)
+    _save(f"multi_{_tag(args.inst)}_firstorder.json", out)
 
 
 # --------------------------------------------------------------------------
@@ -675,6 +749,9 @@ def stage_summary(args):
     for ref, lab in (("clean", "clean-label model"), ("truth", "truth")):
         for lvl in (0.9, 0.95):
             out = []
+            for mth in sorted(set(tab.method)):
+                if mth.startswith("focp") and mth not in order:
+                    order[mth] = True
             for mth, asc in order.items():
                 t = tab[(tab.method == mth) & tab[ref].notna()].sort_values("p", ascending=asc)
                 if t.empty:
@@ -687,7 +764,9 @@ def stage_summary(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--inst", choices=["grid", "pricing"], required=True)
-    ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary"], required=True)
+    ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary", "firstorder"], required=True)
+    ap.add_argument("--first", type=int, default=0, help="firstorder: first redraw")
+    ap.add_argument("--n", type=int, default=100, help="firstorder: number of redraws")
     ap.add_argument("--arch", default="16x16")
     ap.add_argument("--output", default=None, help="cv: one output only")
     ap.add_argument("--redraw", type=int, default=0)
@@ -698,6 +777,8 @@ if __name__ == "__main__":
     ap.add_argument("--max-iter", type=int, default=20)
     ap.add_argument("--scales", type=float, nargs="*", default=SCALES)
     ap.add_argument("--gap-scales", type=float, nargs="*", default=[0.75, 1.0, 1.5], help="run: FO-CP at s x R_gap")
+    ap.add_argument("--cut-keep", type=int, default=0,
+                    help="run: FO-CP at R_gap with a cut pool, K active cuts per output (rows focp_gap_cm<K>)")
     ap.add_argument("--skip-baselines", action="store_true")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
@@ -707,4 +788,4 @@ if __name__ == "__main__":
     args = ap.parse_args()
     RULE = args.rule
     {"screen": stage_screen, "cv": stage_cv, "fit": stage_fit, "run": stage_run,
-     "summary": stage_summary}[args.stage](args)
+     "summary": stage_summary, "firstorder": stage_firstorder}[args.stage](args)
