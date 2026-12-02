@@ -3515,6 +3515,118 @@
    "mip_start": true,
    "n_started": 25,
    "all_cuts_ok": false
+  },
+  {
+   "kind": "focp_gapsb3600",
+   "param": 1.0,
+   "status": 9,
+   "time_s": 3687.9679465293884,
+   "prescribed": true,
+   "obj": 670.2914119599513,
+   "mip_gap": 0.2549225725868298,
+   "x": [
+    22.400755313945385,
+    22.75707511788021,
+    25.251180284551463,
+    37.1393922307667
+   ],
+   "true_obj": 568.7311845150579,
+   "per": {
+    "d0": {
+     "h": 4.886408423932849,
+     "clean": 5.346661112483146,
+     "truth": 5.639350894761319,
+     "truth_ok": true,
+     "clean_ok": true
+    },
+    "d1": {
+     "h": 9.751543711778176,
+     "clean": 11.1089282540548,
+     "truth": 10.78916914745323,
+     "truth_ok": true,
+     "clean_ok": true
+    },
+    "d2": {
+     "h": 7.803143070745442,
+     "clean": 7.291308530897721,
+     "truth": 7.277193987084259,
+     "truth_ok": true,
+     "clean_ok": true
+    },
+    "d3": {
+     "h": 0.7260466732781907,
+     "clean": 0.6150403169633805,
+     "truth": 0.3532043504884401,
+     "truth_ok": true,
+     "clean_ok": true
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": true,
+   "R": 5.844477763172162,
+   "iters": 13,
+   "converged": false,
+   "budget": 3600.0,
+   "inter": 3600.0,
+   "grb_threads": 6,
+   "attack": {
+    "d0": {
+     "worst": 13.446578573790426,
+     "gap_sd": -0.08991449668551225
+    },
+    "d1": {
+     "worst": 20.832446984842072,
+     "gap_sd": -1.533269199467902
+    },
+    "d2": {
+     "worst": 22.582790533527493,
+     "gap_sd": -2.913477717151373
+    },
+    "d3": {
+     "worst": 1.472735499739592,
+     "gap_sd": 3.4565228402431982
+    }
+   },
+   "n_cuts": {
+    "d0": 10,
+    "d1": 10,
+    "d2": 9,
+    "d3": 9
+   },
+   "master_statuses": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    9
+   ],
+   "keep": 0,
+   "n_masters": 13,
+   "mip_start": true,
+   "n_started": 13,
+   "all_cuts_ok": false
+  },
+  {
+   "kind": "focp_gapsb3600c",
+   "param": 1.0,
+   "status": -1,
+   "time_s": 3687.978387117386,
+   "prescribed": false,
+   "obj": null,
+   "mip_gap": null,
+   "R": 5.844477763172162,
+   "converged": false,
+   "loop_converged": false,
+   "budget": 3600.0,
+   "inter": 3600.0
   }
  ],
  "limits": {

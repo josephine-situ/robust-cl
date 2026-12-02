@@ -4017,6 +4017,92 @@
     "d3": 4.172242068374273
    },
    "abstained": true
+  },
+  {
+   "kind": "focp_io_gap",
+   "param": 1.0,
+   "status": 9,
+   "time_s": 3632.516865968704,
+   "prescribed": true,
+   "obj": 301.729265431093,
+   "mip_gap": null,
+   "x": [
+    27.48469207995089,
+    30.813870073678494,
+    32.92006659043656,
+    30.7560767574972
+   ],
+   "true_obj": 258.4076418328567,
+   "per": {
+    "d0": {
+     "h": 2.123022449349083,
+     "clean": 1.5536794561221665,
+     "truth": 1.907457314929926,
+     "truth_ok": true,
+     "clean_ok": true
+    },
+    "d1": {
+     "h": 2.441282984982177,
+     "clean": 2.7269547788397848,
+     "truth": 2.596514871189275,
+     "truth_ok": true,
+     "clean_ok": true
+    },
+    "d2": {
+     "h": 1.8532467024020356,
+     "clean": 2.179343957638755,
+     "truth": 2.206333615021267,
+     "truth_ok": true,
+     "clean_ok": true
+    },
+    "d3": {
+     "h": 1.3622217950528306,
+     "clean": 1.84422765928349,
+     "truth": 1.7343058376564953,
+     "truth_ok": true,
+     "clean_ok": true
+    }
+   },
+   "truth_ok": true,
+   "clean_ok": true,
+   "R": 4.956691888021942,
+   "iters": 23,
+   "converged": true,
+   "master_optimum_certified": false,
+   "n_core_updates": 1,
+   "budget": 3600.0,
+   "inter": 60.0,
+   "n_cuts": {
+    "d0": 12,
+    "d1": 11,
+    "d2": 12,
+    "d3": 13
+   },
+   "master_statuses": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9,
+    9
+   ]
   }
  ],
  "limits": {
@@ -6665,6 +6751,238 @@
      "d3": 0.0
     },
     "wall": 58.07780957221985
+   }
+  ],
+  "focp_io_gap_s1": [
+   {
+    "obj": 967.9340774699658,
+    "master_s": 1.3522040843963623,
+    "status": 2,
+    "lam": 1.0,
+    "sep_s": 68.60249781608582,
+    "n_viol": 4,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 840.7949319469512,
+    "master_s": 9.230104446411133,
+    "status": 2,
+    "lam": 1.0,
+    "sep_s": 69.33013343811035,
+    "n_viol": 3,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 828.0132900996391,
+    "master_s": 18.07145357131958,
+    "status": 2,
+    "lam": 1.0,
+    "sep_s": 47.94053339958191,
+    "n_viol": 3,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 823.556662332749,
+    "master_s": 27.250560760498047,
+    "status": 2,
+    "lam": 1.0,
+    "sep_s": 52.01580214500427,
+    "n_viol": 3,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 804.0307384609296,
+    "master_s": 49.53983664512634,
+    "status": 2,
+    "lam": 1.0,
+    "sep_s": 38.10854434967041,
+    "n_viol": 3,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 743.9798068735039,
+    "master_s": 60.00464129447937,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 38.30934453010559,
+    "n_viol": 3,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 690.854808666901,
+    "master_s": 60.00498151779175,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 38.60664367675781,
+    "n_viol": 2,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 695.777732615446,
+    "master_s": 60.00846529006958,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 45.982635259628296,
+    "n_viol": 2,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 666.4303222367552,
+    "master_s": 60.00493001937866,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 39.365604877471924,
+    "n_viol": 2,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 438.4040286821819,
+    "master_s": 60.03366780281067,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 38.10471296310425,
+    "n_viol": 1,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 692.8709009710037,
+    "master_s": 60.005903482437134,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 40.73628234863281,
+    "n_viol": 3,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 495.7627550921158,
+    "master_s": 60.00524687767029,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 36.11010766029358,
+    "n_viol": 1,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 689.7532844489141,
+    "master_s": 60.00630974769592,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 39.30635643005371,
+    "n_viol": 2,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 700.0002213158969,
+    "master_s": 60.00593590736389,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 55.97964024543762,
+    "n_viol": 3,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 603.5002451342931,
+    "master_s": 60.00720977783203,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 39.39495396614075,
+    "n_viol": 2,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 611.629840270007,
+    "master_s": 60.00820994377136,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 41.78855109214783,
+    "n_viol": 3,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 540.1921237159821,
+    "master_s": 60.08273196220398,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 41.968772411346436,
+    "n_viol": 1,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 647.8471132279153,
+    "master_s": 60.290244817733765,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 33.566291093826294,
+    "n_viol": 2,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 415.84505368569796,
+    "master_s": 60.029749393463135,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 41.395095348358154,
+    "n_viol": 1,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 472.0697972111576,
+    "master_s": 60.01006197929382,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 43.65225267410278,
+    "n_viol": 1,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 475.73625633869005,
+    "master_s": 60.041393518447876,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 43.47103428840637,
+    "n_viol": 1,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 301.7292654310924,
+    "master_s": 60.03457260131836,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 35.38944387435913,
+    "n_viol": 0,
+    "final": false,
+    "core_obj": -Infinity
+   },
+   {
+    "obj": 692.6307152386694,
+    "master_s": 1502.804437160492,
+    "status": 9,
+    "lam": 1.0,
+    "sep_s": 32.292667865753174,
+    "n_viol": 2,
+    "final": true,
+    "core_obj": 301.729265431093
    }
   ]
  },

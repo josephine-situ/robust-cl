@@ -1346,6 +1346,18 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   hard redraws the old loop never certified.
 - At 0.75 × R_gap the fallback certifies all 13 finished runs at 19.9% lost
   (old loop 22.0%), in 0.37 h.
+- **Full masters under the same budget** (job 31337570, redraws 0 to 19, no
+  60 s limit on intermediate masters): certifies only 0.15. The rough
+  intermediate masters are what make the budget work.
+- **In-out FO-CP with a certified core** (option B; job 31351097, redraws 40
+  to 59). Separation runs between the master's decision and the best
+  certified decision so far (initially the certified-margin decision, which
+  existed on only 8 of 20 redraws). Certifies 17 of 19 (0.89) within the
+  hour, truth 1.00, 46.7% lost; the old loop certified 0.80 at 41.2% in 1.3 h
+  on the same redraws. It certifies about as often as the plain fallback but
+  is not cheaper, and on 3 redraws it is much dearer (63 to 77% vs 44 to
+  51%): the stabilization accepts conservative points. Not worth its
+  complexity over the fallback.
 - **Proposed for FO-CP under the budget:** report the best
   certified decision, plus whether the master's optimum was certified.
 
