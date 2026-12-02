@@ -1142,6 +1142,10 @@ Status 2026-12-01 (overnight): built as `probe_multi.py` (+ `submit_multi.sh`).
 GRID DONE (progress 2026-12-01): FO-CP as prescribed (gap-aware radius)
 1.00 joint truth at 6.7%, the cheapest method at its nominal level; at equal
 feasibility it ties the margin, and the wrapper is cheapest at 0.9.
+PRICING WITH THE MIP START DONE (progress 2026-12-02): FO-CP certified (1.00 truth when
+converged at R_gap) but the dearest method at equal feasibility after C-MICL (0.95: 29.9% vs
+margin 19.2%); masters rarely proved optimal; pricing is the unfavourable case. Grid unchanged
+with the start. Earlier status:
 PRICING DONE except the wrapper (progress 2026-12-01): FO-CP at 0.75 x R_gap
 prescribes on only 59 of 100 because its masters time out as cut networks
 accumulate (no abstentions; 0.97 truth when it prescribes); only the margin

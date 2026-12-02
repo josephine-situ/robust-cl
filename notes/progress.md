@@ -1313,6 +1313,65 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-02: Pricing with the MIP start on 100 redraws: FO-CP is certified but the dearest method; the grid is unchanged
+
+**Runs.** FO-CP at s × R_gap, s ∈ {0.5, 0.75, 1, 1.5}, with the MIP start,
+on all 100 pricing redraws (jobs 31284272/31284273; 96 to 100 redraws per
+scale when written, the 1.5 × R_gap runs still finishing). The grid was
+rerun the same way (job 31314381) for consistency. Baselines and models are
+as in the pricing entry below; FO-CP decisions that did not converge in 20
+rounds are uncertified and counted separately.
+
+**Grid with the start:** identical to before at every scale (R_gap: 1.00
+joint truth at 6.75%; 0.75 × R_gap: 0.98 at 4.8%). Masters always solved;
+the start only shortened some loops. The frontier is unchanged (FO-CP
+cheapest at 0.95 against the truth, 4.5%).
+
+**Pricing** (joint truth over the four capacities; revenue lost vs the
+nominal, by the truth):
+
+| FO-CP with the start | prescribes | converges | joint truth, converged | revenue lost, converged | last master proved optimal | hours, median |
+|---|---|---|---|---|---|---|
+| 0.5 × R_gap | 100 / 100 | 98 | 0.83 | 15.4% | 0.55 | 0.2 |
+| 0.75 × R_gap | 100 / 100 | 83 | 0.98 | 28.4% | 0.17 | 0.8 |
+| **R_gap (as prescribed)** | 91 / 99 | **56** | **1.00** | **39.5%** | 0.03 | 1.4 |
+| 1.5 × R_gap | 60 / 96 | 24 | 1.00 | 53.4% | 0.00 | 1.5 |
+
+At equal feasibility against the truth (interpolated; FO-CP over its
+prescribed runs):
+
+| level | margin | conformal two-sided | wrapper (P = 20) | conformal one-sided | FO-CP | C-MICL |
+|---|---|---|---|---|---|---|
+| 0.9 | **14.5%** | 16.8% | 19.8% | 24.7% | 24.0% | 37.6% |
+| 0.95 | **19.2%** | 24.2% | 24.6% | 34.5% | 29.9% | 44.6% |
+
+- **FO-CP's guarantee holds on pricing.** Every converged decision at
+  R_gap meets all four capacities against the truth (and the clean-label
+  model). At its nominal level it reaches 1.00 against a 0.9 target.
+- **But it is the dearest method except C-MICL.** At equal feasibility it
+  costs 5 to 10 points more than the margin, and its as-prescribed point
+  gives up 40% of revenue. Two causes, which these runs cannot separate:
+  - **Conservatism.** The radius is a sup over the whole price box, joint
+    over four outputs, and retraining these (16, 16) networks on a
+    relabeled Poisson history moves them by 2 to 5 σ.
+  - **Unsolved masters.** At R_gap only 3% of last masters are proved
+    optimal at 300 s, so FO-CP's decisions are incumbents and its cost
+    includes their optimality gap. FO-CP fails the time-limit rule on
+    pricing at every scale, as do the wrapper and C-MICL.
+- **Convergence falls with the radius**: 98% of loops converge at
+  0.5 × R_gap, 83% at 0.75 and 56% at R_gap. Without convergence the
+  decision is not certified.
+- **Reading for the paper.** The grid is FO-CP's favourable case:
+  homoscedastic noise, near-linear surrogates, small masters. FO-CP is
+  certified there at the cheapest nominal-level cost and on the frontier.
+  Pricing is the unfavourable case: heteroscedastic counts, curved demand,
+  sensitive networks, large masters. FO-CP stays certified but is expensive
+  and slow, and a tuned margin wins. Reporting both is honest and shows
+  where the method's cost comes from.
+- **Not done:** separating conservatism from master suboptimality, e.g.
+  with a 1,200 s master limit on 20 redraws. Worth it only if pricing stays
+  in the paper as more than the unfavourable case.
+
 ## 2026-12-01: A MIP start makes FO-CP prescribe on every pricing redraw; a cut pool does not help
 
 **Problem** (pricing entry below). With FO-CP at R_gap, 41% of pricing runs

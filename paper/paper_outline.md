@@ -527,8 +527,11 @@ injected noise.
   equal-feasibility frontier and the time-limit rule.
   **Grid (2026-12-01):** FO-CP as prescribed (gap-aware radius) 1.00
   joint truth at 6.7%, cheapest at its nominal level, cheapest at 0.95 at
-  equal feasibility. **Pricing:** FO-CP's masters time out (prescribes on
-  59%); only the margin and conformal pass the time rule; fix pending.
+  equal feasibility. **Pricing (with a MIP start in FO-CP's masters,
+  2026-12-02):** FO-CP is certified (1.00 truth when converged at R_gap)
+  but the dearest method at equal feasibility after C-MICL (0.95: 29.9% vs
+  the margin's 19.2%), and its masters rarely solve to optimality: the
+  unfavourable case (heteroscedastic counts, curved demand).
 - **SS2, chemotherapy (RC).** Dropped (JS, 2026-12-01). The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test
