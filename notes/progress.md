@@ -1316,8 +1316,8 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 ## 2026-12-02: Pricing with the MIP start on 100 redraws: FO-CP is certified but the dearest method; the grid is unchanged
 
 **Runs.** FO-CP at s × R_gap, s ∈ {0.5, 0.75, 1, 1.5}, with the MIP start,
-on all 100 pricing redraws (jobs 31284272/31284273; 96 to 100 redraws per
-scale when written, the 1.5 × R_gap runs still finishing). The grid was
+on all 100 pricing redraws (jobs 31284272/31284273; all 100 at every
+scale). The grid was
 rerun the same way (job 31314381) for consistency. Baselines and models are
 as in the pricing entry below; FO-CP decisions that did not converge in 20
 rounds are uncertified and counted separately.
@@ -1334,8 +1334,8 @@ nominal, by the truth):
 |---|---|---|---|---|---|---|
 | 0.5 × R_gap | 100 / 100 | 98 | 0.83 | 15.4% | 0.55 | 0.2 |
 | 0.75 × R_gap | 100 / 100 | 83 | 0.98 | 28.4% | 0.17 | 0.8 |
-| **R_gap (as prescribed)** | 91 / 99 | **56** | **1.00** | **39.5%** | 0.03 | 1.4 |
-| 1.5 × R_gap | 60 / 96 | 24 | 1.00 | 53.4% | 0.00 | 1.5 |
+| **R_gap (as prescribed)** | 92 / 100 | **57** | **1.00** | **39.8%** | 0.03 | 1.4 |
+| 1.5 × R_gap | 61 / 100 | 24 | 1.00 | 53.4% | 0.00 | 1.6 |
 
 At equal feasibility against the truth (interpolated; FO-CP over its
 prescribed runs):
@@ -1359,7 +1359,7 @@ prescribed runs):
     includes their optimality gap. FO-CP fails the time-limit rule on
     pricing at every scale, as do the wrapper and C-MICL.
 - **Convergence falls with the radius**: 98% of loops converge at
-  0.5 × R_gap, 83% at 0.75 and 56% at R_gap. Without convergence the
+  0.5 × R_gap, 83% at 0.75 and 57% at R_gap. Without convergence the
   decision is not certified.
 - **Reading for the paper.** The grid is FO-CP's favourable case:
   homoscedastic noise, near-linear surrogates, small masters. FO-CP is
