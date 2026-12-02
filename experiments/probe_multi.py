@@ -435,10 +435,10 @@ def stage_run(args):
         done.add((kind, param))
         save()
 
-    def net_master(shift=0.0, cuts=None, start=None, limit=TIME_LIMIT):
+    def net_master(shift=0.0, cuts=None, start=None, limit=TIME_LIMIT, shifts=None):
         m, x, u = S.master(obj_fit, limit=limit)
         for o in S.outputs:
-            S.con(m, o, models[o].gurobi_out(m, u, th0[o]), shift * S.sd[o])
+            S.con(m, o, models[o].gurobi_out(m, u, th0[o]), shift * S.sd[o] if shifts is None else shifts[o])
             for th in (cuts or {}).get(o, []):
                 S.con(m, o, models[o].gurobi_out(m, u, th), tau[o])
         if start is not None:              # a partial MIP start on x; Gurobi completes the rest
@@ -619,6 +619,167 @@ def stage_run(args):
                 add(kind + "c", sc, {"status": -1, "time_s": used(), "x": None}, R=R, converged=False,
                     loop_converged=conv, budget=budget, inter=inter)
 
+    def cmargin(sc, kind):
+        """Certified margins (2026-12-02; option A of the speed-up list). FO-CP's
+        separation and certificate, but the master holds no cut networks: it is the
+        nominal problem with one margin m_o per output. When separation at the
+        master's x finds output o violated, its margin rises to the adverse change
+        found there plus tau, m_o <- max(m_o, d_o + tau), d_o = sense-adverse
+        (h_cut(x) - h0(x)); margins only grow, so the loop ends. The decision is
+        certified exactly as a converged FO-CP decision is (separation at x finds
+        no violation at radius R). Under --budget the loop stops at the budget."""
+        R = (meta["R_gap"] if kind.endswith("_gap") else meta["R"]) * sc
+        tag = f"{kind}_s{sc:g}"
+        loop = rec.setdefault("loops", {}).setdefault(tag, [])
+        mg = dict(loop[-1]["margins"]) if loop else {o: 0.0 for o in S.outputs}
+        rng = np.random.default_rng([args.seed, k, 17, len(loop), int(round(100 * sc))])
+        used0 = loop[-1].get("wall", 0.0) if loop else 0.0
+        t_loop, conv, res = time.time(), False, None
+        budget = args.budget or 3600.0
+
+        def used():
+            return used0 + time.time() - t_loop
+        while used() < budget and len(loop) < 200:
+            res = net_master(shifts=mg, limit=max(1.0, budget - used()))
+            if res["x"] is None:
+                break
+            x = res["x"]
+            it = {"obj": res["obj"], "master_s": res["time_s"], "status": res["status"], "worst": {}, "sep_s": {},
+                  "margins": dict(mg)}
+            new = dict(mg)
+            for o in S.outputs:
+                sgn = -S.sense[o]
+                starts = [("zero", np.zeros(n))] + [(f"random{j}", R * g / np.linalg.norm(g))
+                                                    for j, g in enumerate(rng.standard_normal((5, n)))]
+                t1 = time.time()
+                best = ascend(models[o], x, ys[o], sig[o], R, th0[o], starts, None, sign=sgn, max_steps=20, box=S.box)
+                worst = float(models[o].predict(x[None], best["theta"])[0])
+                it["worst"][o], it["sep_s"][o] = worst, time.time() - t1
+                if S.sense[o] * (worst - S.limit[o]) < 0:
+                    d = -S.sense[o] * (worst - float(models[o].predict(x[None], th0[o])[0]))
+                    new[o] = max(mg[o], d + tau[o])
+            it["wall"] = used()
+            loop.append(it)
+            print(f"{args.inst} k{k} {tag} iter {len(loop)}: obj {res['obj']:.3f} margins "
+                  + " ".join(f"{o} {mg[o] / S.sd[o]:.2f}sd" for o in S.outputs)
+                  + f" (master {res['time_s']:.1f}s, sep {sum(it['sep_s'].values()):.0f}s)", flush=True)
+            if new == mg:
+                conv = True
+                break
+            mg = new
+            save()
+        if res is not None and res["x"] is not None:
+            add(kind, sc, dict(res, time_s=used()), R=R, iters=len(loop), converged=conv,
+                margins_sd={o: mg[o] / S.sd[o] for o in S.outputs}, budget=budget,
+                master_statuses=[i["status"] for i in loop] or [res["status"]])
+        else:
+            add(kind, sc, {"status": res["status"] if res else -1, "time_s": used(), "x": None}, R=R,
+                iters=len(loop), converged=False, margins_sd={o: mg[o] / S.sd[o] for o in S.outputs},
+                abstained=bool(res is not None and res["status"] in (3, 4)))
+
+    def separate(x, R, cuts, zs, rng):
+        """FO-CP's separation at x for every output: (worst per output, the violating
+        (theta, z) per output, seconds)."""
+        worst, viol, t1 = {}, {}, time.time()
+        for o in S.outputs:
+            sgn = -S.sense[o]
+            starts = [("zero", np.zeros(n))]
+            if cuts[o]:
+                hs = [sgn * float(models[o].predict(x[None], th)[0]) for th in cuts[o]]
+                starts.append(("warm", zs[o][int(np.argmax(hs))]))
+            for j in range(4):
+                g = rng.standard_normal(n)
+                starts.append((f"random{j}", R * g / np.linalg.norm(g)))
+            best = ascend(models[o], x, ys[o], sig[o], R, th0[o], starts, None, sign=sgn, max_steps=20, box=S.box)
+            worst[o] = float(models[o].predict(x[None], best["theta"])[0])
+            if S.sense[o] * (worst[o] - S.limit[o]) < 0:
+                viol[o] = (best["theta"], best["z"])
+        return worst, viol, time.time() - t1
+
+    def focp_io(sc, kind, core_kind):
+        """In-out FO-CP with a certified core (2026-12-02; option B). The core is a
+        decision separation has certified (initially the certified-margin row
+        core_kind at the same radius). Each round: the master (cut networks, MIP
+        start, --inter-limit seconds) gives x_m; separation runs at
+        x_s = lam x_m + (1 - lam) core. A violation adds its cuts and halves lam's
+        step back (lam <- max(0.25, lam - 0.25)); no violation makes x_s the new core
+        if its model objective is better, and moves lam toward 1. At lam = 1 a
+        certified x_m whose master was not proved optimal is re-solved with the
+        rest of the budget, as in the budget loop. The row reports the core: always
+        certified (anytime). converged = the master's own optimum was certified."""
+        R = (meta["R_gap"] if kind.endswith("_gap") else meta["R"]) * sc
+        tag = f"{kind}_s{sc:g}"
+        cr = next((r_ for r_ in rec["rows"] if r_["kind"] == core_kind and r_["param"] == sc), None)
+        core = np.array(cr["x"]) if cr and cr.get("prescribed") and cr.get("converged") else None
+        core_obj = model_obj(core) if core is not None else -np.inf
+        loop = rec.setdefault("loops", {}).setdefault(tag, [])
+        cuts, zs = {o: [] for o in S.outputs}, {o: [] for o in S.outputs}
+        rng = np.random.default_rng([args.seed, k, 19, int(round(100 * sc))])
+        budget = args.budget or 3600.0
+        t_loop, conv, lam, final, res = time.time(), False, (0.5 if core is not None else 1.0), False, None
+        cands = [core] if core is not None else []
+        n_core = 0
+
+        def used():
+            return time.time() - t_loop
+        while used() < budget:
+            st = best_start(cands, cuts)
+            lim = max(1.0, budget - used()) if final else min(args.inter_limit, budget - used())
+            res = net_master(cuts=cuts, start=st, limit=max(1.0, lim))
+            if res["x"] is None:
+                if not final and res["status"] == 9 and used() < budget - 1:
+                    final = True
+                    continue
+                break
+            xm = res["x"]
+            cands.append(xm)
+            xs = xm if (core is None or lam >= 1.0) else lam * xm + (1 - lam) * core
+            worst, viol, ts = separate(xs, R, cuts, zs, rng)
+            it = {"obj": res["obj"], "master_s": res["time_s"], "status": res["status"], "lam": lam, "sep_s": ts,
+                  "n_viol": len(viol), "final": final, "core_obj": core_obj}
+            loop.append(it)
+            print(f"{args.inst} k{k} {tag} iter {len(loop)}: master obj {res['obj']:.3f} lam {lam:.2f} "
+                  f"violated {sorted(viol)} core obj {core_obj:.3f} (master {res['time_s']:.1f}s, sep {ts:.0f}s)",
+                  flush=True)
+            if viol:
+                for o, (th, z) in viol.items():
+                    cuts[o].append(th)
+                    zs[o].append(z)
+                lam = max(0.25, lam - 0.25) if core is not None else 1.0
+                final = False
+                continue
+            if model_obj(xs) > core_obj:
+                core, core_obj = xs.copy(), model_obj(xs)
+                n_core += 1
+                cands.append(core)
+            if lam >= 1.0:
+                if res["status"] == 2 or final:
+                    conv = res["status"] == 2
+                    break
+                final = True
+            lam = min(1.0, lam + 0.25)
+        it_n = len(loop)
+        if core is not None:
+            add(kind, sc, {"status": res["status"] if res else -1, "time_s": used(), "x": core, "obj": core_obj},
+                R=R, iters=it_n, converged=True, master_optimum_certified=conv, n_core_updates=n_core,
+                budget=budget, inter=args.inter_limit, n_cuts={o: len(cuts[o]) for o in S.outputs},
+                master_statuses=[i["status"] for i in loop])
+        else:
+            add(kind, sc, {"status": res["status"] if res else -1, "time_s": used(), "x": None}, R=R,
+                iters=it_n, converged=False)
+
+    for sc in args.cmargin_scales:
+        if ("cmargin", sc) not in done:
+            cmargin(sc, "cmargin")
+    for sc in args.cmargin_gap_scales:
+        if meta.get("R_gap") is not None and ("cmargin_gap", sc) not in done:
+            cmargin(sc, "cmargin_gap")
+    for sc in args.io_scales:
+        if ("focp_io", sc) not in done:
+            focp_io(sc, "focp_io", "cmargin")
+    for sc in args.io_gap_scales:
+        if meta.get("R_gap") is not None and ("focp_io_gap", sc) not in done:
+            focp_io(sc, "focp_io_gap", "cmargin_gap")
     for sc in args.scales:
         if ("focp", sc) not in done:
             focp(sc)
@@ -905,7 +1066,7 @@ def stage_summary(args):
             if kind == "wrapper_P50":
                 kind, prm = "wrapper", -1.0                 # P = 50 at a = 0: stricter than any P = 20 setting
             st = x["status"]
-            if kind.startswith("focp") and x.get("master_statuses"):
+            if kind.startswith(("focp", "cmargin")) and x.get("master_statuses"):
                 st = x["master_statuses"][-1]
             rows.append({"k": r["redraw"], "method": kind, "p": prm, "presc": x["prescribed"],
                          "t": bool(x.get("truth_ok")), "c": bool(x.get("clean_ok")), "status": st,
@@ -944,7 +1105,7 @@ def stage_summary(args):
         for lvl in (0.9, 0.95):
             out = []
             for mth in sorted(set(tab.method)):
-                if mth.startswith("focp") and mth not in order:
+                if (mth.startswith("focp") or mth.startswith("cmargin")) and mth not in order:
                     order[mth] = True
             for mth, asc in order.items():
                 t = tab[(tab.method == mth) & tab[ref].notna()].sort_values("p", ascending=asc)
@@ -980,6 +1141,14 @@ if __name__ == "__main__":
                     help="run: FO-CP wall-clock budget per decision, seconds (0: the old 20-round loop, 300 s masters); "
                          "rows focp_gap...b<inter>")
     ap.add_argument("--inter-limit", type=float, default=60.0, help="run, with --budget: intermediate master limit")
+    ap.add_argument("--io-scales", type=float, nargs="*", default=[],
+                    help="run: in-out FO-CP with a certified core at s x R (rows focp_io; core = the cmargin row)")
+    ap.add_argument("--io-gap-scales", type=float, nargs="*", default=[],
+                    help="run: the same at s x R_gap (rows focp_io_gap; core = cmargin_gap)")
+    ap.add_argument("--cmargin-scales", type=float, nargs="*", default=[],
+                    help="run: certified margins at s x R (rows cmargin)")
+    ap.add_argument("--cmargin-gap-scales", type=float, nargs="*", default=[],
+                    help="run: certified margins at s x R_gap (rows cmargin_gap)")
     ap.add_argument("--skip-baselines", action="store_true")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
