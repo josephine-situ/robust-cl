@@ -1313,6 +1313,61 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-01: A MIP start makes FO-CP prescribe on every pricing redraw; a cut pool does not help
+
+**Problem** (pricing entry below). With FO-CP at R_gap, 41% of pricing runs
+ended with a master that had no feasible point after 300 s. Each round
+embeds one more (16, 16) network per violated output.
+
+**Three variants, on pricing redraws 0 to 19** (argmin models, R_gap,
+FO-CP at 0.75 and 1 × R_gap):
+- **Cut pool** (`--cut-keep 2`). Each master holds per output only the 2
+  cuts with least slack at the last x, plus the new ones. Pooled cuts are
+  rechecked at every x by evaluating the networks, and reactivated if
+  violated.
+- **MIP start** (`--mip-start`). Before each master, the decisions in hand
+  (the margin solutions and earlier FO-CP iterates) are checked against
+  every nominal constraint and cut. The best one by the model objective is
+  given to Gurobi as a start, so every master has an incumbent.
+- **Both.**
+
+Jobs: pool alone 31205354 (cancelled after 2 h: it kept reactivating cuts,
+masters stayed at 300 s; 3 of 20 finished), pool + start 31211830, start
+alone 31211831 (16 of 20 at 0.75, 10 of 20 at 1 when written).
+
+| FO-CP at 0.75 × R_gap | prescribes | converges in 20 rounds | joint truth when converged | revenue lost when converged | masters proved optimal | hours, median |
+|---|---|---|---|---|---|---|
+| original | 10 / 20 | 8 | 1.00 | 24% | 0.41 | 1.0 |
+| pool + start | 20 / 20 | 14 | 1.00 | 29% | 0.49 | 1.9 |
+| start alone | 16 / 16 | 13 | 1.00 | 34% | 0.36 | 1.2 |
+
+At 1 × R_gap: original 3 of 20 converge; pool + start 8 of 20; start alone 9
+of 10 so far. Margins on the same redraws: 1 / 1.5 / 2 σ give 0.90 / 0.95 /
+1.00 truth at 11.7 / 22.3 / 34.6%.
+
+- **The MIP start is the fix for "no decision."** No master ends without an
+  incumbent, so FO-CP returns a decision on every redraw. Converged
+  decisions meet every limit (1.00 truth, 1.00 clean).
+- **The pool adds little and doubles the time.** As x moves, dropped cuts
+  become violated again, so masters still carry 3 to 7 cuts per output.
+  Adopted: the MIP start alone, which is simpler and faster.
+- **Remaining limits.**
+  - 20 to 30% of loops have not converged after 20 rounds. Their last x
+    violates the newest cuts, so those decisions are reported as
+    uncertified (`converged` false).
+  - Masters are still mostly not proved optimal at 300 s, so pricing's FO-CP
+    fails the time-limit rule. Costs include the incumbents' optimality
+    gap.
+- **What pricing says about FO-CP.** Certified FO-CP lands at 1.00 truth for
+  about 30 to 34% of revenue; the margin reaches 0.95 at 22% and 1.00 at
+  35%. On pricing FO-CP over-delivers and is not cheaper than a tuned
+  margin. Its value there is that it needs no tuning. The grid is the
+  opposite case.
+- **Next.** The full pricing rerun with the MIP start at 0.5 / 0.75 / 1 /
+  1.5 × R_gap (rows `focp_gaps`), for the frontier. Then the grid with the
+  start for consistency (it never lacked an incumbent, so no change is
+  expected), then the reactor and WFP at R_gap.
+
 ## 2026-12-01: FO-CP's certified slack is about R‖σ s‖, but up to 25 to 30% short on a third of binding limits
 
 **Question.** FO-CP adds no margin; its master is the nominal constraints
