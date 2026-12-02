@@ -1313,6 +1313,42 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-02: Under a 1-hour budget, reporting the best certified decision rescues FO-CP on pricing
+
+**Design.** Pricing at R_gap and 0.75 × R_gap, paired with the old loop
+(20 rounds, 300 s masters, 1 thread) on the same redraws.
+- **Budget loop** (job 31337568, redraws 0 to 19): one wall-clock budget
+  of 1 hour, 6 cores. Intermediate masters stop at 60 s. A master whose
+  incumbent passes separation is re-solved with the rest of the budget. No
+  round cap.
+- **Certified fallback** (job 31345983, redraws 20 to 39): the same loop,
+  but when the budget ends without convergence it reports the best decision
+  separation certified at any round. That decision is certified exactly as
+  a converged one is; only the master's optimality is unproved, and the old
+  loop proved that on 3% of runs anyway.
+
+| at R_gap | certifies | truth, certified | revenue lost, certified | hours, median |
+|---|---|---|---|---|
+| old loop (redraws 0 to 39) | 0.55 | 1.00 | 38.9% | 1.45 |
+| budget loop (0 to 39) | 0.28 | 1.00 | 37.5% | 1.03 |
+| old loop (20 to 39) | 0.50 | 1.00 | 35.1% | 1.46 |
+| **certified fallback (20 to 39)** | **0.90** | **1.00** | 45.3% | 1.03 |
+
+- **The plain budget loop certifies less than the old loop** (0.28 vs
+  0.55) because it stops at 1 hour, where the old loop ran 1.45 h. Its
+  rough masters also cause 1 to 4 full re-solves per run: an incumbent
+  passes separation, the proper solve finds a better decision, and that
+  decision needs more cuts.
+- **The fallback certifies 90% within the hour**, and every certified
+  decision meets all four capacities. On the 10 redraws certified by both,
+  it costs +4.3 points of revenue (sd 7.5) over the old loop's converged
+  decisions. The average loss is higher (45.3%) because it now includes the
+  hard redraws the old loop never certified.
+- At 0.75 × R_gap the fallback certifies all 13 finished runs at 19.9% lost
+  (old loop 22.0%), in 0.37 h.
+- **Adopted for FO-CP under the budget** (recommended): report the best
+  certified decision, plus whether the master's optimum was certified.
+
 ## 2026-12-02: Certified margins match FO-CP on the grid in a minute, but cannot price
 
 **Idea (option A of the speed-up list).** FO-CP's certificate comes only
