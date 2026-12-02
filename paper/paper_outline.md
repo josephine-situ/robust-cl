@@ -396,6 +396,11 @@ Kept to about four pages. Proofs in the appendix.
   Same argument, given the first-order reading that FO-CP's cuts leave slack
   ≥ R‖σ s̃(x*)‖ at x* (the open step); `W_gap ≤ W` on every draw. It removes
   points far from any limit that inflated R (pricing: R 15.3 → 5.8 median).
+  **But it under-protects on the reactor and WFP (2026-12-02):** at R_gap ≈
+  0.6 R, FO-CP reaches 0.87 to 0.93 against the clean-label model and 0.63 to
+  0.74 against the truth (target 0.9), because its cuts leave less slack than
+  R‖σ s̃‖ on about a third of binding limits. Status: **[open]**, pending JS
+  (proposed: plain radius (c) stays the prescribed radius).
 - **Remark: the true function.** The guarantee is against the clean-label
   model. Extending it to `h*` requires an assumption on `h*` (for example
   Lipschitz, or linear in the features), which gives a bound `B(x)` on the

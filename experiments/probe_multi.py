@@ -574,6 +574,8 @@ def stage_run(args):
                   + " ".join(f"{o} {S.sense[o] * (it['worst'][o] - S.limit[o]) / S.sd[o]:+.2f}sd" for o in S.outputs)
                   + f" (master {res['time_s']:.1f}s, sep {sum(it['sep_s'].values()):.0f}s)", flush=True)
             if added == 0:
+                loop[-1]["cert_x"] = x.tolist()   # separation certifies this decision
+                save()
                 if budget and res["status"] != 2 and not final and used() < budget - 1:
                     final = True                  # certified incumbent: now solve this master properly
                     continue
@@ -602,6 +604,20 @@ def stage_run(args):
             add(kind, sc, {"status": res["status"] if res else -1, "time_s": used(), "x": None},
                 R=R, iters=len(loop), converged=False,
                 abstained=bool(res is not None and res["status"] in (3, 4)))
+        if budget:
+            # Certified fallback (2026-12-02): under the budget, the decision to report
+            # is the best (model objective) one separation certified at any round:
+            # the converged one if the loop converged, else an earlier incumbent that
+            # passed separation before a proper master solve moved on. Row <kind>c.
+            cert = [i for i in loop if "cert_x" in i]
+            if cert:
+                b = max(cert, key=lambda i: i["obj"])
+                add(kind + "c", sc, {"status": b["status"], "time_s": used(), "x": np.array(b["cert_x"]),
+                                     "obj": b["obj"]}, R=R, iters=len(loop), converged=True, from_round=loop.index(b) + 1,
+                    loop_converged=conv, budget=budget, inter=inter)
+            else:
+                add(kind + "c", sc, {"status": -1, "time_s": used(), "x": None}, R=R, converged=False,
+                    loop_converged=conv, budget=budget, inter=inter)
 
     for sc in args.scales:
         if ("focp", sc) not in done:

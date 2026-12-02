@@ -1201,12 +1201,17 @@ SUBMITTED 2026-12-02: reactor arm net (job 31338598, `submit_f2_gap.sh`: `probe_
 ode = tasks 100-199 still to submit, submit cap) and WFP (job 31338937, `submit_wfp.sh
 STAGE=focp_gap`). Reactor and WFP masters solve in seconds and every baseline passes the
 time-limit rule at its old limit, so the budget changes only FO-CP's round cap there; baselines
-are not rerun. **Found while porting:** the committed reactor `radius_c_*.json` (2026-11-19)
-were computed on an earlier θ₀ than the stored `fits_*.npz` that the F2 frontier and its
-baselines use (damping and ‖σ s‖ differ on every redraw checked). `radius_gap` recomputes W and
-W_gap on the stored θ₀, so the new rows are internally consistent; the old R rows are not
-exactly radius (c) of their θ₀. θ₀ stays unpolished here, to keep the pairing with the
-baselines (fix A moved R by about 9% on the paired check).
+are not rerun. Recomputing W with the committed seeds reproduces the committed draws
+exactly on only 10 and 8 of 100 reactor redraws (38 of 98 on WFP), but R's median agrees
+(net 4.21 vs 4.18, ODE 4.37 vs 4.44): retrains diverge across nodes (chaotic, as documented),
+so the radius is reproducible in distribution only. (A local check had suggested a different
+θ₀; not confirmed.) θ₀ stays unpolished here, to keep the pairing with the baselines.
+**RESULT 2026-12-02 (progress): R_gap under-protects on the reactor and WFP** (clean
+0.87 / 0.91 / 0.93, truth 0.74 / 0.64 / 0.63 at s = 1 against a 0.9 target; plain R gives
+0.98 to 0.99 and 0.96 to 0.97). R_gap is about 0.6 R, and FO-CP at R_gap sits on the same
+frontier as FO-CP at about 0.6 R. The gap argument needs slack ≥ R‖σ s‖ at x*, which FO-CP's
+cuts do not give on about a third of binding limits. FOR JS: revert to plain radius (c) as
+prescribed (recommended), or keep R_gap only with an a posteriori check at x*.
 **Rerun plan for the gap-aware radius (2026-12-01; R_gap accepted 2026-12-02; loop settings
 from the budget pilot).**
 (1) Reactor: add W_gap to `probe_focp.py stage_radius_c` (floor h >= 50: g = h0 − 50,

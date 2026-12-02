@@ -1313,6 +1313,48 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-02: The gap-aware radius under-protects on the reactor and WFP
+
+**Design.** The reactor (both arms) and WFP rerun at s × R_gap, s ∈ {0.5,
+0.75, 1}, 100 redraws each, paired with the committed s × R grid on the same
+stored θ₀ and data (jobs 31338598, 31342619, 31338937). R and R_gap come from
+the same 200 retrains per redraw, on the same domain sample as radius (c).
+FO-CP under the 1-hour budget; reactor and WFP masters solve in seconds, so
+the budget changes nothing there but the round cap. Read with
+`frontier_f2.py` and `frontier_wfp.py` (rows `focp_gap`).
+
+| | radius median | clean, s = 1 | truth, s = 1 | cost, s = 1 |
+|---|---|---|---|---|
+| reactor net, R | 4.2 | 0.98 | 0.97 | 4.7% |
+| reactor net, R_gap | 2.5 | **0.87** | **0.74** | 2.5% |
+| reactor ODE, R | 4.4 | 0.99 | 0.96 | 4.8% |
+| reactor ODE, R_gap | 2.6 | 0.91 | **0.64** | 2.6% |
+| WFP, R | 7.0 | 0.99 | 0.96 | 4.3% |
+| WFP, R_gap | 3.8 | 0.93 | **0.63** | 2.1% |
+
+(Reactor cost in % of the objective range over the nominal; WFP in % of the
+nominal. Target 0.9.)
+
+- **R_gap is too small for FO-CP here.** At its prescribed radius FO-CP
+  misses the 0.9 target against the clean-label model on the reactor's net
+  arm, and against the truth everywhere. R_gap is about 0.6 R, and FO-CP at
+  R_gap lands where FO-CP at about 0.6 R does: the same cost-feasibility
+  frontier, a smaller radius on it.
+- **Why.** The gap argument needs the decision's slack to be at least
+  R‖σ s(x*)‖. FO-CP only embeds cuts, and the first-order check (2026-12-01)
+  found the slack below R‖σ s‖ on about a third of binding limits. The plain
+  radius is a sup over the whole domain, which over-sizes it and masks the
+  shortfall. On the grid and pricing R_gap held (1.00 truth when converged),
+  so the failure depends on the instance.
+- **Reproducibility.** Recomputing W with the committed seeds reproduces the
+  committed draws exactly on 10 and 8 of 100 reactor redraws and 38 of 98 on
+  WFP. R's median agrees (net 4.21 vs 4.18; ODE 4.37 vs 4.44), so retrains
+  diverge across nodes, as documented, and the radius is reproducible in
+  distribution only.
+- **Proposal for JS.** Keep plain radius (c) as FO-CP's prescribed radius. A
+  gap-aware radius would need the slack condition enforced (a margin, which
+  FO-CP deliberately does not add) or checked a posteriori at x*.
+
 ## 2026-12-02: Decisions on the radius and compute budget; FO-CP's cut networks cannot be linearized on pricing
 
 **Decisions (JS).** (1) The gap-aware radius R_gap is FO-CP's prescribed
