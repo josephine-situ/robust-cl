@@ -88,7 +88,7 @@ class Multi:
         self.outputs = list(inst.outputs)
         self.sense, self.limit, self.sd = inst.sense, inst.limit, inst.noise_sd_at_limit
         self.learned_obj = not hasattr(inst, "known_obj")
-        self.box = (0.0, np.inf) if name == "pricing" else None
+        self.box = (0.0, np.inf) if name.startswith("pricing") else None
         self.fitted = self.outputs + ([OBJ] if self.learned_obj else [])
 
     def data(self, k):
@@ -96,7 +96,7 @@ class Multi:
         return self.inst.history(k)
 
     def sigma(self, o, clean):
-        if self.name == "pricing":
+        if self.name.startswith("pricing"):
             return np.sqrt(np.maximum(clean[o], 1e-6))
         return np.full(len(clean[o]), float(self.inst.SD))
 
@@ -104,7 +104,7 @@ class Multi:
         return MLPModel(X, self.lb, self.ub_s, y, alpha=alpha, hidden=hidden)
 
     def true_obj(self, x):
-        if self.name == "pricing":
+        if self.name.startswith("pricing"):
             return float(self.inst.revenue(x[None])[0])
         return float(self.inst.true_obj(x))
 
@@ -467,10 +467,10 @@ def stage_run(args):
         return best
 
     if ("nominal", 0.0) not in done:
-        add("nominal", 0.0, net_master())
+        add("nominal", 0.0, net_master(limit=args.mip_limit))
     for mg in MARGINS:
         if ("margin", mg) not in done:
-            add("margin", mg, net_master(shift=mg))
+            add("margin", mg, net_master(shift=mg, limit=args.mip_limit))
 
     def focp(sc, kind="focp", keep=0, mip_start=False, budget=0.0, inter=TIME_LIMIT):
         """FO-CP at s x R (kind focp) or s x R_gap (focp_gap). keep = K > 0: the cut
@@ -780,9 +780,15 @@ def stage_run(args):
     for sc in args.io_gap_scales:
         if meta.get("R_gap") is not None and ("focp_io_gap", sc) not in done:
             focp_io(sc, "focp_io_gap", "cmargin_gap")
+    # Plain radius under the budget (2026-12-02: plain radius (c) is FO-CP's prescribed
+    # radius): rows focp<s><b..> and focp<s><b..>c; without --budget/--mip-start, the old rows focp.
+    pk = "focp" + ("s" if args.mip_start else "") + (f"b{args.inter_limit:g}" if args.budget else "")
     for sc in args.scales:
-        if ("focp", sc) not in done:
-            focp(sc)
+        if (pk, sc) not in done:
+            if pk == "focp":
+                focp(sc)
+            else:
+                focp(sc, pk, mip_start=args.mip_start, budget=args.budget, inter=args.inter_limit)
     gk = ("focp_gap" + (f"_cm{args.cut_keep}" if args.cut_keep else "") + ("s" if args.mip_start else "")
           + (f"b{args.inter_limit:g}" if args.budget else ""))
     for sc in args.gap_scales:
@@ -816,7 +822,7 @@ def stage_run(args):
                 if not all(np.isfinite(v) for v in q.values()):
                     add(kind, a, {"status": -1, "time_s": 0.0, "x": None}, q=q)
                     continue
-                m, x, u = S.master(obj_fit)
+                m, x, u = S.master(obj_fit, limit=args.mip_limit)
                 for o in S.outputs:
                     he = hm[o].gurobi_out(m, u, th_h[o])
                     if kind.startswith("conformal"):
@@ -1118,7 +1124,7 @@ def stage_summary(args):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--inst", choices=["grid", "pricing"], required=True)
+    ap.add_argument("--inst", choices=["grid", "pricing", "pricing2"], required=True)
     ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary", "firstorder", "lincheck"], required=True)
     ap.add_argument("--first", type=int, default=0, help="firstorder: first redraw")
     ap.add_argument("--n", type=int, default=100, help="firstorder: number of redraws")
@@ -1154,6 +1160,9 @@ if __name__ == "__main__":
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
+    ap.add_argument("--mip-limit", type=float, default=TIME_LIMIT,
+                    help="run: Gurobi limit for the single-MIP methods (nominal, margins, conformal, C-MICL); "
+                         "3600 under the 1-hour budget per decision")
     ap.add_argument("--rule", choices=["argmin", "1se"], default="argmin", help="model choice rule")
     args = ap.parse_args()
     RULE = args.rule

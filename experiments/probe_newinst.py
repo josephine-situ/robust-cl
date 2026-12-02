@@ -99,6 +99,24 @@ class Pricing:
     obj_sense = "max"
 
 
+class PricingBand(Pricing):
+    """Pricing redesigned (JS, 2026-12-02; tag pricing2). The first version's
+    certificate cost 40 to 55% of revenue: with M = 100 the Poisson noise is about 27%
+    of each capacity, and history prices on [2, 40] put 24 to 38% of rows at demand
+    below 1. Two changes, nothing else: M = 1000 customers per period (noise about 9%
+    of capacity), and history prices and the decision box in a band of +/-50% around
+    each product's unconstrained revenue-optimal price (about [7, 25]). The same MNL
+    truth, 4 products, capacity 0.8 x the demand at that optimum."""
+    name = "pricing2"
+    M = 1000.0
+    BAND = 0.5
+
+    def __init__(self):
+        super().__init__()                         # p_unc on the wide box (interior there)
+        self.lb = (1 - self.BAND) * self.p_unc
+        self.ub = (1 + self.BAND) * self.p_unc
+
+
 class Rec:
     name = "rec"
     K = 5
@@ -254,7 +272,7 @@ class Grid:
     obj_sense = "max"
 
 
-INSTANCES = {"pricing": Pricing, "rec": Rec, "grid": Grid}
+INSTANCES = {"pricing": Pricing, "pricing2": PricingBand, "rec": Rec, "grid": Grid}
 
 
 # --------------------------------------------------------------------------
@@ -272,7 +290,7 @@ def stage_truth(args):
                                                          for o in inst.outputs], axis=0))),
            "feasible_share": {o: float(np.mean(inst.sense[o] * (T[o] - inst.limit[o]) >= 0)) for o in inst.outputs},
            "pct": {o: np.percentile(T[o], [5, 25, 50, 75, 95]).round(4).tolist() for o in inst.outputs}}
-    if args.inst == "pricing":
+    if args.inst.startswith("pricing"):
         out.update(p_unc=inst.p_unc.tolist(), C=inst.C.tolist())
     print(json.dumps(out, indent=1))
     with open(os.path.join(OUT_DIR, f"newinst_{args.inst}_truth.json"), "w") as fh:
@@ -340,7 +358,7 @@ def stage_nominal(args):
                                                          - mg * inst.noise_sd_at_limit[o]) < 1e-3 * inst.noise_sd_at_limit[o] + 1e-6)}
                 row["truth_ok"] = all(v["truth_ok"] for v in row["per"].values())
                 row["clean_ok"] = all(v["clean_ok"] for v in row["per"].values())
-                if args.inst == "pricing":
+                if args.inst.startswith("pricing"):
                     row["true_revenue"] = float(inst.revenue(xs[None])[0])
                 elif args.inst == "rec":
                     row["true_revenue"] = float(inst.rates(xs)["revenue"][0])

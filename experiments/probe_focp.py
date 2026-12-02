@@ -491,9 +491,11 @@ def ascend(model, x, ybar, sigma, R, theta0, starts, lam_rel, sign=SIGN,
 # --------------------------------------------------------------------------
 # The nominal problem with the end-to-end network embedded (part of I13)
 # --------------------------------------------------------------------------
-def solve_nominal(inst, model, theta, cost, shift=0.0, cuts=(), tau=0.0, limit=TIME_LIMIT):
+def solve_nominal(inst, model, theta, cost, shift=0.0, cuts=(), tau=0.0, limit=TIME_LIMIT, hull=None):
     """min c'x s.t. h(x; theta) >= 50 + shift and, for each cut model,
-    h(x; theta_cut) >= 50 + tau (the reactor's floor, restricted by tau)."""
+    h(x; theta_cut) >= 50 + tau (the reactor's floor, restricted by tau).
+    hull: rows (original scale) whose convex hull x must lie in (OptiCL's trust
+    region: x = sum_i lam_i X_i, lam >= 0, sum lam = 1)."""
     m = gp.Model()
     m.Params.OutputFlag = 0
     m.Params.TimeLimit = limit
@@ -508,6 +510,11 @@ def solve_nominal(inst, model, theta, cost, shift=0.0, cuts=(), tau=0.0, limit=T
     m.addConstr(model.gurobi_out(m, u, theta) >= PRODUCT_FLOOR + shift)
     for th in cuts:
         m.addConstr(model.gurobi_out(m, u, th) >= PRODUCT_FLOOR + tau)
+    if hull is not None:
+        lam = m.addVars(len(hull), lb=0.0)
+        m.addConstr(lam.sum() == 1.0)
+        for i in range(d):
+            m.addConstr(x[i] == gp.quicksum(float(hull[j, i]) * lam[j] for j in range(len(hull))))
     m.setObjective(gp.quicksum(float(cost[i]) * x[i] for i in range(d)), GRB.MINIMIZE)
     m.optimize()
     if m.SolCount == 0:
@@ -1197,15 +1204,27 @@ def stage_f2(args):
     obj_range = float(np.abs(cost) @ (inst.variable_ub - inst.variable_lb))
     model = MLPModel(md.X_train, inst.variable_lb, inst.variable_ub, ybar, alpha=alpha)
     theta0, th_clean, th_cold = fits_for(model, arm, k, ybar, ystar)
+    # Model bias (B, 2026-12-02): the guarantee covers the clean-label model only.
+    # (i) --bias-margin: the floor is raised by B = sqrt(max(0, sigma_hat^2 - sigma^2)),
+    # the RMS of the 5-fold out-of-fold residuals beyond the KNOWN noise (sigma_hat is
+    # recipe step 1's stored estimate), in the master, the cuts and the separation, so
+    # FO-CP certifies h_clean >= 50 + B. (ii) --trust hull: the master keeps x in the
+    # convex hull of the training designs (OptiCL's trust region).
+    bias = 0.0
+    if args.bias_margin:
+        sh = sigma_hat_for(arm, k, alpha, md.X_train, inst.variable_lb, inst.variable_ub, ybar)
+        bias = float(np.sqrt(max(0.0, sh ** 2 - sigma ** 2)))
+    hull = md.X_train if args.trust == "hull" else None
+    floor = PRODUCT_FLOOR + bias
     tag = f"f2_{arm}_r{k}_a{alpha:g}"
     if args.r_scale is not None:
         tag += f"_s{args.r_scale:g}"
-    tag += rsfx + gsfx + args.suffix
+    tag += rsfx + gsfx + ("_bias" if args.bias_margin else "") + ("_hull" if hull is not None else "") + args.suffix
     path = os.path.join(OUT_DIR, tag + ".json")
     res = json.load(open(path)) if os.path.exists(path) else {"variants": {}}
     res.update(arm=arm, redraw=k, alpha=alpha, R=R, tau=tau, obj_range=obj_range,
                r_scale=args.r_scale, workers=WORKERS, lty=LTY, sigma_method=sig_m,
-               device=DEVICE, radius=args.radius, budget=args.budget)
+               device=DEVICE, radius=args.radius, budget=args.budget, bias_margin=bias, trust=args.trust)
 
     def judge(x):
         return {"x": x.tolist(), "obj": float(cost @ x),
@@ -1216,6 +1235,9 @@ def stage_f2(args):
 
     x_nom, st = solve_nominal(inst, model, theta0, cost)
     res["nominal"] = judge(x_nom)
+    if bias or hull is not None:        # the fix alone, without FO-CP (nominal + margin B, in the hull)
+        x_fx, st_fx = solve_nominal(inst, model, theta0, cost, shift=bias, hull=hull)
+        res["nominal_fix"] = judge(x_fx) if x_fx is not None else {"status": st_fx}
     rng = np.random.default_rng([args.seed, k, 13])
     for variant in args.variants.split(","):
         v = res["variants"].get(variant, {"iters": [], "done": False})
@@ -1230,7 +1252,8 @@ def stage_f2(args):
         if len(v["iters"]) >= args.max_iter and not v["iters"][-1].get("infeasible"):
             # preempted after the last master solve but before the attack: re-solve
             # that master with the cuts it had (the checkpoint holds one more)
-            x, _ = solve_nominal(inst, model, theta0, cost, cuts=cuts[:v["iters"][-1]["n_cuts"]], tau=tau)
+            x, _ = solve_nominal(inst, model, theta0, cost, shift=bias, cuts=cuts[:v["iters"][-1]["n_cuts"]],
+                                 tau=tau + bias, hull=hull)
         # budget > 0 (2026-12-02, every method gets the same wall clock per
         # decision): the loop stops once masters and separation have used it, each
         # master gets the rest of it, and --max-iter is only a guard.
@@ -1239,7 +1262,8 @@ def stage_f2(args):
         while len(v["iters"]) < args.max_iter and (not args.budget or used0 + time.time() - t_loop < args.budget):
             t0 = time.time()
             lim = TIME_LIMIT if not args.budget else max(1.0, args.budget - (used0 + time.time() - t_loop))
-            x, st = solve_nominal(inst, model, theta0, cost, cuts=cuts, tau=tau, limit=lim)
+            x, st = solve_nominal(inst, model, theta0, cost, shift=bias, cuts=cuts, tau=tau + bias, limit=lim,
+                                  hull=hull)
             t_master = time.time() - t0
             if x is None:
                 v["iters"].append({"status": st, "infeasible": True})
@@ -1263,7 +1287,7 @@ def stage_f2(args):
             v["iters"].append(it)
             print(f"{tag} {variant} iter {len(v['iters'])}: obj {it['obj']:.4f} h {it['h']:.3f} "
                   f"worst {worst:.3f} (master {t_master:.0f}s, sep {it['sep_s']:.0f}s)", flush=True)
-            if worst >= PRODUCT_FLOOR:
+            if worst >= floor:
                 v["converged"] = True
                 break
             cuts.append(best["theta"])
@@ -2006,6 +2030,10 @@ if __name__ == "__main__":
     ap.add_argument("--budget", type=float, default=0.0,
                     help="f2: wall-clock budget per decision, seconds (0: 20 rounds of TIME_LIMIT masters)")
     ap.add_argument("--no-attack", action="store_true", help="f2: skip the a posteriori attack")
+    ap.add_argument("--bias-margin", action="store_true",
+                    help="f2: raise the floor by the OOF residual RMS beyond sigma (output suffix _bias)")
+    ap.add_argument("--trust", choices=["none", "hull"], default="none",
+                    help="f2: trust region, the convex hull of the training designs (suffix _hull)")
     ap.add_argument("--sigma-hat", action="store_true",
                     help="radius_c, f2: the method's sigma from 5-fold OOF residuals (tags _sh)")
     ap.add_argument("--redraw", type=int, default=0)
