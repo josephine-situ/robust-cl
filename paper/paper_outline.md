@@ -403,13 +403,22 @@ Kept to about four pages. Proofs in the appendix.
   plain radius (c) stays the prescribed radius**; R_gap appears only as a
   one-paragraph counterexample showing why the first-order step matters. An
   a posteriori check at x* (retrain on fresh draws, estimate the violation
-  rate there) is reported beside the guarantee **[to build]**.
+  rate there) is reported beside the guarantee **[built 2026-12-02; to run]**:
+  200 retrains from θ₀ on `ȳ + σe′`, the estimate is the share of draws in
+  which `h₀(x*) − [h(x*; T(ȳ + σe′)) − h₀(x*)]` violates a limit (the
+  bootstrap reading of the clean-label model), with a 95% upper bound; it
+  conditions on x*, so its calibration across redraws is reported with it.
 - **Remark: the true function.** The guarantee is against the clean-label
   model. Extending it to `h*` requires an assumption on `h*` (for example
   Lipschitz, or linear in the features), which gives a bound `B(x)` on the
   approximation error to add to the margin. Without such an assumption no
   method can bound the error at a point the data do not cover. Section 6
-  measures the gap against the ODE directly.
+  measures the gap against the ODE directly. **Test [to run, 2026-12-02]:**
+  on the reactor's ODE arm, FO-CP at plain R plus (i) a bias margin
+  `sqrt(max(0, σ̂² − σ²))` from out-of-fold residuals beyond the known noise,
+  or (ii) OptiCL's convex-hull trust region; truth feasibility and cost each
+  adds. Bias is a stated limitation either way; this decides whether a fix
+  is offered.
 
 ## 4. Solving the robust counterpart
 
@@ -561,6 +570,10 @@ injected noise.
   but the dearest method at equal feasibility after C-MICL (0.95: 29.9% vs
   the margin's 19.2%), and its masters rarely solve to optimality: the
   unfavourable case (heteroscedastic counts, curved demand).
+  **Pricing redesigned (2026-12-02) [to run]:** 1,000 customers per period
+  (noise 8 to 9% of capacity, was 27%) and prices in ±50% of each product's
+  optimal price, as history and as the decision box; nothing else changes.
+  The first version becomes at most one sentence.
 - **SS2, chemotherapy (RC).** Dropped (JS, 2026-12-01). The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test

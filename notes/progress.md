@@ -1313,6 +1313,48 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-02: Pricing redesigned; tests of model bias and the check at the final decision submitted
+
+**Pricing, version 2 (`--inst pricing2`; the committed `multi_pricing_*` files are
+untouched).** Two changes, nothing else: 1,000 customers per period instead of 100,
+so the Poisson noise falls from about 27% to 8 to 9% of each capacity; and history
+prices and the decision box in a band of ±50% around each product's unconstrained
+optimal price ([7.3, 21.8] to [8.1, 24.2]), not [2, 40], where 24 to 38% of rows had
+demand below 1 (now none below 10). Same MNL truth, 4 products, capacities 0.8 × the
+demand at the optimum (now 123 to 149), argmin CV model choice, comparison set.
+- **Go / no-go (local, 3 redraws, (16, 16) networks):** the nominal fails against the
+  truth on all 3, with all four capacities binding; a 1σ margin restores 1.00 at 3.9%
+  of revenue (the old instance: 0.87 at 11.7%).
+- **Screen (job 31366192): all five architectures solve,** including (32, 32) at 6.8 s
+  at most (the old instance failed it at 60 s). **CV (31366208)** picks (32, 32) for
+  d0, d2 and d3 and (16, 16) for d1 and revenue. CV error is 230 to 280 against a noise
+  variance of about 140, so the fits carry real misfit at n = 500.
+- **Pilot, 20 redraws:** fit 31367058; FO-CP at s × plain R, s ∈ {0.5, 0.75, 1},
+  with the decided budget settings (rows `focpsb60c`), and margins (31367060); then
+  conformal, C-MICL and the wrapper, every single MIP at the 1-hour limit (31367091).
+
+**Model bias on the reactor's ODE arm (job 31367421).** FO-CP at plain R (s = 1),
+paired with the committed `_s1` rows on the same θ₀, with (i) a bias margin, the floor
+raised by `B = sqrt(max(0, σ̂² − σ²))`, the out-of-fold residual RMS beyond the known
+noise (from the stored σ̂ files; about 0.8 flow units = 0.4σ), enforced on the master,
+the cuts and the separation; (ii) OptiCL's convex-hull trust region; (iii) both. Each
+fix alone without FO-CP is recorded too. The net arm runs as the control (no bias, so
+any margin is pure cost). **Data fact behind (ii):** 94% of the nominal decisions and
+80% of FO-CP's lie outside the convex hull of the 1,000 training designs, but their
+nearest-neighbour distance (median 0.20 in box-scaled units) matches the training
+data's own spacing (0.18). So the hull will bind hard, and a distance-to-data limit at
+the training spacing would barely bind; only the hull is run.
+
+**The check at the final decision (`probe_posterior.py`).** Per redraw, 200 retrains
+from θ₀ on fresh noise `ȳ + σe′`. The retrains do not depend on x, so one set scores
+every stored decision. The estimate at x is the share of draws in which the reflected
+value `h₀(x) − [h(x; T(ȳ + σe′)) − h₀(x)]` violates any limit (the bootstrap reading
+of the clean-label model), with a 95% Clopper-Pearson upper bound. Its calibration is
+the test: the mean estimate per method and setting against the observed violation
+rate over redraws. Submitted for the grid and WFP, the reactor after job 31367421,
+and pricing2 after its pilot. The ORCD login node stopped answering during this
+submission, so these job ids are still to confirm.
+
 ## 2026-12-02: Under a 1-hour budget, reporting the best certified decision rescues FO-CP on pricing
 
 **Design.** Pricing at R_gap and 0.75 × R_gap, paired with the old loop

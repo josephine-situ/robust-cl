@@ -1216,6 +1216,20 @@ radius (c) stays prescribed; R_gap is a one-paragraph counterexample; FO-CP unde
 reports the best certified decision (certified fallback); the appendix stays lean.** Next
 (new chat): the pricing redesign (10x volume per row, history prices in a band around the
 optimum), a model-bias test on the reactor's ODE arm, and the a posteriori check at x*.
+**STARTED 2026-12-02 (progress, "Pricing redesigned; tests of model bias ...").**
+(A) `--inst pricing2` (M = 1000; prices and box at ±50% of each product's optimal price):
+go on 3 local redraws (nominal 0/3 against the truth, 1σ margin 1.00 at 3.9%); every
+architecture passes the screen; CV picks (32, 32) for d0, d2, d3. Pilot of 20 redraws:
+fit 31367058, FO-CP at s × plain R under the budget (`--scales 0.5 0.75 1 --budget 3600
+--mip-start`, rows `focpsb60c`) 31367060, baselines with every single MIP at 3,600 s
+(`--mip-limit 3600`) 31367091. Go to 100 redraws if cost at equal feasibility is in
+the range of the 8 to 10% gains in Ferreira et al. (2016) and Ito & Fujimaki (2017).
+(B) `submit_f2_bias.sh` (31367421): FO-CP at plain R on both arms with `--bias-margin`
+(floor + sqrt(σ̂² − σ²)), `--trust hull` (OptiCL's convex hull) and both; the net arm
+is the control. Decisions sit outside the hull (94% nominal, 80% FO-CP) but no farther
+from the data than the data's own spacing, so only the hull is tested. (C)
+`probe_posterior.py` + `submit_posterior.sh`: 200 fresh retrains per redraw score every
+stored decision; calibrated by method against the observed violation rate.
 **Rerun plan for the gap-aware radius (2026-12-01; R_gap accepted 2026-12-02; loop settings
 from the budget pilot).**
 (1) Reactor: add W_gap to `probe_focp.py stage_radius_c` (floor h >= 50: g = h0 − 50,
