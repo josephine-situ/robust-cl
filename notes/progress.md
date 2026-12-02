@@ -1351,9 +1351,8 @@ every stored decision. The estimate at x is the share of draws in which the refl
 value `h₀(x) − [h(x; T(ȳ + σe′)) − h₀(x)]` violates any limit (the bootstrap reading
 of the clean-label model), with a 95% Clopper-Pearson upper bound. Its calibration is
 the test: the mean estimate per method and setting against the observed violation
-rate over redraws. Submitted for the grid and WFP, the reactor after job 31367421,
-and pricing2 after its pilot. The ORCD login node stopped answering during this
-submission, so these job ids are still to confirm.
+rate over redraws. Jobs: grid 31369835, WFP 31369836, the reactor's ODE and net arms
+31369837 / 31369838 (after 31367421), pricing2 31369857 (after its pilot).
 
 ## 2026-12-02: Under a 1-hour budget, reporting the best certified decision rescues FO-CP on pricing
 
