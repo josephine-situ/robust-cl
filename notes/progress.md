@@ -1344,8 +1344,9 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   it costs +4.3 points of revenue (sd 7.5) over the old loop's converged
   decisions. The average loss is higher (45.3%) because it now includes the
   hard redraws the old loop never certified.
-- At 0.75 × R_gap the fallback certifies all 13 finished runs at 19.9% lost
-  (old loop 22.0%), in 0.37 h.
+- At 0.75 × R_gap the fallback certifies all 21 runs (old loop 0.81), with
+  paired revenue lost −0.4 points (sd 8.4) where both certify; 0.82 h
+  median.
 - **Full masters under the same budget** (job 31337570, redraws 0 to 19, no
   60 s limit on intermediate masters): certifies only 0.15. The rough
   intermediate masters are what make the budget work.
