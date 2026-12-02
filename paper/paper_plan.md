@@ -1183,6 +1183,15 @@ every draw. Pilot: R_gap = 5.7 (per output 1.0 to 5.7, against 6 to 27).
 `probe_multi.py` runs FO-CP at both (s × R, s ∈ {0.5, 0.75, 1}; s × R_gap,
 s ∈ {0.75, 1, 1.5}). If it holds up, it is the as-prescribed radius
 everywhere (outline Section 3; the reactor and WFP would need it recomputed).
+**Proposed rerun plan for the gap-aware radius (2026-12-01; awaiting JS's OK on R_gap).**
+(1) Reactor: add W_gap to `probe_focp.py stage_radius_c` (floor h >= 50: g = h0 − 50,
+adverse change = retrained − θ0 in its convention), written to new `radius_c_*_gap.json`
+files (fresh draws; committed radius files untouched); F2 at s × R_gap, s in {0.5, 0.75, 1},
+both arms, 100 redraws, through F2's existing `--R` path with a `_gap` suffix. (2) WFP: the
+same in `probe_wfp.py stage_focp`'s radius block, then FO-CP at s × R_gap. (3) Every FO-CP
+master gets the MIP start (`probe_multi.py --mip-start`; port it to probe_focp/probe_wfp,
+harmless where masters already solve). (4) Frontiers and the time-limit rule redone with the
+R_gap rows; the plain-R rows kept as the comparison. Cost: about a day of preemptable time.
 SS2 certified-fallback pilot DONE (job 31094168; progress 2026-11-30 "SS2's
 certified fallback"): 12 of 12 cohorts certified, all truth-feasible, but only
 at r = 1 to 3 where ε̂ = 0.96 to 1.00 (vacuous); FO-CP abstains at ε = 0.1 on
