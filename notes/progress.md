@@ -1313,6 +1313,38 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-02: Certified margins match FO-CP on the grid in a minute, but cannot price
+
+**Idea (option A of the speed-up list).** FO-CP's certificate comes only
+from separation at the final decision, so the master can be any stand-in
+for the cut set. Certified margins drop the cut networks entirely. The
+master is the nominal problem with one margin per output. When separation
+at the master's decision finds output o violated, its margin rises to the
+adverse change found there plus τ. Margins only grow, so the loop ends, and
+the decision is certified exactly as a converged FO-CP decision is.
+`probe_multi.py --cmargin-scales`, 1-hour budget, 6 cores. Grid redraws 0
+to 19 (job 31348673); pricing redraws 40 to 59 (job 31348519).
+
+| | grid: loss, truth, minutes | pricing: prescribes, loss |
+|---|---|---|
+| FO-CP 0.5 R / certified margins | 5.35% / 5.36%, 1.00 / 1.00, 0.8 / 0.7 | (FO-CP at R: 0.29 of runs) / 0 of 20 |
+| FO-CP 0.75 R / margins | 8.66% / 8.64%, 1.00 / 1.00 | — / 0 of 20 |
+| FO-CP R / margins | 12.5% / 12.5%, 1.00 / 0.95 | — / 0 of 20 |
+| FO-CP R_gap / margins | 7.13% / 7.29%, 1.00 / 1.00 | 0.80 converged at 41% / 8 of 20 at 54% |
+
+- **Grid: identical decisions in cost and feasibility, without embedding a
+  single cut network.** The grid's surrogates are near linear, so the worst
+  retrained network shifts the constraint almost uniformly, and a margin is
+  all a cut does.
+- **Pricing: margins are infeasible.** Separation finds adverse changes of 3
+  to 11 sd at plain R, and a uniform margin that large leaves no feasible
+  price. FO-CP's cuts follow where the change is large, so only they can
+  price here. Even so, pricing's certificate is expensive at any radius (40
+  to 55% of revenue at R_gap) because retraining moves these networks by 2
+  to 5 σ.
+- **Reading.** The method's cost on pricing comes from the certificate,
+  not from the master's speed. A faster master cannot make it cheap.
+
 ## 2026-12-02: The gap-aware radius under-protects on the reactor and WFP
 
 **Design.** The reactor (both arms) and WFP rerun at s × R_gap, s ∈ {0.5,
