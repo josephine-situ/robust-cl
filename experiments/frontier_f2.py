@@ -33,26 +33,36 @@ for arm in ("net", "ode"):
                     rows.append(("wrapper", x["param"], x["clean"] >= 50 - 1e-6, x["truth"] >= 50,
                                  100 * (x["obj"] - nom) / r["obj_range"]))
         for q in glob.glob(f"{D}/f2_{arm}_r{k}_a1_s*.json"):
-            g = json.load(open(q)); f = g["variants"]["multi"]["final"]
-            rows.append(("focp", g["r_scale"], f["clean"] >= 50, f["truth"] >= 50, 100 * (f["obj"] - g["nominal"]["obj"]) / g["obj_range"]))
+            mt = re.search(r"_s([0-9.]+)(_gap)?\.json$", q)      # radius grid only (not _sh_gpu etc.)
+            if not mt:
+                continue
+            g = json.load(open(q)); v = g["variants"]["multi"]
+            if "final" not in v:
+                continue
+            f = v["final"]       # focp_gap: s x the gap-aware radius (2026-12-02)
+            rows.append(("focp_gap" if mt.group(2) else "focp", g["r_scale"], f["clean"] >= 50, f["truth"] >= 50,
+                         100 * (f["obj"] - g["nominal"]["obj"]) / g["obj_range"]))
     df = pd.DataFrame(rows, columns=["k", "p", "c", "t", "cost"]).groupby(["k", "p"]).mean().reset_index()
     print(f"== arm {arm}")
     for ref in ("c", "t"):
         for lvl in (0.9, 0.95):
             out = []
-            for k in ("focp", "margin", "conformal", "cmicl", "wrapper"):
+            for k in ("focp", "focp_gap", "margin", "conformal", "cmicl", "wrapper"):
                 t = df[df.k == k]
                 if k in ("conformal", "cmicl", "wrapper"): t = t.assign(p=-t.p)  # smaller alpha / a = more conservative
                 r = interp(t, ref, lvl)
                 out.append(f"{k} " + (f"{r[0]:.2f}% (param {abs(r[1]):.3g})" if r else "never"))
             print(f"  vs {'clean' if ref=='c' else 'truth'} at {lvl}: " + "; ".join(out))
     # convergence and time per scale
-    for s in (0.5, 0.75, 1.0):
+    for s, gs in [(s, gs) for gs in ("", "_gap") for s in (0.5, 0.75, 1.0)]:
         its, conv, wall, att = [], 0, [], 0
-        fs = glob.glob(f"{D}/f2_{arm}_r*_a1_s{s:g}.json")
+        fs = [q for q in glob.glob(f"{D}/f2_{arm}_r*_a1_s{s:g}{gs}.json")
+              if json.load(open(q))["variants"].get("multi", {}).get("done")]
+        if not fs:
+            continue
         for q in fs:
             v = json.load(open(q))["variants"]["multi"]
             its.append(len(v["iters"])); conv += v["converged"]
             wall.append(sum(i["master_s"] + i["sep_s"] for i in v["iters"]) + v["attack"]["time_s"])
             att += v["attack"]["worst"] < 50
-        print(f"  s={s}: n {len(fs)}, converged {conv}, iters mean {np.mean(its):.1f}, run median {np.median(wall)/60:.0f} min (max {max(wall)/60:.0f}), attack flags {att}")
+        print(f"  s={s}{gs}: n {len(fs)}, converged {conv}, iters mean {np.mean(its):.1f}, run median {np.median(wall)/60:.0f} min (max {max(wall)/60:.0f}), attack flags {att}")

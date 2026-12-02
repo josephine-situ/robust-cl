@@ -68,6 +68,12 @@ for p in sorted(glob.glob(f"{D}/wfp_focp_r*_{TAG}.json")):
             g = {(x["kind"], x["param"]): x for x in json.load(open(q))["runs"][str(k)]["rows"]}
             if ("focp", 1.0) in g:
                 add("focp", s, g[("focp", 1.0)])
+    for s in (0.5, 0.75, 1.0):          # s x the gap-aware radius (2026-12-02)
+        q = f"{D}/wfp_focp_r{k}_{TAG}_gap_s{s:g}.json"
+        if os.path.exists(q):
+            g = {(x["kind"], x["param"]): x for x in json.load(open(q))["runs"][str(k)]["rows"]}
+            if ("focp", 1.0) in g:
+                add("focp_gap", s, g[("focp", 1.0)])
     q = f"{D}/wfp_conf1_r{k}_{TAG}.json"
     if os.path.exists(q):
         for x in json.load(open(q))["runs"][str(k)]["rows"]:
@@ -87,7 +93,7 @@ g = df[df.solved].groupby(["method", "p"]).agg(n=("k", "nunique"), clean=("c", "
 print(f"{df.k.nunique()} redraws")
 print(g.to_string(index=False, float_format=lambda v: f"{v:.3g}"))
 # loosest -> strictest ordering of each method's parameter
-order = {"focp": lambda t: t.sort_values("p"), "margin": lambda t: t.sort_values("p"),
+order = {"focp": lambda t: t.sort_values("p"), "focp_gap": lambda t: t.sort_values("p"), "margin": lambda t: t.sort_values("p"),
          "conformal1": lambda t: t.sort_values("p", ascending=False),
          "conformal2": lambda t: t.sort_values("p", ascending=False),
          "cmicl1": lambda t: t.sort_values("p", ascending=False),
