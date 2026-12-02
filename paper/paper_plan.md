@@ -1196,6 +1196,17 @@ Pilot on pricing redraws 0 to 19 at R_gap and 0.75 × R_gap (job 31337568), then
 budget with full masters (31337570) to isolate the 60 s trick. Linearized cuts (tangent
 networks sharing θ₀'s binaries) ruled out by the check of 2026-12-02 (progress): on pricing
 neither weight-space nor label-space linearization tracks the retrained cut networks.
+SUBMITTED 2026-12-02: reactor arm net (job 31338598, `submit_f2_gap.sh`: `probe_focp.py
+--stage radius_gap`, then F2 `--radius gap --r-scale s --budget 3600`, s ∈ {0.5, 0.75, 1}; arm
+ode = tasks 100-199 still to submit, submit cap) and WFP (job 31338937, `submit_wfp.sh
+STAGE=focp_gap`). Reactor and WFP masters solve in seconds and every baseline passes the
+time-limit rule at its old limit, so the budget changes only FO-CP's round cap there; baselines
+are not rerun. **Found while porting:** the committed reactor `radius_c_*.json` (2026-11-19)
+were computed on an earlier θ₀ than the stored `fits_*.npz` that the F2 frontier and its
+baselines use (damping and ‖σ s‖ differ on every redraw checked). `radius_gap` recomputes W and
+W_gap on the stored θ₀, so the new rows are internally consistent; the old R rows are not
+exactly radius (c) of their θ₀. θ₀ stays unpolished here, to keep the pairing with the
+baselines (fix A moved R by about 9% on the paired check).
 **Rerun plan for the gap-aware radius (2026-12-01; R_gap accepted 2026-12-02; loop settings
 from the budget pilot).**
 (1) Reactor: add W_gap to `probe_focp.py stage_radius_c` (floor h >= 50: g = h0 − 50,

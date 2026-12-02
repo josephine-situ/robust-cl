@@ -431,20 +431,23 @@ def stage_focp(args):
     # --r-scale s (frontier): FO-CP at s x the stored radius (c) of the base run,
     # true sigma; FO-CP and the nominal only, tags _s<s>, on the stored theta0
     rs = getattr(args, "r_scale", None)
+    gap = getattr(args, "radius", "plain") == "gap"     # the gap-aware radius (JS, 2026-12-02)
     if rs is not None and sh:
         raise SystemExit("--r-scale and --sigma-hat are separate runs")
     sig_m = (sigma_hat_for(sfx.strip("_") or "32x32", k, alpha, X, w.lb, w.ub_s, ybar, hidden=hidden, prefix="wfp_")
              if sh else SIGMA)
     vsfx = "_sh" if sh else (f"_s{rs:g}" if rs is not None else "")
+    if gap:
+        vsfx = "_gap" + vsfx
     st = Recorder(f"wfp_focp_r{k}{sfx}_a{alpha:g}" + vsfx,
                   dict(redraw=k, alpha=alpha, hidden=list(hidden), sigma=SIGMA, sigma_method=sig_m,
                        T=T_PAL, n_rows=n, design="ovalle"))
     rec = st.run(k)
     # fits, stored once (the cold fit is not reproducible across nodes)
     fpath = os.path.join(OUT_DIR, f"wfp_fits_r{k}{sfx}_a{alpha:g}.npz")
-    if (sh or rs is not None) and not os.path.exists(fpath):
-        raise SystemExit(f"{fpath} missing: --sigma-hat / --r-scale run on the stored theta0")
-    if rs is not None and "radius" not in rec:      # reuse the base run's radius (c)
+    if (sh or rs is not None or gap) and not os.path.exists(fpath):
+        raise SystemExit(f"{fpath} missing: --sigma-hat / --r-scale / --radius gap run on the stored theta0")
+    if rs is not None and not gap and "radius" not in rec:      # reuse the base run's radius (c)
         base = json.load(open(os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}.json")))["runs"][str(k)]
         rec["radius"] = {"R": base["radius"]["R"], "from": "base run", "W": []}
     if os.path.exists(fpath):
@@ -460,6 +463,45 @@ def stage_focp(args):
 
     # radius (c): W = max over the domain of [h(x; T(ybar + e')) - h(x; theta0)] / ||s(x)||
     Xs = np.vstack([X, w.domain_sample(args.n_sample)])
+    if gap and "radius" not in rec:
+        # Gap-aware radius (c) (probe_multi.py has the argument): the base run's
+        # draws (seeds [seed, k, 11, i], stored theta0, so W must match the base
+        # run's), and W_gap = the max of g / ||s|| over the points whose adverse
+        # change a = h(x; T(ybar + e')) - h0 exceeds the slack g = h0 - T >= 0.
+        # Shared by the scales of one redraw: wfp_radius_gap_r<k><sfx>_a<alpha>.json.
+        gtag = f"wfp_radius_gap_r{k}{sfx}_a{alpha:g}"
+        gpath = os.path.join(OUT_DIR, gtag + ".json")
+        G = json.load(open(gpath)) if os.path.exists(gpath) else {"W": [], "W_gap": [], "n_hit": []}
+        if "R_gap" not in G:
+            sens = Sensitivity(model, theta0, ybar)
+            snorm = np.concatenate([sig_m * np.linalg.norm(sens.dh_dy(Xs[i:i + 2000], args.lam_rel), axis=0)
+                                    for i in range(0, len(Xs), 2000)])
+            h0 = model.predict(Xs, theta0)
+            g = h0 - T_PAL
+            for i in range(len(G["W"]), args.n_draws):
+                e = sig_m * np.random.default_rng([args.seed, k, 11, i]).standard_normal(n)
+                th, _ = model.train(ybar + e, theta0)
+                a = model.predict(Xs, th) - h0
+                G["W"].append(float((a / snorm).max()))
+                hit = (g >= 0) & (a > g)
+                G["W_gap"].append(float((g[hit] / snorm[hit]).max()) if hit.any() else 0.0)
+                G["n_hit"].append(int(hit.sum()))
+                if (i + 1) % 20 == 0:
+                    _save(gtag + ".json", G)
+                    print(f"radius_gap: {i + 1}/{args.n_draws} draws", flush=True)
+            kk = min(int(np.ceil((args.n_draws + 1) * (1 - args.eps))), args.n_draws)
+            G["R"] = float(np.sort(G["W"])[kk - 1])
+            G["R_gap"] = float(np.sort(G["W_gap"])[kk - 1])
+            bpath = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}.json")
+            if os.path.exists(bpath):
+                Wb = json.load(open(bpath))["runs"][str(k)]["radius"]["W"]
+                n_ = min(len(Wb), len(G["W"]))
+                G["W_match_maxabs"] = float(np.max(np.abs(np.array(Wb[:n_]) - np.array(G["W"][:n_]))))
+            _save(gtag + ".json", G)
+            print(f"radius_gap r{k}: R {G['R']:.3f}, R_gap {G['R_gap']:.3f}, W vs base max |diff| "
+                  f"{G.get('W_match_maxabs', float('nan')):.2e}", flush=True)
+        rec["radius"] = {"R": G["R_gap"], "R_plain": G["R"], "from": gtag, "W": []}
+        st.save()
     rad = rec.setdefault("radius", {"W": []})
     if "R" not in rad:
         sens = Sensitivity(model, theta0, ybar)
@@ -486,8 +528,9 @@ def stage_focp(args):
                 "clean": float(model.predict(xx[None], th_clean)[0]), "truth": float(w.truth(xx)[0])}
     done, add = rows_adder(rec, st, judge, k)
 
-    def net_master(shift=0.0, cuts=()):
+    def net_master(shift=0.0, cuts=(), limit=TIME_LIMIT):
         m, x = w.master()
+        m.Params.TimeLimit = limit
         u = w.u_of(x)
         m.addConstr(model.gurobi_out(m, u, theta0) >= T_PAL + shift)
         for th in cuts:
@@ -496,7 +539,7 @@ def stage_focp(args):
 
     if ("nominal", 0.0) not in done:
         add("nominal", 0.0, net_master())
-    for mg in ([] if (sh or rs is not None) else MARGINS):
+    for mg in ([] if (sh or rs is not None or gap) else MARGINS):
         if ("margin", mg) not in done:
             add("margin", mg, net_master(shift=mg))
 
@@ -515,8 +558,14 @@ def stage_focp(args):
             cuts, zs = list(z_["cuts"]), list(z_["zs"])
         rng = np.random.default_rng([args.seed, k, 13])
         t_loop, conv, res = time.time(), False, None
-        while len(loop["iters"]) < args.max_iter:
-            res = net_master(cuts=cuts)
+        # budget > 0 (2026-12-02): one wall-clock budget per decision for the loop
+        # (masters and separation); each master gets the rest; --max-iter a guard
+        used0 = loop["iters"][-1].get("wall", 0.0) if loop["iters"] else 0.0
+
+        def used():
+            return used0 + time.time() - t_loop
+        while len(loop["iters"]) < args.max_iter and (not args.budget or used() < args.budget):
+            res = net_master(cuts=cuts, limit=TIME_LIMIT if not args.budget else max(1.0, args.budget - used()))
             if res["x"] is None:
                 break
             x = res["x"]
@@ -532,7 +581,7 @@ def stage_focp(args):
             worst = float(model.predict(x[None], best["theta"])[0])
             loop["iters"].append({"obj": float(cost @ x), "worst": worst, "master_s": res["time_s"],
                                   "sep_s": time.time() - t1, "status": res["status"], "n_cuts": len(cuts),
-                                  "starts": best["starts"]})
+                                  "starts": best["starts"], "wall": used()})
             print(f"focp r{k} iter {len(loop['iters'])}: obj {cost @ x:.2f} h "
                   f"{model.predict(x[None], theta0)[0]:.4f} worst {worst:.4f} "
                   f"(sep {time.time() - t1:.0f}s)", flush=True)
@@ -552,7 +601,7 @@ def stage_focp(args):
                          max_steps=args.attack_steps, halvings=8)
             a_worst = float(model.predict(x[None], att["theta"])[0])
             res = dict(res, time_s=time.time() - t_loop)
-            add("focp", 1.0, res, R=R, iters=len(loop["iters"]), converged=conv,
+            add("focp", 1.0, res, R=R, iters=len(loop["iters"]), converged=conv, budget=args.budget,
                 attack_worst=a_worst, attack_gap=(T_PAL - a_worst) / SIGMA)
         else:
             add("focp", 1.0, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop,
@@ -561,7 +610,7 @@ def stage_focp(args):
     # C-MICL with the network as h (Ovalle et al.'s 2,300 / 200), split conformal
     pos = {r: i for i, r in enumerate(w.rest)}
     tr_i, cal_i = np.array([pos[r] for r in w.train]), np.array([pos[r] for r in w.cal])
-    if not (sh or rs is not None) and not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
+    if not (sh or rs is not None or gap) and not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
         # the same architecture as FO-CP's (one model per comparison); before
         # 2026-11-28 this used the default (32, 32) and an untagged fit file
         hm = MLPModel(X[tr_i], w.lb, w.ub_s, ybar[tr_i], alpha=alpha, hidden=hidden)
@@ -847,6 +896,10 @@ if __name__ == "__main__":
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--lam-rel", type=float, default=None)
     ap.add_argument("--max-iter", type=int, default=20)
+    ap.add_argument("--radius", choices=["plain", "gap"], default="plain",
+                    help="focp: the gap-aware radius R_gap (tags _gap; FO-CP and the nominal only, stored theta0)")
+    ap.add_argument("--budget", type=float, default=0.0,
+                    help="focp: wall-clock budget per decision, seconds (0: --max-iter rounds of TIME_LIMIT masters)")
     ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
     ap.add_argument("--wrap-p", type=int, default=20, help="wrapper: number of bootstrap models (W3: 50, a = 0 only)")
     ap.add_argument("--r-scale", type=float, default=None,

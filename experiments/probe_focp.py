@@ -491,12 +491,12 @@ def ascend(model, x, ybar, sigma, R, theta0, starts, lam_rel, sign=SIGN,
 # --------------------------------------------------------------------------
 # The nominal problem with the end-to-end network embedded (part of I13)
 # --------------------------------------------------------------------------
-def solve_nominal(inst, model, theta, cost, shift=0.0, cuts=(), tau=0.0):
+def solve_nominal(inst, model, theta, cost, shift=0.0, cuts=(), tau=0.0, limit=TIME_LIMIT):
     """min c'x s.t. h(x; theta) >= 50 + shift and, for each cut model,
     h(x; theta_cut) >= 50 + tau (the reactor's floor, restricted by tau)."""
     m = gp.Model()
     m.Params.OutputFlag = 0
-    m.Params.TimeLimit = TIME_LIMIT
+    m.Params.TimeLimit = limit
     if os.environ.get("GRB_THREADS"):
         m.Params.Threads = int(os.environ["GRB_THREADS"])
     d = len(model.lb)
@@ -969,6 +969,64 @@ def stage_radius_c(args):
           f"||s|| median {res['snorm_median']:.3f}", flush=True)
 
 
+def stage_radius_gap(args):
+    """Gap-aware radius (c) (adopted, JS 2026-12-02; probe_multi.py has the
+    argument). The same draws as radius_c (seeds [seed, k, 11, i], deterministic
+    retrains from theta0), so W is recomputed and must match the committed
+    radius_c file; and W_gap = the max of g(x) / ||s(x)|| over the domain points
+    where the draw's adverse change a(x) = h(x; T(ybar + e')) - h0(x) (radius_c's
+    "noisy minus clean" sign) exceeds the slack g(x) = h0(x) - 50 >= 0 of the
+    floor (0 if none). Writes radius_c_<arm>_r<k>_a<alpha><sfx>_gap.json with W,
+    W_gap, R and R_gap."""
+    inst, md, sigma = setup()
+    alpha = chosen_alpha()
+    torch.set_num_threads(args.threads)
+    k = args.redraw
+    ystar, _ = arm_truth(args.arm, inst, md)
+    ybar = ystar + sigma * np.random.default_rng([args.seed, k]).standard_normal(len(ystar))
+    model = MLPModel(md.X_train, inst.variable_lb, inst.variable_ub, ybar, alpha=alpha)
+    theta0, _, _ = fits_for(model, args.arm, k, ybar, ystar)
+    sfx = ""
+    if getattr(args, "sigma_hat", False):
+        sigma = sigma_hat_for(args.arm, k, alpha, md.X_train, inst.variable_lb, inst.variable_ub, ybar)
+        sfx = "_sh"
+    sfx += "_pol" if POLISH else ""
+    Xs = domain_sample(inst.variable_lb, inst.variable_ub, inst, args.n_sample, seed=0)
+    sens = Sensitivity(model, theta0, ybar)
+    snorm = np.concatenate([sigma * np.linalg.norm(sens.dh_dy(Xs[i:i + 2000], args.lam_rel), axis=0)
+                            for i in range(0, len(Xs), 2000)])
+    h0 = model.predict(Xs, theta0)
+    g = h0 - PRODUCT_FLOOR
+    tag = f"radius_c_{args.arm}_r{k}_a{alpha:g}{sfx}_gap"
+    path = os.path.join(OUT_DIR, tag + ".json")
+    res = json.load(open(path)) if os.path.exists(path) else {"W": [], "W_gap": [], "n_hit": []}
+    res.update(arm=args.arm, redraw=k, alpha=alpha, n_sample=len(Xs), eps=args.eps, sigma=sigma,
+               n_feasible=int((g >= 0).sum()))
+    t0 = time.time()
+    for i in range(len(res["W"]), args.n_draws):
+        e = sigma * np.random.default_rng([args.seed, k, 11, i]).standard_normal(model.n)
+        th, info = model.train(ybar + e, theta0)
+        a = model.predict(Xs, th) - h0
+        res["W"].append(float((a / snorm).max()))
+        hit = (g >= 0) & (a > g)
+        res["W_gap"].append(float((g[hit] / snorm[hit]).max()) if hit.any() else 0.0)
+        res["n_hit"].append(int(hit.sum()))
+        if (i + 1) % 20 == 0 or i + 1 == args.n_draws:
+            _save(tag + ".json", res)
+            print(f"{tag}: {i+1}/{args.n_draws} draws, {(time.time()-t0)/60:.1f} min", flush=True)
+    kk = min(int(np.ceil((len(res["W"]) + 1) * (1 - args.eps))), len(res["W"]))
+    res["R"] = float(np.sort(res["W"])[kk - 1])
+    res["R_gap"] = float(np.sort(res["W_gap"])[kk - 1])
+    old = os.path.join(OUT_DIR, f"radius_c_{args.arm}_r{k}_a{alpha:g}{sfx}.json")
+    if os.path.exists(old):
+        Wo = json.load(open(old))["W"]
+        n_ = min(len(Wo), len(res["W"]))
+        res["W_match_maxabs"] = float(np.max(np.abs(np.array(Wo[:n_]) - np.array(res["W"][:n_]))))
+    _save(tag + ".json", res)
+    print(f"{tag}: R {res['R']:.3f}, R_gap {res['R_gap']:.3f} (W vs committed: max |diff| "
+          f"{res.get('W_match_maxabs', float('nan')):.2e})", flush=True)
+
+
 def stage_radius_refine(args):
     """How much does enumeration understate radius (c)? For the draws ranked
     highest by enumeration (the order statistic R is their 20th largest at
@@ -1117,11 +1175,17 @@ def stage_f2(args):
     torch.set_num_threads(args.threads)
     k, arm = args.redraw, args.arm
     rsfx = ("_sh" if args.sigma_hat else "") + ("_pol" if POLISH else "")
+    gsfx = "_gap" if args.radius == "gap" else ""
     if not args.R_set:
-        rpath = os.path.join(OUT_DIR, f"radius_c_{arm}_r{k}_a{alpha:g}{rsfx}.json")
+        rpath = os.path.join(OUT_DIR, f"radius_c_{arm}_r{k}_a{alpha:g}{rsfx}{gsfx}.json")
         if not os.path.exists(rpath) or "R" not in json.load(open(rpath)):
-            stage_radius_c(args)     # resumable; N = --n-draws, enumeration
-    R = args.R if args.R_set else radius_for(arm, k, alpha, rsfx)
+            (stage_radius_gap if gsfx else stage_radius_c)(args)     # resumable
+    if args.R_set:
+        R = args.R
+    elif gsfx:
+        R = float(json.load(open(os.path.join(OUT_DIR, f"radius_c_{arm}_r{k}_a{alpha:g}{rsfx}_gap.json")))["R_gap"])
+    else:
+        R = radius_for(arm, k, alpha, rsfx)
     if args.r_scale is not None:        # radius grid (frontier): s x radius (c)
         R *= args.r_scale
     ystar, truth = arm_truth(arm, inst, md)
@@ -1136,12 +1200,12 @@ def stage_f2(args):
     tag = f"f2_{arm}_r{k}_a{alpha:g}"
     if args.r_scale is not None:
         tag += f"_s{args.r_scale:g}"
-    tag += rsfx + args.suffix
+    tag += rsfx + gsfx + args.suffix
     path = os.path.join(OUT_DIR, tag + ".json")
     res = json.load(open(path)) if os.path.exists(path) else {"variants": {}}
     res.update(arm=arm, redraw=k, alpha=alpha, R=R, tau=tau, obj_range=obj_range,
                r_scale=args.r_scale, workers=WORKERS, lty=LTY, sigma_method=sig_m,
-               device=DEVICE)
+               device=DEVICE, radius=args.radius, budget=args.budget)
 
     def judge(x):
         return {"x": x.tolist(), "obj": float(cost @ x),
@@ -1167,9 +1231,15 @@ def stage_f2(args):
             # preempted after the last master solve but before the attack: re-solve
             # that master with the cuts it had (the checkpoint holds one more)
             x, _ = solve_nominal(inst, model, theta0, cost, cuts=cuts[:v["iters"][-1]["n_cuts"]], tau=tau)
-        while len(v["iters"]) < args.max_iter:
+        # budget > 0 (2026-12-02, every method gets the same wall clock per
+        # decision): the loop stops once masters and separation have used it, each
+        # master gets the rest of it, and --max-iter is only a guard.
+        used0 = v["iters"][-1].get("wall", 0.0) if v["iters"] else 0.0
+        t_loop = time.time()
+        while len(v["iters"]) < args.max_iter and (not args.budget or used0 + time.time() - t_loop < args.budget):
             t0 = time.time()
-            x, st = solve_nominal(inst, model, theta0, cost, cuts=cuts, tau=tau)
+            lim = TIME_LIMIT if not args.budget else max(1.0, args.budget - (used0 + time.time() - t_loop))
+            x, st = solve_nominal(inst, model, theta0, cost, cuts=cuts, tau=tau, limit=lim)
             t_master = time.time() - t0
             if x is None:
                 v["iters"].append({"status": st, "infeasible": True})
@@ -1189,7 +1259,7 @@ def stage_f2(args):
             it = {"master_s": t_master, "sep_s": time.time() - t1, "obj": float(cost @ x),
                   "h": float(model.predict(x[None], theta0)[0]), "worst": worst,
                   "best_start": best["start"], "n_cuts": len(cuts), "master_status": st,
-                  "starts": best["starts"], "workers": WORKERS}
+                  "starts": best["starts"], "workers": WORKERS, "wall": used0 + time.time() - t_loop}
             v["iters"].append(it)
             print(f"{tag} {variant} iter {len(v['iters'])}: obj {it['obj']:.4f} h {it['h']:.3f} "
                   f"worst {worst:.3f} (master {t_master:.0f}s, sep {it['sep_s']:.0f}s)", flush=True)
@@ -1906,7 +1976,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", required=True, choices=["f0_affine", "f0_grad", "f0_dir", "cv_alpha", "f1", "f0_loop",
                              "truth_net", "radius_c", "f2", "radius_refine", "timing", "f2_base",
-                             "f2_extra", "frozen_prep", "screen_net", "cv_net", "f2_wrap", "f2_conf1"])
+                             "f2_extra", "frozen_prep", "screen_net", "cv_net", "f2_wrap", "f2_conf1",
+                             "radius_gap"])
     ap.add_argument("--arch", default="32x32", help="screen_net, cv_net: hidden sizes, e.g. 64x64x64")
     ap.add_argument("--alpha", type=float, default=None,
                     help="network L2 penalty (f1 default: the CV choice; else NET_ALPHA)")
@@ -1930,6 +2001,10 @@ if __name__ == "__main__":
     ap.add_argument("--variants", default="one,multi", help="f2: separations to run")
     ap.add_argument("--time-limit", type=float, default=3600.0, help="f2_wrap: Gurobi limit, seconds")
     ap.add_argument("--suffix", default="", help="f2: appended to the output tag (e.g. _fast)")
+    ap.add_argument("--radius", choices=["plain", "gap"], default="plain",
+                    help="f2: radius (c) or the gap-aware R_gap (radius_gap stage; tags _gap)")
+    ap.add_argument("--budget", type=float, default=0.0,
+                    help="f2: wall-clock budget per decision, seconds (0: 20 rounds of TIME_LIMIT masters)")
     ap.add_argument("--no-attack", action="store_true", help="f2: skip the a posteriori attack")
     ap.add_argument("--sigma-hat", action="store_true",
                     help="radius_c, f2: the method's sigma from 5-fold OOF residuals (tags _sh)")
@@ -1949,7 +2024,7 @@ if __name__ == "__main__":
         args.alpha = NET_ALPHA
     {"f0_affine": stage_f0_affine, "f0_grad": stage_f0_grad,
      "f0_dir": stage_f0_dir, "cv_alpha": stage_cv_alpha, "f1": stage_f1, "f0_loop": stage_f0_loop,
-     "truth_net": stage_truth_net, "radius_c": stage_radius_c, "f2": stage_f2,
+     "truth_net": stage_truth_net, "radius_c": stage_radius_c, "f2": stage_f2, "radius_gap": stage_radius_gap,
      "radius_refine": stage_radius_refine, "timing": stage_timing,
      "f2_base": stage_f2_base, "f2_extra": stage_f2_base,
      "frozen_prep": stage_frozen_prep, "screen_net": stage_screen_net,

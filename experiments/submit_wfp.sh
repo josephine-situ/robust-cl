@@ -48,13 +48,13 @@ echo "Job ${SLURM_JOB_ID:-local} task ${SLURM_ARRAY_TASK_ID:-0} stage ${STAGE:-?
 source experiments/_activate_env.sh
 export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH:-}"   # torch vs conda libstdc++
 export GRB_LICENSE_FILE=/orcd/software/community/001/pkg/gurobi/gurobi.lic
-export GRB_THREADS=1
+export GRB_THREADS="${GRB_THREADS:-1}"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 
 T="${SLURM_ARRAY_TASK_ID:-0}"
-case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|focp_sh|focp_grid|wrapper|wrap50|conf1}" in
+case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|focp_sh|focp_grid|focp_gap|wrapper|wrap50|conf1}" in
   cv)
     ALPHAS=(0.01 0.1 0.3 1 3 10)
     python experiments/probe_wfp.py --stage cv --alpha "${ALPHAS[$T]}" ;;
@@ -86,6 +86,16 @@ case "${STAGE:?set STAGE=cv|tree_screen|tree_cv|trees|focp|focp_sh|focp_grid|wra
     for K in $(seq $(( T * CHUNK )) $(( T * CHUNK + CHUNK - 1 ))); do
         for S in ${SCALES:-0.5 0.75}; do
             python experiments/probe_wfp.py --stage focp --redraw "$K" --threads 1 --net cv --r-scale "$S"
+        done
+    done ;;
+  focp_gap)  # the gap-aware radius (JS, 2026-12-02): radius_gap once per redraw, then FO-CP at
+             # s x R_gap for s in SCALES (default "0.5 0.75 1") under the 1-hour budget per decision
+             #   STAGE=focp_gap GRB_THREADS=6 CHUNK=5 sbatch --array=0-19 -J wfp-gap -c 6 --mem=24G -t 12:00:00 ...
+    CHUNK="${CHUNK:-10}"
+    export FOCP_WORKERS="${FOCP_WORKERS:-6}"
+    for K in $(seq $(( T * CHUNK )) $(( T * CHUNK + CHUNK - 1 ))); do
+        for S in ${SCALES:-0.5 0.75 1}; do
+            python experiments/probe_wfp.py --stage focp --redraw "$K" --threads 1 --net cv --radius gap                 --r-scale "$S" --budget 3600 --max-iter 500
         done
     done ;;
   wrap50)    # W3: P = 50 at a = 0, 10 redraws per task (CHUNK)
