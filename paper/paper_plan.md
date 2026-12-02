@@ -1171,7 +1171,7 @@ Tasks, in order, for each of the grid and pricing:
 4. 100 redraws (CPU, 6 workers; mit_preemptable), summary with the
    equal-feasibility frontier (as `frontier_wfp.py`) and the time-limit rule
    (`q5_optimal.py`).
-**Proposed (2026-12-01, for JS): a gap-aware radius (c).** On pricing, W's
+**Gap-aware radius (c): proposed 2026-12-01, ADOPTED (JS, 2026-12-02).** On pricing, W's
 max over the domain sat where a product's demand is near 0 (h0 ≈ 1 to 2
 against a capacity of 13), where ‖σ s(x)‖ is small (σ = sqrt(d)) and a
 retrain moves h by 2 to 5 units: R = 27 on the pilot redraw. Those points
@@ -1187,7 +1187,17 @@ every draw. Pilot: R_gap = 5.7 (per output 1.0 to 5.7, against 6 to 27).
 `probe_multi.py` runs FO-CP at both (s × R, s ∈ {0.5, 0.75, 1}; s × R_gap,
 s ∈ {0.75, 1, 1.5}). If it holds up, it is the as-prescribed radius
 everywhere (outline Section 3; the reactor and WFP would need it recomputed).
-**Proposed rerun plan for the gap-aware radius (2026-12-01; awaiting JS's OK on R_gap).**
+**DECIDED (JS, 2026-12-02): the gap-aware radius is FO-CP's prescribed radius, and every
+method gets the same 1-hour wall-clock budget per decision** (outline Section 6 preamble).
+FO-CP's loop under the budget (`probe_multi.py --budget 3600 --inter-limit 60`, Gurobi on the
+job's 6 cores): masters before convergence stop at 60 s with their incumbent; a master whose
+incumbent separation certifies is re-solved with the rest of the budget; no round cap.
+Pilot on pricing redraws 0 to 19 at R_gap and 0.75 × R_gap (job 31337568), then the same
+budget with full masters (31337570) to isolate the 60 s trick. Linearized cuts (tangent
+networks sharing θ₀'s binaries) ruled out by the check of 2026-12-02 (progress): on pricing
+neither weight-space nor label-space linearization tracks the retrained cut networks.
+**Rerun plan for the gap-aware radius (2026-12-01; R_gap accepted 2026-12-02; loop settings
+from the budget pilot).**
 (1) Reactor: add W_gap to `probe_focp.py stage_radius_c` (floor h >= 50: g = h0 − 50,
 adverse change = retrained − θ0 in its convention), written to new `radius_c_*_gap.json`
 files (fresh draws; committed radius files untouched); F2 at s × R_gap, s in {0.5, 0.75, 1},

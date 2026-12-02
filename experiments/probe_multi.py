@@ -435,8 +435,8 @@ def stage_run(args):
         done.add((kind, param))
         save()
 
-    def net_master(shift=0.0, cuts=None, start=None):
-        m, x, u = S.master(obj_fit)
+    def net_master(shift=0.0, cuts=None, start=None, limit=TIME_LIMIT):
+        m, x, u = S.master(obj_fit, limit=limit)
         for o in S.outputs:
             S.con(m, o, models[o].gurobi_out(m, u, th0[o]), shift * S.sd[o])
             for th in (cuts or {}).get(o, []):
@@ -472,14 +472,23 @@ def stage_run(args):
         if ("margin", mg) not in done:
             add("margin", mg, net_master(shift=mg))
 
-    def focp(sc, kind="focp", keep=0, mip_start=False):
+    def focp(sc, kind="focp", keep=0, mip_start=False, budget=0.0, inter=TIME_LIMIT):
         """FO-CP at s x R (kind focp) or s x R_gap (focp_gap). keep = K > 0: the cut
         pool (2026-12-01, pricing's masters timed out as cut networks piled up).
         Each master holds, per output, only the K cuts with the least slack at the
         previous x plus the cuts just added; the rest wait in a pool. Before any
         separation, every pooled cut is evaluated at the new x (one network
         evaluation each); violated ones are reactivated and the master re-solved.
-        So the returned x satisfies EVERY cut, as without the pool."""
+        So the returned x satisfies EVERY cut, as without the pool.
+        budget > 0 (2026-12-02; every method gets the same wall-clock budget per
+        decision): the loop (masters and separation) stops at `budget` seconds, with
+        no round cap. Masters before convergence only supply a point to separate at,
+        so they stop at `inter` seconds with their incumbent. When separation finds
+        no violation at a master that was not proved optimal, that master is solved
+        again with the rest of the budget (MIP start: the incumbent); separation at
+        its answer either certifies it (converged) or adds cuts and the loop goes on.
+        Feasibility comes from separation at the final x, optimality from the final
+        master's status, as before."""
         base = "focp_gap" if kind.startswith("focp_gap") else "focp"
         R = (meta["R_gap"] if base == "focp_gap" else meta["R"]) * sc
         tag = f"{kind}_s{sc:g}"
@@ -500,14 +509,23 @@ def stage_run(args):
         n_masters = 0
         cands = [np.array(r_["x"]) for r_ in rec["rows"] if r_["kind"] == "margin" and r_["prescribed"]]
         n_started = 0
-        while len(loop) < args.max_iter and n_masters < 3 * args.max_iter:
+        used0 = loop[-1].get("wall", 0.0) if loop else 0.0     # budget used before a preemption
+        final = False
+
+        def used():
+            return used0 + time.time() - t_loop
+        while (len(loop) < args.max_iter and n_masters < 3 * args.max_iter) if not budget else used() < budget:
             cuts_on = {o: [cuts[o][j] for j in sorted(active[o])] for o in S.outputs}
             st = best_start(cands, cuts_on) if mip_start else None
             n_started += st is not None
-            res = net_master(cuts=cuts_on, start=st)
+            lim = TIME_LIMIT if not budget else max(1.0, budget - used()) if final else min(inter, budget - used())
+            res = net_master(cuts=cuts_on, start=st, limit=lim)
             n_masters += 1
             statuses.append(res["status"])
             if res["x"] is None:
+                if budget and not final and res["status"] == 9 and used() < budget - 1:
+                    final = True                                  # no incumbent in `inter`: give it the rest
+                    continue
                 break
             x = res["x"]
             cands.append(x)
@@ -522,7 +540,7 @@ def stage_run(args):
                     continue
             it = {"obj": res["obj"], "master_s": res["time_s"], "status": res["status"], "worst": {}, "sep_s": {},
                   "n_cuts": {o: len(cuts[o]) for o in S.outputs}, "n_active": {o: len(active[o]) for o in S.outputs},
-                  "n_masters": n_masters}
+                  "n_masters": n_masters, "final": final}
             added = 0
             for o in S.outputs:
                 sgn = -S.sense[o]                     # the adversary lowers a floor, raises a cap
@@ -550,13 +568,18 @@ def stage_run(args):
             else:
                 for o in S.outputs:
                     active[o] = set(range(len(cuts[o])))
+            it["wall"] = used()
             loop.append(it)
             print(f"{args.inst} k{k} {tag} iter {len(loop)}: obj {res['obj']:.3f} cuts +{added} "
                   + " ".join(f"{o} {S.sense[o] * (it['worst'][o] - S.limit[o]) / S.sd[o]:+.2f}sd" for o in S.outputs)
                   + f" (master {res['time_s']:.1f}s, sep {sum(it['sep_s'].values()):.0f}s)", flush=True)
             if added == 0:
+                if budget and res["status"] != 2 and not final and used() < budget - 1:
+                    final = True                  # certified incumbent: now solve this master properly
+                    continue
                 conv = True
                 break
+            final = False
             np.savez(ck, **{f"cuts_{o}": np.array(cuts[o]).reshape(len(cuts[o]), models[o].p) for o in S.outputs},
                      **{f"zs_{o}": np.array(zs[o]).reshape(len(zs[o]), n) for o in S.outputs})
             save()
@@ -570,22 +593,24 @@ def stage_run(args):
                            max_steps=args.attack_steps, halvings=8, box=S.box)
                 aw = float(models[o].predict(x[None], a["theta"])[0])
                 att[o] = {"worst": aw, "gap_sd": S.sense[o] * (aw - S.limit[o]) / S.sd[o]}
-            add(kind, sc, dict(res, time_s=time.time() - t_loop), R=R, iters=len(loop), converged=conv,
+            add(kind, sc, dict(res, time_s=used()), R=R, iters=len(loop), converged=conv,
+                budget=budget, inter=inter if budget else None, grb_threads=int(os.environ.get("GRB_THREADS", "1")),
                 attack=att, n_cuts={o: len(cuts[o]) for o in S.outputs},
                 master_statuses=statuses, keep=keep, n_masters=n_masters, mip_start=mip_start, n_started=n_started,
                 all_cuts_ok=bool(all(slack(o, j, x) >= -1e-3 * S.sd[o] for o in S.outputs for j in range(len(cuts[o])))))
         else:
-            add(kind, sc, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop, "x": None},
+            add(kind, sc, {"status": res["status"] if res else -1, "time_s": used(), "x": None},
                 R=R, iters=len(loop), converged=False,
                 abstained=bool(res is not None and res["status"] in (3, 4)))
 
     for sc in args.scales:
         if ("focp", sc) not in done:
             focp(sc)
-    gk = "focp_gap" + (f"_cm{args.cut_keep}" if args.cut_keep else "") + ("s" if args.mip_start else "")
+    gk = ("focp_gap" + (f"_cm{args.cut_keep}" if args.cut_keep else "") + ("s" if args.mip_start else "")
+          + (f"b{args.inter_limit:g}" if args.budget else ""))
     for sc in args.gap_scales:
         if meta.get("R_gap") is not None and (gk, sc) not in done:
-            focp(sc, gk, keep=args.cut_keep, mip_start=args.mip_start)
+            focp(sc, gk, keep=args.cut_keep, mip_start=args.mip_start, budget=args.budget, inter=args.inter_limit)
 
     if not args.skip_baselines:
         # split conformal and C-MICL per output, on the redraw's h80 and u
@@ -696,6 +721,130 @@ def stage_firstorder(args):
     _save(f"multi_{_tag(args.inst)}_firstorder.json", out)
 
 
+def stage_lincheck(args):
+    """Can FO-CP's master hold linearized cuts? (2026-12-02.) A cut network
+    h(x; theta_k), retrained from theta0, is replaced to first order in the weights by
+    h(x; theta0) + grad_theta h(x; theta0) . (theta_k - theta0): a tangent network on
+    theta0's activation pattern, which needs no binaries beyond theta0's. Per redraw,
+    output and saved cut of the FO-CP row --check-tag, on the domain sample:
+      err = h_k - h_lin (sd units), the share of the change d = h_k - h0 it misses;
+      near-boundary agreement: among nominally feasible points (sense (h0 - b) >= 0),
+        the points the cut excludes (sense (h_k - b) < tau) that the linear cut also
+        excludes ("caught"), and the points the linear cut excludes that the cut keeps;
+      activation flips: hidden units whose sign differs from theta0's;
+      cut similarity: PCA of the changes d over the cuts of one output.
+    And at x* of that row: err and the linear cut's slack. Writes
+    multi_<tag>_lincheck_<check-tag>.json."""
+    import torch
+    torch.set_num_threads(args.threads)
+    S = Multi(args.inst)
+    Xs = S.domain_sample(args.n_sample, args.seed)
+    out = []
+    for k in range(args.first, args.first + args.n):
+        P = _paths(args.inst, k)
+        ck = P["cuts"].format(tag=args.check_tag)
+        if not (os.path.exists(P["run"]) and os.path.exists(ck)):
+            continue
+        rec = json.load(open(P["run"]))
+        row = next((r_ for r_ in rec["rows"] if f"{r_['kind']}_s{r_['param']:g}" == args.check_tag), None)
+        meta, ch, X, ys, clean, models, th0, thc, obj_fit = _load(S, k)
+        zc = np.load(ck)
+        sig = {o: S.sigma(o, clean) for o in S.outputs}
+        for o in S.outputs:
+            mo, t0 = models[o], torch.tensor(th0[o])
+            cuts = zc[f"cuts_{o}"]
+            if len(cuts) == 0:
+                continue
+            # the implicit (first order in the labels) direction of each cut: the
+            # weights' response to its relabeling, d theta = -(H + lam I)^-1 L_theta_y dy
+            sv = Sensitivity(mo, th0[o], ys[o])
+            lam = sv.auto_lam_rel() * sv.trace_p
+            imp = []
+            for zz in zc[f"zs_{o}"]:
+                dy = _clip(ys[o] + sig[o] * zz, S.box) - ys[o]
+                imp.append(-sv.Q @ ((sv.Q.T @ (sv.Lty @ dy)) / (sv.w + lam)))
+            pts = [("sample", Xs)] + ([("xstar", np.array(row["x"])[None])] if row and row.get("x") else [])
+            for nm, XX in pts:
+                Z = mo.features_t(XX)
+                f = lambda th: mo.pred_t(Z, th)
+                h0 = f(t0).detach().numpy()
+                acts0 = _acts(mo, Z, t0)
+                D, L = [], []
+                for j, th in enumerate(cuts):
+                  tk = torch.tensor(th)
+                  hk = f(tk).detach().numpy()
+                  for var, dth in (("theta", tk - t0), ("implicit", torch.tensor(imp[j]))):
+                    _, lin = torch.func.jvp(f, (t0,), (dth,))
+                    lin = lin.detach().numpy()
+                    d, err = hk - h0, hk - h0 - lin
+                    sd, sg, b, tau = S.sd[o], S.sense[o], S.limit[o], 0.05 * S.sd[o]
+                    r = {"k": k, "output": o, "cut": j, "at": nm, "var": var,
+                         "theta_rel": float(np.linalg.norm(th - th0[o]) / np.linalg.norm(th0[o])),
+                         "flip": float(np.mean([np.mean((a0 > 0) != (a1 > 0)) for a0, a1 in zip(acts0, _acts(mo, Z, tk))]))}
+                    if nm == "sample":
+                        feas = sg * (h0 - b) >= 0
+                        cut_out = feas & (sg * (hk - b) < tau)
+                        lin_out = feas & (sg * (h0 + lin - b) < tau)
+                        r.update(err_med=float(np.median(np.abs(err)) / sd), err_p95=float(np.quantile(np.abs(err), 0.95)) / sd,
+                                 d_med=float(np.median(np.abs(d)) / sd), miss=float(np.sum(err ** 2) / max(np.sum(d ** 2), 1e-30)),
+                                 adv_under=float(np.quantile(-sg * err, 0.95)) / sd,
+                                 n_cut_out=int(cut_out.sum()),
+                                 caught=float((cut_out & lin_out).sum() / max(cut_out.sum(), 1)),
+                                 extra=float((lin_out & ~cut_out).sum() / max(lin_out.sum(), 1)))
+                        if var == "theta":
+                            D.append(d)
+                    else:
+                        r.update(err=float(err[0]) / sd, d=float(d[0]) / sd,
+                                 slack_cut=float(sg * (hk[0] - b) - tau) / sd, slack_lin=float(sg * (h0[0] + lin[0] - b) - tau) / sd)
+                    out.append(r)
+                if nm == "sample" and len(D) > 1:
+                    sv = np.linalg.svd(np.array(D) - 0, compute_uv=False) ** 2
+                    C = np.corrcoef(np.array(D))
+                    out.append({"k": k, "output": o, "at": "pca", "n_cuts": len(D),
+                                "rank99": int(np.searchsorted(np.cumsum(sv) / sv.sum(), 0.99) + 1),
+                                "rank90": int(np.searchsorted(np.cumsum(sv) / sv.sum(), 0.90) + 1),
+                                "corr_med": float(np.median(C[np.triu_indices(len(D), 1)]))})
+        print(f"lincheck {args.inst} k{k}: {len(out)} rows so far", flush=True)
+    _save(f"multi_{_tag(args.inst)}_lincheck_{args.check_tag}.json", out)
+    import pandas as pd
+    df = pd.DataFrame(out)
+    for var in ("theta", "implicit"):
+        _lin_report(args, df[(df["var"] == var) | (df["at"] == "pca")], var)
+
+
+def _lin_report(args, df, var):
+    sm = df[df["at"] == "sample"]
+    print(f"[{var}] {args.inst} {args.check_tag}: {len(sm)} cuts on {sm.k.nunique()} redraws; ||theta_k - theta0|| / ||theta0|| median "
+          f"{sm.theta_rel.median():.3f}; activation flips median {sm.flip.median():.3f}")
+    print(f"  |err| median {sm.err_med.median():.3f} sd (p95 over points, median over cuts {sm.err_p95.median():.3f} sd) vs "
+          f"|change| median {sm.d_med.median():.3f} sd; share of the change missed median {sm.miss.median():.3f}; "
+          f"adverse under-prediction p95 {sm.adv_under.median():.3f} sd")
+    w = sm[sm.n_cut_out > 0]
+    print(f"  near the boundary ({len(w)} cuts that exclude feasible points): caught median {w.caught.median():.3f} "
+          f"(p10 {w.caught.quantile(0.1):.3f}); extra exclusions median {w.extra.median():.3f}")
+    xs = df[df["at"] == "xstar"]
+    if len(xs):
+        print(f"  at x*: |err| median {xs.err.abs().median():.3f} sd, p95 {xs.err.abs().quantile(0.95):.3f}; cut slack >= 0 "
+              f"{(xs.slack_cut >= -1e-3).mean():.2f}, linear slack >= 0 {(xs.slack_lin >= -1e-3).mean():.2f}")
+    pc = df[df["at"] == "pca"]
+    if len(pc):
+        print(f"  cut similarity per output: cuts median {pc.n_cuts.median():.0f}, components for 90% / 99% of the change "
+              f"median {pc.rank90.median():.0f} / {pc.rank99.median():.0f}; pairwise corr median {pc.corr_med.median():.2f}")
+
+
+def _acts(mo, Z, th):
+    """Hidden pre-activations of mo at Z under th (one array per hidden layer)."""
+    import torch
+    parts = mo.unpack(th)
+    a, outs = Z, []
+    with torch.no_grad():
+        for j in range(0, len(parts) - 2, 2):
+            a = a @ parts[j] + parts[j + 1]
+            outs.append(a.numpy().copy())
+            a = torch.relu(a)
+    return outs
+
+
 # --------------------------------------------------------------------------
 # Summary, frontier, time-limit rule
 # --------------------------------------------------------------------------
@@ -793,7 +942,7 @@ def stage_summary(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--inst", choices=["grid", "pricing"], required=True)
-    ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary", "firstorder"], required=True)
+    ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary", "firstorder", "lincheck"], required=True)
     ap.add_argument("--first", type=int, default=0, help="firstorder: first redraw")
     ap.add_argument("--n", type=int, default=100, help="firstorder: number of redraws")
     ap.add_argument("--arch", default="16x16")
@@ -810,6 +959,11 @@ if __name__ == "__main__":
                     help="run: FO-CP at R_gap with a cut pool, K active cuts per output (rows focp_gap_cm<K>)")
     ap.add_argument("--mip-start", action="store_true",
                     help="run: FO-CP masters get a MIP start (best decision in hand feasible for every cut; rows ...s)")
+    ap.add_argument("--check-tag", default="focp_gaps_s1", help="lincheck: the FO-CP row whose cuts are checked")
+    ap.add_argument("--budget", type=float, default=0.0,
+                    help="run: FO-CP wall-clock budget per decision, seconds (0: the old 20-round loop, 300 s masters); "
+                         "rows focp_gap...b<inter>")
+    ap.add_argument("--inter-limit", type=float, default=60.0, help="run, with --budget: intermediate master limit")
     ap.add_argument("--skip-baselines", action="store_true")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
@@ -819,4 +973,4 @@ if __name__ == "__main__":
     args = ap.parse_args()
     RULE = args.rule
     {"screen": stage_screen, "cv": stage_cv, "fit": stage_fit, "run": stage_run,
-     "summary": stage_summary, "firstorder": stage_firstorder}[args.stage](args)
+     "summary": stage_summary, "firstorder": stage_firstorder, "lincheck": stage_lincheck}[args.stage](args)

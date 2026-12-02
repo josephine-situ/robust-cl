@@ -1313,6 +1313,57 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-02: Decisions on the radius and compute budget; FO-CP's cut networks cannot be linearized on pricing
+
+**Decisions (JS).** (1) The gap-aware radius R_gap is FO-CP's prescribed
+radius everywhere; the reactor and WFP will be rerun with it. (2) Every method
+gets the same wall-clock budget per decision: 1 hour on 6 cores. Before,
+each MIP had 300 s (the wrapper 3,600 s), Gurobi ran on 1 thread, and FO-CP
+stopped at 20 rounds. That was unfair to FO-CP, which solves many masters,
+and to C-MICL.
+
+**Where FO-CP's time goes (pricing at R_gap, 100 redraws).** Masters take 80%
+(1.15 h median), separation 20%. Master time by round: 1, 23, 61, 120, 226 s,
+then the full 300 s from round 6 on. Rounds per decision: grid 3 (max 7);
+pricing 14 when it converges at R_gap, and the 20-round cap stops 43% of runs.
+
+**New FO-CP loop under the budget** (`probe_multi.py --budget 3600
+--inter-limit 60`). Masters before convergence only supply a point to
+separate at, so they stop at 60 s with their incumbent. When separation
+finds no violation at an incumbent not proved optimal, that master is
+solved again with the rest of the budget; separation at its answer either
+certifies it or adds cuts. No round cap. The guarantee is unchanged:
+feasibility from separation at the final decision, optimality from the
+final master. Pilot running on pricing redraws 0 to 19 (job 31337568), then
+the same budget with full masters (31337570) to isolate the 60 s rule.
+
+**Can the master hold cheaper, linearized cuts? No, not on pricing.** Idea:
+replace each cut network by its first-order expansion around the fitted
+network θ₀, a tangent network that reuses θ₀'s binaries, so cuts add no
+binaries. Checked offline on the saved cuts (jobs 31337674, 31337874; 20
+redraws, FO-CP at R_gap, 2,000 domain points):
+
+| | pricing (829 cuts) | grid (120 cuts) |
+|---|---|---|
+| weights moved, ‖θ_k − θ₀‖ / ‖θ₀‖ | 0.30 | 0.055 |
+| hidden units that switch on/off | 4.7% | 0.7% |
+| share of the change missed, in the weights | 2.4 (worse than none) | 0.25 |
+| same, in the labels (implicit gradient) | 0.69 | 0.20 |
+| excluded points the linear cut also excludes (labels) | 0.50 | 0.84 |
+| cuts per output; pairwise correlation | 10; 0.35 | 2; 0.94 |
+
+- On pricing, retraining is far from linear in either the weights or the
+  labels, so linearized cuts would cycle. On the grid they work, but the
+  grid only needs 3 rounds.
+- Merging similar cuts would not help either: pricing's cuts for one output
+  are weakly correlated (6 components for 90% of the variation across 10
+  cuts). By construction each new cut is violated where all earlier ones
+  hold.
+- **This bears on the guarantee.** On pricing a retrain's effect is far from
+  its first-order approximation in the labels. The open first-order step in
+  FO-CP's guarantee (the radius argument reads the cuts as h0 + R‖σ s‖ ≤ b)
+  is weakest exactly there. Grid: within 20%.
+
 ## 2026-12-02: Pricing with the MIP start on 100 redraws: FO-CP is certified but the dearest method; the grid is unchanged
 
 **Runs.** FO-CP at s × R_gap, s ∈ {0.5, 0.75, 1, 1.5}, with the MIP start,

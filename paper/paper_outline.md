@@ -390,6 +390,12 @@ Kept to about four pages. Proofs in the appendix.
   largest value. Exact for affine models, where it is the
   simulated radius; first order for networks. Separation is local, so stopping certifies nothing for
   a nonlinear model; the final decision gets an a posteriori attack.
+  **Gap-aware version (adopted, JS 2026-12-02):** count only points where the
+  draw's adverse change exceeds the nominal slack g(x) = sense (h0 − b) ≥ 0,
+  `W_gap = max over {adverse change > g ≥ 0} of g / ‖σ s̃(x)‖` (0 if none).
+  Same argument, given the first-order reading that FO-CP's cuts leave slack
+  ≥ R‖σ s̃(x*)‖ at x* (the open step); `W_gap ≤ W` on every draw. It removes
+  points far from any limit that inflated R (pricing: R 15.3 → 5.8 median).
 - **Remark: the true function.** The guarantee is against the clean-label
   model. Extending it to `h*` requires an assumption on `h*` (for example
   Lipschitz, or linear in the features), which gives a bound `B(x)` on the
@@ -476,6 +482,13 @@ Kept to about four pages. Proofs in the appendix.
 ## 6. Computational experiments
 
 Three problems. Each subsection opens with its question.
+
+**Compute budget (JS, 2026-12-02):** every method gets the same wall-clock
+budget per decision, 1 hour (6 cores): the wrapper's single solve, each
+single-MIP baseline (margin, conformal, C-MICL), and FO-CP's whole loop
+(masters and separation, no round cap). The time-limit rule applies to each
+method's final solve. Earlier runs used 300 s per MIP (3,600 s for the
+wrapper), 1 thread, and a 20-round FO-CP cap.
 
 ### 6.0 Semi-synthetic instances first (added 2026-11-16) **[to build]**
 DB is happy to start on semi-synthetic data: real covariates, a known truth,

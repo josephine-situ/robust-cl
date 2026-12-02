@@ -25,7 +25,7 @@ echo "Job ${SLURM_JOB_ID:-local} task ${SLURM_ARRAY_TASK_ID:-0} inst ${INST:-?} 
 source experiments/_activate_env.sh
 export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH:-}"   # torch vs conda libstdc++
 export GRB_LICENSE_FILE=/orcd/software/community/001/pkg/gurobi/gurobi.lic
-export GRB_THREADS=1
+export GRB_THREADS="${GRB_THREADS:-1}"   # Gurobi threads (the budget pilot: the job's CPUs)
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
