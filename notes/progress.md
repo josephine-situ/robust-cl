@@ -1346,7 +1346,7 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   hard redraws the old loop never certified.
 - At 0.75 × R_gap the fallback certifies all 13 finished runs at 19.9% lost
   (old loop 22.0%), in 0.37 h.
-- **Adopted for FO-CP under the budget** (recommended): report the best
+- **Proposed for FO-CP under the budget:** report the best
   certified decision, plus whether the master's optimum was certified.
 
 ## 2026-12-02: Certified margins match FO-CP on the grid in a minute, but cannot price
