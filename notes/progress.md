@@ -1333,16 +1333,16 @@ FO-CP at 0.75 and 1 × R_gap):
 
 Jobs: pool alone 31205354 (cancelled after 2 h: it kept reactivating cuts,
 masters stayed at 300 s; 3 of 20 finished), pool + start 31211830, start
-alone 31211831 (16 of 20 at 0.75, 10 of 20 at 1 when written).
+alone 31211831 (all 20 redraws, both scales).
 
 | FO-CP at 0.75 × R_gap | prescribes | converges in 20 rounds | joint truth when converged | revenue lost when converged | masters proved optimal | hours, median |
 |---|---|---|---|---|---|---|
 | original | 10 / 20 | 8 | 1.00 | 24% | 0.41 | 1.0 |
 | pool + start | 20 / 20 | 14 | 1.00 | 29% | 0.49 | 1.9 |
-| start alone | 16 / 16 | 13 | 1.00 | 34% | 0.36 | 1.2 |
+| **start alone** | **20 / 20** | **17** | 1.00 | 34% | 0.37 | 1.2 |
 
-At 1 × R_gap: original 3 of 20 converge; pool + start 8 of 20; start alone 9
-of 10 so far. Margins on the same redraws: 1 / 1.5 / 2 σ give 0.90 / 0.95 /
+At 1 × R_gap: original 3 of 20 converge (prescribes 3); pool + start 8 (18);
+start alone 12 (18). Converged decisions meet every limit in every variant. Margins on the same redraws: 1 / 1.5 / 2 σ give 0.90 / 0.95 /
 1.00 truth at 11.7 / 22.3 / 34.6%.
 
 - **The MIP start is the fix for "no decision."** No master ends without an
