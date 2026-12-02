@@ -1359,7 +1359,7 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
   is not cheaper, and on 3 redraws it is much dearer (63 to 77% vs 44 to
   51%): the stabilization accepts conservative points. Not worth its
   complexity over the fallback.
-- **Proposed for FO-CP under the budget:** report the best
+- **Adopted (JS, 2026-12-02):** under the budget FO-CP reports the best
   certified decision, plus whether the master's optimum was certified.
 
 ## 2026-12-02: Certified margins match FO-CP on the grid in a minute, but cannot price
@@ -1432,9 +1432,10 @@ nominal. Target 0.9.)
   WFP. R's median agrees (net 4.21 vs 4.18; ODE 4.37 vs 4.44), so retrains
   diverge across nodes, as documented, and the radius is reproducible in
   distribution only.
-- **Proposal for JS.** Keep plain radius (c) as FO-CP's prescribed radius. A
-  gap-aware radius would need the slack condition enforced (a margin, which
-  FO-CP deliberately does not add) or checked a posteriori at x*.
+- **Decided (JS, 2026-12-02):** plain radius (c) stays FO-CP's prescribed
+  radius, reported with an a posteriori check at x*. R_gap goes into the
+  paper only as a counterexample. A gap-aware radius would need the slack
+  condition enforced (a margin, which FO-CP deliberately does not add).
 
 ## 2026-12-02: Decisions on the radius and compute budget; FO-CP's cut networks cannot be linearized on pricing
 

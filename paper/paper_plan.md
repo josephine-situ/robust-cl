@@ -1187,8 +1187,9 @@ every draw. Pilot: R_gap = 5.7 (per output 1.0 to 5.7, against 6 to 27).
 `probe_multi.py` runs FO-CP at both (s × R, s ∈ {0.5, 0.75, 1}; s × R_gap,
 s ∈ {0.75, 1, 1.5}). If it holds up, it is the as-prescribed radius
 everywhere (outline Section 3; the reactor and WFP would need it recomputed).
-**DECIDED (JS, 2026-12-02): the gap-aware radius is FO-CP's prescribed radius, and every
-method gets the same 1-hour wall-clock budget per decision** (outline Section 6 preamble).
+**DECIDED (JS, 2026-12-02; the radius part REVERSED the same day, see RESULT below): the
+gap-aware radius is FO-CP's prescribed radius, and every method gets the same 1-hour
+wall-clock budget per decision** (outline Section 6 preamble).
 FO-CP's loop under the budget (`probe_multi.py --budget 3600 --inter-limit 60`, Gurobi on the
 job's 6 cores): masters before convergence stop at 60 s with their incumbent; a master whose
 incumbent separation certifies is re-solved with the rest of the budget; no round cap.
@@ -1210,8 +1211,11 @@ so the radius is reproducible in distribution only. (A local check had suggested
 0.87 / 0.91 / 0.93, truth 0.74 / 0.64 / 0.63 at s = 1 against a 0.9 target; plain R gives
 0.98 to 0.99 and 0.96 to 0.97). R_gap is about 0.6 R, and FO-CP at R_gap sits on the same
 frontier as FO-CP at about 0.6 R. The gap argument needs slack ≥ R‖σ s‖ at x*, which FO-CP's
-cuts do not give on about a third of binding limits. FOR JS: revert to plain radius (c) as
-prescribed (recommended), or keep R_gap only with an a posteriori check at x*.
+cuts do not give on about a third of binding limits. **DECIDED (JS, 2026-12-02): plain
+radius (c) stays prescribed; R_gap is a one-paragraph counterexample; FO-CP under the budget
+reports the best certified decision (certified fallback); the appendix stays lean.** Next
+(new chat): the pricing redesign (10x volume per row, history prices in a band around the
+optimum), a model-bias test on the reactor's ODE arm, and the a posteriori check at x*.
 **Rerun plan for the gap-aware radius (2026-12-01; R_gap accepted 2026-12-02; loop settings
 from the budget pilot).**
 (1) Reactor: add W_gap to `probe_focp.py stage_radius_c` (floor h >= 50: g = h0 − 50,

@@ -399,8 +399,11 @@ Kept to about four pages. Proofs in the appendix.
   **But it under-protects on the reactor and WFP (2026-12-02):** at R_gap ≈
   0.6 R, FO-CP reaches 0.87 to 0.93 against the clean-label model and 0.63 to
   0.74 against the truth (target 0.9), because its cuts leave less slack than
-  R‖σ s̃‖ on about a third of binding limits. Status: **[open]**, pending JS
-  (proposed: plain radius (c) stays the prescribed radius).
+  R‖σ s̃‖ on about a third of binding limits. **Decided (JS, 2026-12-02):
+  plain radius (c) stays the prescribed radius**; R_gap appears only as a
+  one-paragraph counterexample showing why the first-order step matters. An
+  a posteriori check at x* (retrain on fresh draws, estimate the violation
+  rate there) is reported beside the guarantee **[to build]**.
 - **Remark: the true function.** The guarantee is against the clean-label
   model. Extending it to `h*` requires an assumption on `h*` (for example
   Lipschitz, or linear in the features), which gives a bound `B(x)` on the
@@ -493,7 +496,15 @@ budget per decision, 1 hour (6 cores): the wrapper's single solve, each
 single-MIP baseline (margin, conformal, C-MICL), and FO-CP's whole loop
 (masters and separation, no round cap). The time-limit rule applies to each
 method's final solve. Earlier runs used 300 s per MIP (3,600 s for the
-wrapper), 1 thread, and a 20-round FO-CP cap.
+wrapper), 1 thread, and a 20-round FO-CP cap. **FO-CP under the budget
+(JS, 2026-12-02):** intermediate masters stop at 60 s, and FO-CP reports the
+best decision separation certified at any round, with whether the master's
+optimum was proved (`probe_multi.py --budget 3600 --inter-limit 60`, row
+`<kind>c`). On near-linear models FO-CP reduces to a certified margin (the
+grid: identical decisions); one remark in the paper.
+**Appendix kept lean (JS, 2026-12-02):** engineering dead ends (linearized
+cuts, in-out stabilization, full masters under the budget) get at most a
+sentence.
 
 ### 6.0 Semi-synthetic instances first (added 2026-11-16) **[to build]**
 DB is happy to start on semi-synthetic data: real covariates, a known truth,
