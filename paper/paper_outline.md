@@ -520,6 +520,12 @@ price of no tuning is the radius's sup over the domain: small on the reactor and
 pricing2 (1.00 at 12.3% and 8.9%). (4) The certified level is the a posteriori
 statement at x*. (5) Limitations: bias, near-linear conservatism. Frontiers are shown
 as plotted points per method, not single interpolated numbers.
+**Written (2026-12-03):** `paper.tex` follows this story; the equal-feasibility
+comparison uses only settings that pass the time-limit rule and only plain-R FO-CP rows
+(R_gap appears once, as the counterexample), which moves pricing2's wrapper to 3.2% at
+0.9 and 0.95 and the grid's FO-CP to 5.2% until R1's fill lands (`paper_plan.md`,
+"Finalization"). C-MICL's published width net cannot prescribe on the grid (≤ 0 at
+calibration points); a standardized-width variant is run beside it, not in place of it.
 
 **Compute budget (JS, 2026-12-02):** every method gets the same wall-clock
 budget per decision, 1 hour (6 cores): the wrapper's single solve, each

@@ -42,6 +42,14 @@ parameter, the wrapper's a read with the oracle):
 | grid | 1.00 at **12.3%** | 4.0% / wrapper 4.0% | **4.5%** / margin 4.9% |
 | pricing2 | 1.00 at 8.9% | **3.0%** / wrapper 3.05% | 4.3% / wrapper 3.4% |
 
+**Superseded by the paper's tables (2026-12-03, `experiments/paper_results.py`):** the
+equal-feasibility numbers now use only settings that pass the time-limit rule, and only
+plain-R FO-CP rows. Pricing2's wrapper becomes 3.2% at both 0.9 and 0.95 (its a = 0.05
+point fails the rule, so the a = 0 point at 1.00 is the first that reaches either level);
+the grid's FO-CP becomes 5.2% at both levels (its s = 0.5 point is already at 0.99; the
+s ∈ {0.25, 0.35} fill is R1), with the margin 4.4 / 4.9% and the wrapper 4.0 / 4.9%. The
+other rows are unchanged to the first decimal. `paper/tables/equal.tex` is the reference.
+
 - **Correction (2026-12-03):** the grid's "6.7% as prescribed" quoted earlier is
   FO-CP at R_gap. At the decided plain radius (c) the grid costs 12.3% (1.00 / 1.00),
   and plain-R FO-CP's own frontier stops at s = 0.5 (0.99, 5.2%). The grid's
@@ -59,6 +67,18 @@ parameter, the wrapper's a read with the oracle):
 | R3 | Estimated σ (recipe step 1) on the grid and pricing2 (the reactor and WFP have it); JS's call on the df-corrected σ̂ | the recipe as a practitioner would run it |
 | R4 | Audit: every reported row under the 1-hour, 6-core protocol or shown not to bind; one compute table | the time-limit rule in the paper |
 | R5 | Decision first (JS/DB): real chemotherapy (outline 6.3) in or out; if in, networks per outcome and FO-CP with a joint radius are not built | scope |
+
+**Status (2026-12-03, afternoon).** R1 to R4 submitted (jobs in `notes/progress.md`);
+also C-MICL with a standardized width on the grid and pricing2 (jobs 31484295/96),
+because as published its width net is ≤ 0 at calibration points in 1,096 of 1,200 grid
+solves (no prescription). R5 not built (JS's call). `paper.tex` rewritten from scratch
+on main: Problem (the robust constraint over the training labels); Section 3, the RC and
+its guarantees (Theorem 1, closed-form and scenario radii, joint radius, certified
+level); Section 4, FO-CP, radius (c), the recipe, the status of the theory; Sections 5–6,
+design and results with tables and figures from `paper_results.py`; Discussion (wrapper
+and scenario theory, localized radius, classification); appendix proofs, formulations,
+the RC on the reactor, compute. JS's earlier `.tex` edits are on branch
+`js-tex-edits-2026-12-03`. Not drawn: Figure 1 (feasible regions).
 
 **Writing** (rewrite from the outline): Sections 1 to 7 per the outline. Figures:
 the reactor's feasible regions (Figure 1); one frontier plot per instance (actual

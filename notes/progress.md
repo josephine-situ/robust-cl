@@ -1313,6 +1313,47 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-03 (afternoon): Paper A rewritten; the time-limit rule applied to the frontiers; remaining runs submitted
+
+**Methodology now in the paper.** One robust constraint, over the training labels: the
+learned constraint must hold for every model the training map returns on labels in an
+ellipsoid of radius R (in noise units) around the observed ones. Two cases. Models affine
+in their labels: the exact counterpart f + R‖s(x)‖_Σ ≤ b, Theorem 1 at any feasible
+decision, R from sampled scenarios (exact, no sampling term), a joint radius over several
+constraints, and the certified level P(W > r̂(x*)) for any method's decision. Networks
+trained end to end: FO-CP, with radius (c) as the parametric-bootstrap analogue (exact for
+affine models, first order for networks) and the same certified level read with the
+linearized sensitivity. The theory's status is stated in the paper: Theorem 1 and the
+closed-form radii checked (σ²I); the scenario and joint radii, certified level and the
+affine-case reduction of FO-CP drafted with proofs, not checked; FO-CP's guarantee on
+networks open. Stated plainly too: radius (c) is enumerated over a domain sample, which
+understates it (10 to 17% on the reactor by local search).
+
+**Comparison rule, applied consistently.** Equal-feasibility costs now use only settings
+that pass the time-limit rule (≥ 95% proved optimal) and only plain-R FO-CP rows. Two
+numbers move: pricing2's wrapper is 3.2% at 0.9 and 0.95 (only a = 0 passes; plan had
+3.05 / 3.36%), and the grid's FO-CP is 5.2% at both levels (its s = 0.5 point is
+already 0.99; plan had 4.0 / 4.5% from R_gap rows). Everything else is unchanged.
+Tables and figures: `experiments/paper_results.py` → `paper/tables`, `paper/figures`,
+`paper/numbers.json`.
+
+**Data finding: C-MICL as published cannot prescribe on the grid.** Its width network,
+fitted to raw absolute residuals of about 0.005 pu, is ≤ 0 at some calibration point in
+1,096 of 1,200 grid solves (240 of 1,200 on pricing2), so the conformal quantile is
+infinite. A variant fits the width on standardized residuals and scales back (jobs
+31484295/96), reported beside the published one.
+
+**Runs in flight** (submitted 12:15): R1 frontier fill, grid s ∈ {0.25, 0.35} (31483843)
+and pricing2 s ∈ {0.6, 0.65} (31483844); R2 reactor wrapper P = 50 at a = 0 (31483848);
+R3 estimated σ on the grid (OOF RMSE) and pricing2 (quasi-Poisson Pearson dispersion),
+31483841/42, then FO-CP 31483846/47; R4 budget reruns of the 10 reactor / WFP FO-CP runs
+the old protocol could have bound (31483849). R5 (real chemotherapy) not built.
+
+**Open for JS.** Out-of-fold vs df-corrected σ̂; whether the standardized C-MICL goes in
+the table or a footnote; the RC on affine models as appendix or a results subsection;
+Figure 1 (feasible regions) not drawn. JS's pre-rewrite `.tex` edits are on branch
+`js-tex-edits-2026-12-03`.
+
 ## 2026-12-03: Finalization plan adopted; the grid's prescribed cost corrected
 
 **Decisions (JS).** The 2026-12-03 proposals are adopted: no bias fix (a stated

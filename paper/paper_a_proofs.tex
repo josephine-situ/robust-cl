@@ -1,71 +1,112 @@
-% Paper A: proofs for Section 3 and Section 4.
-% Included by paper.tex in the appendix (\input{paper_a_proofs}).
-% Theorem 1's proof stays in the main text: the later proofs and the cut
-% argument of Section 4 all cite "the argument of Theorem 1".
-% Check status follows the \status tag on each statement in the main text.
-
-\subsection{Proofs for Section~\ref{sec:guarantee}}
+% Paper A: proofs (appendix). Included by paper.tex (\input{paper_a_proofs}).
+% Rewritten 2026-12-03 with the final paper; JS's earlier version is on branch
+% js-tex-edits-2026-12-03. Check status follows the \status tag on each statement.
 
 \begin{proof}[Proof of Corollary~\ref{cor:finite}]
-Let $s_1,\dots,s_{K'}$, $K' \le K$, be the distinct values with
-$\|s_k\|_\Sigma \neq 0$, and $u_k = \Sigma^{1/2}s_k / \|s_k\|_\Sigma$, so that
-$W = \max_k \, -u_k^\top\xi$. Each term is sub-Gaussian with variance proxy
+Let $s_1,\dots,s_{K'}$, $K' \le K$, be the distinct values of $s_j$ with
+$\|s_k\|_{\Sigma_j} \neq 0$, and $u_k = \Sigma_j^{1/2}s_k / \|s_k\|_{\Sigma_j}$, so
+that $W_j = \max_k\, -u_k^\top\xi_j$. Each term is sub-Gaussian with variance proxy
 $\|u_k\|_2^2 = 1$ \citep[Proposition~15.2]{bertsimas2022robust}, so
-$\mathbb{P}(-u_k^\top\xi > R) \le \exp(-R^2/2)$
+$\mathbb{P}(-u_k^\top\xi_j > R) \le \exp(-R^2/2)$
 \citep[Proposition~15.1]{bertsimas2022robust}. A union bound gives
-$\mathbb{P}(W > R) \le K\exp(-R^2/2) = \epsilon$.
+$\mathbb{P}(W_j > R) \le K\exp(-R^2/2) = \epsilon$.
 \end{proof}
 
 \begin{proof}[Proof of Corollary~\ref{cor:subspace}]
-Let $\Pi$ be the orthogonal projection onto $\Sigma^{1/2}S$, a subspace of
-dimension $d' \le d$. Since $\Sigma^{1/2}s(x) \in \Sigma^{1/2}S$,
-$-s(x)^\top\varepsilon = -(\Sigma^{1/2}s(x))^\top \Pi\xi
-\le \|s(x)\|_\Sigma\,\|\Pi\xi\|_2$, so $W \le \|\Pi\xi\|_2$. Moreover
-$\|\Pi\xi\|_2^2 \sim \chi^2_{d'}$, which is stochastically no larger than
-$\chi^2_d$, hence
-$\mathbb{P}(W > R) \le \mathbb{P}(\|\Pi\xi\|_2^2 > \chi^2_{d,1-\epsilon})
-\le \epsilon$.
+Let $\Pi$ be the orthogonal projection onto $\Sigma_j^{1/2}S$, a subspace of dimension
+$d' \le d$, where $S$ is the subspace containing every $s_j(x)$. Since
+$\Sigma_j^{1/2}s_j(x) \in \Sigma_j^{1/2}S$,
+$-s_j(x)^\top\varepsilon_j = -(\Sigma_j^{1/2}s_j(x))^\top \Pi\xi_j
+\le \|s_j(x)\|_{\Sigma_j}\,\|\Pi\xi_j\|_2$, so $W_j \le \|\Pi\xi_j\|_2$. Moreover
+$\|\Pi\xi_j\|_2^2 \sim \chi^2_{d'}$, which is stochastically no larger than
+$\chi^2_d$, hence $\mathbb{P}(W_j > R) \le \epsilon$ at
+$R = \sqrt{\chi^2_{d,1-\epsilon}}$.
 \end{proof}
 
-\begin{proof}[Proof of Corollary~\ref{cor:multi}]
-By the argument of Theorem~\ref{thm:selection}, the event that $x^\star$
-violates some constraint is contained in $\bigcup_{j=1}^m \{W_j > R_j\}$.
-Each event has probability at most $\epsilon/m$; apply a union bound.
+\begin{proof}[Proof of Proposition~\ref{prop:scenario}]
+Let $W_i = w_j(\xi^{(i)})$ and let $W_{(k)}$ be the $k$-th smallest of
+$W_1,\dots,W_N$. The argument of Theorem~\ref{thm:selection} holds for every value of
+the radius, so a violation at $x^\star$ implies $W_j > \hat R$. Since
+$\overline W_i \ge W_i$ for every $i$, $\hat R \ge W_{(k)}$, and it suffices to show
+$\mathbb{P}(W_j > W_{(k)}) \le \epsilon$. The variables $V_0 = W_j$ and $V_i = W_i$
+are independent and identically distributed, hence exchangeable, and
+$W_j > W_{(k)}$ holds exactly when $V_0$ is strictly larger than at least $k$ of the
+other $N$. Order $V_0,\dots,V_N$ increasingly, breaking ties arbitrarily; the
+variable in position $t$ is strictly larger than at most $t-1$ others, so at most
+$N+1-k$ of the $N+1$ variables are strictly larger than at least $k$ others. By
+exchangeability each variable is one of them with the same probability, so
+$\mathbb{P}(W_j > W_{(k)}) \le (N+1-k)/(N+1) \le \epsilon$, because
+$k \ge (N+1)(1-\epsilon)$.
 \end{proof}
 
-\begin{proof}[Proof of Proposition~\ref{prop:simulated}]
-The condition on $N$ gives $k \le N$. Let $W_i = w(\xi^{(i)})$ and let
-$W_{(k)}$ be the $k$-th smallest of $W_1,\dots,W_N$. The argument of
-Theorem~\ref{thm:selection} holds pointwise for every value of the radius, so
-$f(x^\star;\theta^\star) > b$ implies $W > \hat R$. Since
-$\overline W_i \ge W_i$ for every $i$, $\hat R \ge W_{(k)}$, and it suffices to
-show $\mathbb{P}(W > W_{(k)}) \le \epsilon$.
-
-The variables $V_0 = W$ and $V_i = W_i$, $i = 1,\dots,N$, are independent and
-identically distributed, hence exchangeable, and $W > W_{(k)}$ holds exactly
-when $V_0$ is strictly larger than at least $k$ of the other $N$. Order
-$V_0,\dots,V_N$ increasingly, breaking ties arbitrarily. The variable in
-position $j$ is strictly larger than at most $j-1$ of the others, so at most
-$N+1-k$ of the $N+1$ variables are strictly larger than at least $k$ of the
-others. By exchangeability each variable has the same probability of being
-one of them, so
-$\mathbb{P}(W > W_{(k)}) \le (N+1-k)/(N+1) \le \epsilon$, the last step
-because $k \ge (N+1)(1-\epsilon)$.
+\begin{proof}[Proof of Corollary~\ref{cor:joint}]
+If $x^\star$ violates constraint $j$, the argument of Theorem~\ref{thm:selection}
+gives $W_j > \hat R$, hence $W_{\max} > \hat R$. The proof of
+Proposition~\ref{prop:scenario} applies verbatim to $W_{\max}$, whose values at the
+sampled joint scenarios are independent copies.
 \end{proof}
 
-\subsection{Proof for Section~\ref{sec:solving}}
+\begin{proof}[Proof of Proposition~\ref{prop:certified}]
+On $A$, let $j$ be a violated constraint. If $\|s_j(x^\star)\|_{\Sigma_j} = 0$, the
+$j$-th term of $\hat r(x^\star)$ is $-\infty$. Otherwise, as in
+Theorem~\ref{thm:selection},
+\[
+  W_j \ge \frac{-s_j(x^\star)^\top\varepsilon_j}{\|s_j(x^\star)\|_{\Sigma_j}}
+  > \frac{b_j - f_j(x^\star;\hat\theta_j)}{\|s_j(x^\star)\|_{\Sigma_j}}
+  \ge \hat r(x^\star) .
+\]
+In both cases $W_{\max} > \hat r(x^\star)$ on $A$, which gives (i). For (ii), $G$ is
+nonincreasing and right-continuous, so $\{r : G(r) \le \alpha\}$ is an interval
+$[r_\alpha, +\infty]$, with $G(r_\alpha) \le \alpha$ when $r_\alpha$ is finite. On the
+event in (ii), $\hat r(x^\star) \ge r_\alpha$, and (i) at $r = r_\alpha$ bounds its
+probability by $\alpha$. If $r_\alpha = +\infty$ the event requires
+$\hat r(x^\star) = +\infty$, under which no constraint can be violated. If
+$r_\alpha = -\infty$, then $\hat\epsilon = 1$ on $\{\hat r(x^\star) = -\infty\}$, and
+on the rest of $A$, $W_{\max} > \hat r(x^\star) > -\infty$, an event of probability
+at most $\lim_{r\to-\infty} G(r) \le \alpha$.
+
+For the empirical level, let $W_1,\dots,W_N$ be the values of $W_{\max}$ at the
+sampled scenarios and $p = (1 + \#\{i : W_i \ge W_{\max}\})/(N+1)$. On $A$,
+$W_{\max} > \hat r(x^\star)$, so
+$\{i : W_i \ge W_{\max}\} \subseteq \{i : \overline W_i \ge \hat r(x^\star)\}$ and
+$p \le \hat\epsilon_N$. It remains to show $\mathbb{P}(p \le \alpha) \le \alpha$. Let
+$K = \lfloor \alpha(N+1)\rfloor$. The event $p \le \alpha$ says that at most $K-1$ of
+the sampled values are at least $W_{\max}$. Order $W_{\max}, W_1, \dots, W_N$
+decreasingly, breaking ties arbitrarily; the variable in position $t$ has at least
+$t-1$ others at least as large, so at most $K$ of the $N+1$ variables have at most
+$K-1$ others at least as large. By exchangeability,
+$\mathbb{P}(p \le \alpha) \le K/(N+1) \le \alpha$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:focp-affine}]
+Under Assumption~\ref{ass:affine}, $\Delta \mapsto f_j(x;T_j(\bar y_j + \Delta))
+= f_j(x;\hat\theta_j) + s_j(x)^\top\Delta$ is linear, its gradient is $s_j(x)$, and
+in whitened coordinates $u = \Sigma_j^{-1/2}\Delta$ its gradient is
+$\Sigma_j^{1/2}s_j(x)$. The first step from $u = 0$ jumps to
+$u^\star = R\,\Sigma_j^{1/2}s_j(x)/\|s_j(x)\|_{\Sigma_j}$, the maximizer of a linear
+function over the ball, with value $f_j(x;\hat\theta_j) + R\|s_j(x)\|_{\Sigma_j}$.
+So separation at $x^t$ is exact, and it reports a violation exactly when $x^t$
+violates~\eqref{eq:rc}. The cut is the model retrained on
+$\bar y_j + \Sigma_j^{1/2}u^\star$, whose prediction at any $x$ is
+\[
+  f_j(x;\hat\theta_j) + R\,\frac{s_j(x)^\top\Sigma_j s_j(x^t)}{\|s_j(x^t)\|_{\Sigma_j}}
+  \le f_j(x;\hat\theta_j) + R\,\|s_j(x)\|_{\Sigma_j}
+\]
+by the Cauchy--Schwarz inequality in the inner product $u^\top\Sigma_j v$, with
+equality at $x = x^t$. Every cut is therefore implied by~\eqref{eq:rc}, each master
+problem is a relaxation of the robust problem tightened by $\tau$, and a decision at
+which separation finds no violation satisfies~\eqref{eq:rc}.
+\end{proof}
 
 \begin{proof}[Proof of Proposition~\ref{prop:cuts}]
-By the Cauchy--Schwarz inequality in the inner product
-$\langle u, v\rangle = u^\top\Sigma v$, the left side of \eqref{eq:cut} is at
-most $f(x;\hat\theta) + R\|s(x)\|_\Sigma$, so every cut is implied by the
-robust counterpart and every master problem is a relaxation of the robust
-problem. If $\|s^k\|_\Sigma = 0$, the counterpart at $x^k$ is the nominal
-constraint, which the master problem enforces, so cuts are added only at
-iterates with $\|s^k\|_\Sigma \neq 0$. Such an iterate has a value of $s$ not
-seen at any earlier iterate: had $s^k = s^j$ for some $j < k$, cut $j$ would
-read $f(x^k;\hat\theta) + R\|s^k\|_\Sigma \le b$ at $x^k$, which is the robust
-counterpart. So each cut is added at a new value of $s$, and there are at
-most $K$. The point returned satisfies the robust counterpart and is optimal
-for a relaxation of the robust problem, hence optimal for it.
+By the proof of Proposition~\ref{prop:focp-affine}, every directed cut is implied by
+the robust counterpart, so every master problem is a relaxation of the robust problem.
+If $\|s(x^k)\|_\Sigma = 0$, the counterpart at $x^k$ is the nominal constraint, which
+the master enforces, so cuts are added only at iterates with
+$\|s(x^k)\|_\Sigma \neq 0$. Such an iterate has a value of $s$ not seen at any earlier
+iterate: had $s(x^k) = s(x^i)$ for some $i < k$, cut $i$ would read
+$f(x^k;\hat\theta) + R\|s(x^k)\|_\Sigma \le b$ at $x^k$, which is the robust
+counterpart. So each cut is added at a new value of $s$, there are at most $K$, and
+the point returned satisfies the robust counterpart and is optimal for a relaxation of
+the robust problem, hence optimal for it.
 \end{proof}

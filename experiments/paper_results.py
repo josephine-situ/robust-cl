@@ -344,9 +344,11 @@ def table_equal(E, path):
             for m in ms:
                 e = E[(E.inst == inst) & (E.ref == "truth") & (E.lvl == lvl) & (E.method == m)]
                 c = e.cost.iloc[0] if len(e) else None
+                c = None if (c is None or c != c) else float(c)
                 if m == "cmicl2" and inst in ("grid", "pricing2"):
                     e2 = E[(E.inst == inst) & (E.ref == "truth") & (E.lvl == lvl) & (E.method == "cmicl2s")]
                     c2 = e2.cost.iloc[0] if len(e2) else None
+                    c2 = None if (c2 is None or c2 != c2) else float(c2)
                     if c2 is not None and (c is None or c2 < c):
                         c = c2
                 vals[m] = c
@@ -376,7 +378,8 @@ def table_compute(S, df, path):
             if g.empty:
                 continue
             s = S[(S.inst == inst) & (S.method == m)]
-            fails = ", ".join((f"$a={x.p:g}$" if x.p >= 0 else "$P=50$") if m == "wrapper" else f"{x.p:g}"
+            sym = {"focp": "s", "focp_sh": "s", "margin": "m"}.get(m, r"\alpha")
+            fails = ", ".join((f"$a={x.p:g}$" if x.p >= 0 else "$P=50$") if m == "wrapper" else f"${sym}={x.p:g}$"
                               for x in s[~s.passes].itertuples())
             lim = sorted(set(int(v) for v in g["limit"].dropna()))
             thr = sorted(set(int(v) for v in g["threads"].dropna()))
