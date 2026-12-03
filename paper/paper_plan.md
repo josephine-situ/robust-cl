@@ -1238,6 +1238,15 @@ last 2 to 4 points against the truth at about +1.7 points, but a larger radius b
 the same more cheaply (31367421, 31409800). (C) The fresh-retrain check is not valid
 under selection on curved models; the certified level is valid everywhere but loose;
 proposed: report the level.
+**RESULT (progress 2026-12-03 morning; proposals for JS).** (A) pricing2 at 100 redraws
+(31409736/37/38): at equal feasibility against the truth every method but C-MICL costs 3 to
+4% (0.9: FO-CP 2.97%, wrapper 3.05%, margin 3.46%; 0.95: wrapper 3.36%, margin 3.79%,
+FO-CP 4.31%). The wrapper at a = 0 (P = 20) reaches 1.00 against the truth at 3.25%, proved
+optimal on 99/100; FO-CP as prescribed 1.00 at 8.9% (about the literature's 8 to 10% gain),
+certified fallback 0.94 proved optimal at s = 1 (just fails the rule). With 100 redraws the
+fresh-retrain check reads low by about 2x at small values on pricing2 too; the certified
+level stays conservative. Proposed: pricing2 replaces pricing (old version one sentence);
+the wrapper's win at full feasibility reported as is.
 **Rerun plan for the gap-aware radius (2026-12-01; R_gap accepted 2026-12-02; loop settings
 from the budget pilot).**
 (1) Reactor: add W_gap to `probe_focp.py stage_radius_c` (floor h >= 50: g = h0 − 50,

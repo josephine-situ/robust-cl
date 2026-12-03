@@ -405,8 +405,8 @@ Kept to about four pages. Proofs in the appendix.
   a posteriori check at x* (retrain on fresh draws, estimate the violation
   rate there) was built and run (2026-12-02): 200 retrains from θ₀ on
   `ȳ + σe′`, scoring every stored decision. **It is not valid at the
-  optimizer's decision**: calibrated on the near-linear grid and pricing2,
-  but on the reactor and WFP it understates the violation rate 2 to 30 fold,
+  optimizer's decision**: close on the near-linear grid, low by about 2x at
+  small values on pricing2, and on the reactor and WFP it understates the violation rate 2 to 30 fold,
   because x* is selected where this draw's noise flatters the model and fresh
   draws do not share that. **Proposed (for JS): report instead the certified
   level P(W > r̂(x*)) (below)**, which held at or above the observed rate in
@@ -578,10 +578,16 @@ injected noise.
   but the dearest method at equal feasibility after C-MICL (0.95: 29.9% vs
   the margin's 19.2%), and its masters rarely solve to optimality: the
   unfavourable case (heteroscedastic counts, curved demand).
-  **Pricing redesigned (2026-12-02) [to run]:** 1,000 customers per period
-  (noise 8 to 9% of capacity, was 27%) and prices in ±50% of each product's
-  optimal price, as history and as the decision box; nothing else changes.
-  The first version becomes at most one sentence.
+  **Pricing redesigned (2026-12-02; 100 redraws 2026-12-03):** 1,000 customers
+  per period (noise 8 to 9% of capacity, was 27%) and prices in ±50% of each
+  product's optimal price, as history and as the decision box; nothing else
+  changes. Nominal 0.02 against the truth. At equal feasibility every method
+  but C-MICL costs 3 to 4% (0.9: FO-CP 2.97%, the cheapest; 0.95: the wrapper
+  3.36%, margin 3.79%, FO-CP 4.31%). The wrapper at a = 0 reaches 1.00 at
+  3.25% (proved optimal 99/100); FO-CP as prescribed 1.00 at 8.9%, about the
+  8 to 10% gains in Ferreira et al. and Ito & Fujimaki: the radius (c) is
+  conservative on a near-linear instance. **Proposed (for JS):** pricing2
+  replaces pricing; the first version becomes at most one sentence.
 - **SS2, chemotherapy (RC).** Dropped (JS, 2026-12-01). The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test

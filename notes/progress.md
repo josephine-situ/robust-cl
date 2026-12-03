@@ -1313,6 +1313,66 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-03 (morning): Pricing2 at 100 redraws: every method costs 3 to 4% at equal feasibility; FO-CP's prescribed radius costs 8.9%, and the wrapper at a = 0 reaches full truth feasibility for 3.3%
+
+**Design (jobs: fit 31367058 + 31409736, FO-CP and margins 31367060 + 31409737,
+baselines 31367091 + 31409737, check 31369857 + 31409738).** The redesigned pricing
+instance (`--inst pricing2`: 1,000 customers per period, prices and decision box at
+±50% of each product's optimal price; entry 2026-12-02 below), 100 noise redraws. Per
+redraw: θ₀ polished, the joint radius (c) over the four capacity outputs, FO-CP at
+s × plain R, s ∈ {0.5, 0.75, 1}, under the decided budget (1 h, 60 s masters, MIP start,
+certified fallback; rows `focpsb60c`); margins; split conformal and C-MICL per output;
+the wrapper (P = 20 bootstrap networks over a, P = 50 at a = 0); every single MIP at the
+1-hour limit. Judged by joint feasibility over the four capacities, against the MNL truth
+and the clean-label model; cost = revenue lost against the nominal, by the truth.
+Equal-feasibility costs are interpolated along each method's own parameter; a setting
+passes the time-limit rule if ≥ 95% of its MIPs are proved optimal or infeasible.
+
+**Data.** Radius (c) median 5.67 (4.76 to 7.45) over the 100 redraws; R_gap 3.25. The
+nominal violates the truth on 98 of 100.
+
+| | truth | clean | lost | proved optimal |
+|---|---|---|---|---|
+| nominal | 0.02 | 0.07 | 0 | 1.00 |
+| FO-CP at 0.5 / 0.75 / 1 × R | 0.91 / 0.99 / 1.00 | 0.96 / 0.99 / 1.00 | 3.0 / 5.7 / 8.9% | 1.00 / 0.99 / **0.94** |
+| margin 1σ / 1.5σ | 0.98 / 1.00 | 0.99 / 1.00 | 4.0 / 6.4% | 1.00 |
+| conformal one-sided α = 0.1 / 0.2 | 1.00 / 0.95 | 1.00 / 0.98 | 6.9 / 3.7% | 1.00 |
+| C-MICL two-sided α = 0.1 / 0.2 | 0.92 / 0.96 | 0.92 / 0.97 | 12.1 / 7.6% | 1.00 |
+| wrapper P = 20, a = 0 | **1.00** | 1.00 | **3.25%** | 0.99 (median 6 min) |
+| wrapper P = 20, a = 0.05 to 0.3 | 0.97 to 0.25 | | 3.5 to 1.5% | 0.18 to 0 |
+| wrapper P = 50, a = 0 | 1.00 | 1.00 | 4.7% | 0.54 |
+
+- **At equal feasibility against the truth, every method but C-MICL costs 3 to 4%.**
+  At 0.9: FO-CP 2.97%, the wrapper 3.05%, margin 3.46%, conformal 3.50 to 3.52%,
+  C-MICL 4.3 to 5.0%. At 0.95: the wrapper 3.36%, conformal 3.72%, margin 3.79%,
+  **FO-CP 4.31%**, C-MICL 6.9 to 8.8%. The pilot's "FO-CP 3.0% at 0.95" was 20 redraws
+  landing above 0.95 at s = 0.5; at 100, s = 0.5 gives 0.91, so 0.95 interpolates
+  toward s = 0.75.
+- **The wrapper at a = 0 is the cheapest way to full truth feasibility here**: 1.00 at
+  3.25%, proved optimal on 99 of 100, median 6 minutes. Every a > 0 fails the time rule
+  (time-limited incumbents, and feasibility falls fast with a). FO-CP needs 0.75 × R
+  (5.7%) for 0.99.
+- **FO-CP as prescribed is conservative and costs about the whole pricing gain**: 1.00
+  at 8.9%, against the 8 to 10% revenue gains in Ferreira et al. (2016) and Ito &
+  Fujimaki (2017). It converges on 99 of 100 redraws (median 5 rounds); at s = 1 the
+  certified-fallback rows narrowly fail the time rule (0.94 proved optimal).
+- **The check at x* (100 redraws).** The certified level is conservative in every bin
+  (observed clean violation 0.000 for every level below 0.6; FO-CP at R: level 0.52,
+  observed 0.00). The fresh-retrain estimate, which the pilot read as calibrated, reads
+  low by about 2× at small values once the sample is larger: estimates in (0.01, 0.05]
+  (mean 0.028, n = 332) see 0.054 against the clean-label model and 0.114 against the
+  truth. Same direction as on the reactor and WFP, smaller in size.
+- **Reading.** Pricing2 is near-linear and cheap: the noise is small, every reasonable
+  method lands at 3 to 4% for 0.9 to 0.95, and FO-CP's first-order radius buys nothing
+  the simple baselines do not. Its role in the paper is the multi-constraint case where
+  the radius (c) is conservative and the frontier is flat. **Proposed (for JS):** pricing2
+  replaces pricing as the second multi-constraint example (the first version: one
+  sentence: with 100 customers per period and a [2, 40] price box, the noise was 27% of
+  capacity, a quarter to a third of rows had demand below 1, and FO-CP's masters rarely
+  solved to optimality); report the wrapper at a = 0
+  honestly as the cheapest at full feasibility on this instance, and the prescribed
+  FO-CP cost beside the literature's gains.
+
 ## 2026-12-03 (early): No bias fix to offer; the certified level is valid but loose, the naive check is not valid
 
 **Does a smaller radius plus the bias margin beat plain R? No** (job 31409800, FO-CP at
