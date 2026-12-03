@@ -600,7 +600,7 @@ injected noise.
   3.25% (proved optimal 99/100); FO-CP as prescribed 1.00 at 8.9%, about the
   8 to 10% gains in Ferreira et al. and Ito & Fujimaki: the radius (c) is
   conservative on a near-linear instance. **Decided (JS, 2026-12-03):** pricing2
-  replaces pricing; the first version becomes at most one sentence.
+  replaces pricing; the first version is dropped from the paper entirely.
 - **SS2, chemotherapy (RC).** Dropped (JS, 2026-12-01). The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the
   real arm sizes. Several constraints against a known truth, and the test

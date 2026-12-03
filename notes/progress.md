@@ -1318,7 +1318,7 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 **Decisions (JS).** The 2026-12-03 proposals are adopted: no bias fix (a stated
 limitation with the bias-test evidence); the certified level P(W > r̂(x*)) is the a
 posteriori statement at the decision, the fresh-retrain estimate a diagnostic; pricing2
-replaces pricing. The experiments' claim is recast: FO-CP at its prescribed radius
+replaces pricing, which is dropped from the paper entirely. The experiments' claim is recast: FO-CP at its prescribed radius
 reaches its target against the truth on every instance with no tuning, and is
 competitive, not cheapest, at equal feasibility (the oracle-tuned wrapper is cheaper on
 the reactor and pricing2 at 0.95). No more theory time on the wrapper. Next: a few

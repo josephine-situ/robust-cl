@@ -70,7 +70,8 @@ drafted and unchecked (T1, T3, T6, T7); the certified level (T6) carries Section
 6.2. Discussion: the wrapper paragraph (verify Campi and Garatti 2008, 2011 and
 Campi, Garatti and Ramponi 2018 before citing), a localized radius (sup over the
 decisions that cost no more than a known-safe design) as future work, bias,
-near-linear conservatism. Old pricing: one sentence.
+near-linear conservatism. The first pricing instance is dropped from the paper entirely
+(JS, 2026-12-03). The rewrite's structure is the writer's call; the list above is a guide.
 
 ## Decisions
 
@@ -1313,7 +1314,7 @@ FO-CP 4.31%). The wrapper at a = 0 (P = 20) reaches 1.00 against the truth at 3.
 optimal on 99/100; FO-CP as prescribed 1.00 at 8.9% (about the literature's 8 to 10% gain),
 certified fallback 0.94 proved optimal at s = 1 (just fails the rule). With 100 redraws the
 fresh-retrain check reads low by about 2x at small values on pricing2 too; the certified
-level stays conservative. Proposed: pricing2 replaces pricing (old version one sentence);
+level stays conservative. Decided: pricing2 replaces pricing, which is dropped entirely (JS, 2026-12-03);
 the wrapper's win at full feasibility reported as is.
 **Rerun plan for the gap-aware radius (2026-12-01; R_gap accepted 2026-12-02; loop settings
 from the budget pilot).**
