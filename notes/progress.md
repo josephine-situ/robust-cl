@@ -1313,6 +1313,34 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-03 (evening): R4: under the 1-hour budget the old FO-CP runs stand; four open choices settled
+
+**Method.** The reactor and WFP FO-CP rows were run before the budget rule (one
+core, 120-s masters, at most 20 rounds). R4 (job 31483849) reran, under the 1-hour,
+6-core budget, the ten runs where that protocol could have bound: a master hit its
+limit or the loop hit the cap. Every other run converged with each master proved
+optimal well inside the hour, so the budget could not have changed it.
+
+**Finding.** Nine of the ten converge; the tenth (ODE arm, redraw 86, plain radius)
+uses the hour and returns its certified fallback, which is feasible against the truth.
+The decisions barely move (cost within 2.5% of the original run's, truth feasibility
+unchanged), so no table's feasibility or mean cost changes at the precision reported;
+the share of runs proved optimal rises from 0.98 to 0.99 (ODE arm) and from 0.99 to
+1.00 (network arm). The paper's protocol paragraph now states this instead of a
+placeholder.
+
+**Decisions (JS delegated, to review).** Out-of-fold σ̂ in the paper, with the
+df-corrected estimate as a cross-check only. C-MICL's standardized-width variant is
+reported beside the published one, labeled as ours. The RC on affine models stays in
+the appendix. No Figure 1: a reactor slice (sweep-gas flow × temperature through one
+run's FO-CP decision, ODE on a 60 × 60 grid) does not show the failure, because
+violations are a fraction of a benzene unit and the decisions sit on known
+constraints.
+
+**Still running:** σ̂ FO-CP on pricing2 (31483847), C-MICL standardized width on the
+grid and pricing2 (31484295/96). The grid's R1 fill and σ̂ runs (31483843, 31483846)
+are done but share files with 31484295, so they are pulled with it.
+
 ## 2026-12-03 (afternoon): R2: with 50 networks the wrapper reaches 0.95 on the reactor's ODE arm, cheaper than FO-CP
 
 **Design (job 31483848).** The reactor wrapper (Maragno et al.'s bootstrap ensemble on

@@ -86,8 +86,28 @@ and scenario theory, localized radius, classification); appendix proofs, formula
 the RC on the reactor, compute. JS's earlier `.tex` edits are on branch
 `js-tex-edits-2026-12-03`. Not drawn: Figure 1 (feasible regions).
 
-**Writing** (rewrite from the outline): Sections 1 to 7 per the outline. Figures:
-the reactor's feasible regions (Figure 1); one frontier plot per instance (actual
+**R4 done (job 31483849).** The ten reactor and diet FO-CP runs where the old
+protocol (one core, 120-s masters, 20 rounds) could have bound were rerun under the
+1-hour, 6-core budget: nine converge, one (reactor ODE arm, redraw 86, plain radius)
+uses the hour and returns its certified fallback, which is feasible against the truth.
+No table's feasibility or mean cost moves at the precision reported; the share proved
+optimal rises (ODE arm 0.98 → 0.99, network arm 0.99 → 1.00). `paper_results.py` uses
+the `_b` reruns (`USE_BUDGET_RERUNS`).
+
+**Decided (JS delegated to Claude, 2026-12-03; JS to review).** (1) Estimated noise
+level: the out-of-fold estimate; the df-corrected in-sample estimate stays a
+recorded cross-check, not in the paper. (2) C-MICL's standardized-width variant is
+reported beside the published one in the prescribed and equal-feasibility tables,
+labeled as ours; the published one stays the primary C-MICL row. (3) The RC on
+affine models stays in the appendix. (4) No Figure 1: tried a slice of the reactor
+(redraw 44, sweep-gas flow × temperature through FO-CP's decision, ODE on a grid).
+The violations are a fraction of a benzene unit, both decisions sit on known
+constraints, and on the slice the nominal model's cheapest design is feasible against
+the truth (50.6), so the slice does not show the failure. The plane through both
+decisions is almost entirely outside the known constraints.
+
+**Writing** (rewrite from the outline): Sections 1 to 7 per the outline. Figures
+(no Figure 1, see above): one frontier plot per instance (actual
 points per method, truth and clean panels); certified-level calibration. Tables:
 prescribed settings per instance (clean, truth, cost, time, share proved optimal);
 equal feasibility (from the plots). Theory: what is proved (Theorem 1 and

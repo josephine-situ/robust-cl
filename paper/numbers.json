@@ -2130,13 +2130,13 @@
    "truth_se": 0.017144660799776532,
    "clean": 0.98,
    "clean_se": 0.014070529413628966,
-   "cost": 4.710930540852953,
-   "cost_se": 0.42070012325285233,
-   "opt": 0.99,
-   "time_med": 854.4458568096161,
-   "time_max": 5276.92471408844,
+   "cost": 4.7155300052389695,
+   "cost_se": 0.4221754072389964,
+   "opt": 1.0,
+   "time_med": 803.6830857992172,
+   "time_max": 3323.5606050491333,
    "limit": 120,
-   "threads": 1,
+   "threads": 6,
    "conv": 1.0,
    "passes": true
   },
@@ -3210,14 +3210,14 @@
    "truth_se": 0.03861229196653691,
    "clean": 0.98,
    "clean_se": 0.014070529413628966,
-   "cost": 3.515269388681592,
-   "cost_se": 0.2987447188513894,
-   "opt": 0.99,
+   "cost": 3.508365613762395,
+   "cost_se": 0.29744851722042387,
+   "opt": 1.0,
    "time_med": 419.09477257728577,
-   "time_max": 2592.3300790786743,
+   "time_max": 1685.1214392185211,
    "limit": 120,
-   "threads": 1,
-   "conv": 0.99,
+   "threads": 6,
+   "conv": 1.0,
    "passes": true
   },
   {
@@ -3230,13 +3230,13 @@
    "truth_se": 0.019694638556693237,
    "clean": 0.99,
    "clean_se": 0.009999999999999998,
-   "cost": 4.790859105489774,
-   "cost_se": 0.3841903139800368,
-   "opt": 0.98,
-   "time_med": 966.0480531454086,
-   "time_max": 4400.368988752365,
+   "cost": 4.8005931622706965,
+   "cost_se": 0.386309865437692,
+   "opt": 0.99,
+   "time_med": 942.6521850824356,
+   "time_max": 3667.4162731170654,
    "limit": 120,
-   "threads": 1,
+   "threads": 6,
    "conv": 0.99,
    "passes": true
   },
@@ -4310,14 +4310,14 @@
    "truth_se": 0.03861229196653691,
    "clean": 0.97,
    "clean_se": 0.01714466079977653,
-   "cost": 3.1072792052641596,
-   "cost_se": 0.3720144914210196,
+   "cost": 3.106396862966812,
+   "cost_se": 0.37195772465391747,
    "opt": 1.0,
    "time_med": 43.05689477920532,
-   "time_max": 2687.5639233589172,
+   "time_max": 652.4348375797272,
    "limit": 120,
-   "threads": 1,
-   "conv": 0.99,
+   "threads": 6,
+   "conv": 1.0,
    "passes": true
   },
   {
@@ -4330,14 +4330,14 @@
    "truth_se": 0.019694638556693237,
    "clean": 0.99,
    "clean_se": 0.009999999999999998,
-   "cost": 4.260458801765551,
-   "cost_se": 0.4722565368339575,
+   "cost": 4.261287737535268,
+   "cost_se": 0.4733644880361112,
    "opt": 1.0,
    "time_med": 160.81934487819672,
-   "time_max": 4343.852860212326,
+   "time_max": 1381.9312889575958,
    "limit": 120,
-   "threads": 1,
-   "conv": 0.98,
+   "threads": 6,
+   "conv": 1.0,
    "passes": true
   },
   {
@@ -4707,7 +4707,7 @@
    "ref": "truth",
    "lvl": 0.9,
    "method": "focp",
-   "cost": 4.244177798286268
+   "cost": 4.24678135576714
   },
   {
    "inst": "reactor_ode",
@@ -4742,7 +4742,7 @@
    "ref": "truth",
    "lvl": 0.95,
    "method": "focp",
-   "cost": 4.699745554289189
+   "cost": 4.708291194520104
   },
   {
    "inst": "reactor_ode",
@@ -4777,7 +4777,7 @@
    "ref": "clean",
    "lvl": 0.9,
    "method": "focp",
-   "cost": 2.9494922865007362
+   "cost": 2.945495364179096
   },
   {
    "inst": "reactor_ode",
@@ -4812,7 +4812,7 @@
    "ref": "clean",
    "lvl": 0.95,
    "method": "focp",
-   "cost": 3.303102975363771
+   "cost": 3.2972892701686574
   },
   {
    "inst": "reactor_ode",
@@ -4847,7 +4847,7 @@
    "ref": "truth",
    "lvl": 0.9,
    "method": "focp",
-   "cost": 3.5542473500902965
+   "cost": 3.5548222831385488
   },
   {
    "inst": "reactor_net",
@@ -4882,7 +4882,7 @@
    "ref": "truth",
    "lvl": 0.95,
    "method": "focp",
-   "cost": 4.380449629206479
+   "cost": 4.383899227495991
   },
   {
    "inst": "reactor_net",
@@ -4987,7 +4987,7 @@
    "ref": "truth",
    "lvl": 0.9,
    "method": "focp",
-   "cost": 3.7662389746935263
+   "cost": 3.7663345055773587
   },
   {
    "inst": "wfp",
@@ -5022,7 +5022,7 @@
    "ref": "truth",
    "lvl": 0.95,
    "method": "focp",
-   "cost": 4.17808883058688
+   "cost": 4.17879553220895
   },
   {
    "inst": "wfp",
@@ -5057,7 +5057,7 @@
    "ref": "clean",
    "lvl": 0.9,
    "method": "focp",
-   "cost": 2.298037524308092
+   "cost": 2.2978414482420146
   },
   {
    "inst": "wfp",
@@ -5092,7 +5092,7 @@
    "ref": "clean",
    "lvl": 0.95,
    "method": "focp",
-   "cost": 2.8760672964195684
+   "cost": 2.875381030188298
   },
   {
    "inst": "wfp",
@@ -6205,5 +6205,116 @@
    "obs_clean": 0.010000000000000009
   }
  ],
- "budget_reruns": []
+ "budget_reruns": [
+  {
+   "inst": "reactor_ode",
+   "k": 44,
+   "method": "focp",
+   "p": 1.0,
+   "truth": true,
+   "clean": true,
+   "cost": 6.5333712492030696,
+   "time": 603.2680141925812,
+   "conv": true
+  },
+  {
+   "inst": "reactor_ode",
+   "k": 86,
+   "method": "focp",
+   "p": 0.75,
+   "truth": true,
+   "clean": true,
+   "cost": 8.707501592742819,
+   "time": 583.8604440689087,
+   "conv": true
+  },
+  {
+   "inst": "reactor_ode",
+   "k": 86,
+   "method": "focp",
+   "p": 1.0,
+   "truth": true,
+   "clean": true,
+   "cost": 12.311031524717968,
+   "time": 3667.4162731170654,
+   "conv": false
+  },
+  {
+   "inst": "reactor_net",
+   "k": 18,
+   "method": "focp",
+   "p": 1.0,
+   "truth": true,
+   "clean": true,
+   "cost": 13.8292046595722,
+   "time": 1168.502314567566,
+   "conv": true
+  },
+  {
+   "inst": "reactor_net",
+   "k": 54,
+   "method": "focp",
+   "p": 1.0,
+   "truth": true,
+   "clean": true,
+   "cost": 4.83517544653949,
+   "time": 295.92307209968567,
+   "conv": true
+  },
+  {
+   "inst": "reactor_net",
+   "k": 72,
+   "method": "focp",
+   "p": 1.0,
+   "truth": true,
+   "clean": true,
+   "cost": 22.017214093940787,
+   "time": 589.5761406421661,
+   "conv": true
+  },
+  {
+   "inst": "reactor_net",
+   "k": 86,
+   "method": "focp",
+   "p": 1.0,
+   "truth": true,
+   "clean": true,
+   "cost": 11.64459547843491,
+   "time": 684.3137786388397,
+   "conv": true
+  },
+  {
+   "inst": "wfp",
+   "k": 50,
+   "method": "focp",
+   "p": 1.0,
+   "truth": true,
+   "clean": true,
+   "cost": 6.8476190979011795,
+   "time": 435.45952129364014,
+   "conv": true
+  },
+  {
+   "inst": "wfp",
+   "k": 78,
+   "method": "focp",
+   "p": 1.0,
+   "truth": true,
+   "clean": true,
+   "cost": 26.024215547905946,
+   "time": 1338.6460030078888,
+   "conv": true
+  },
+  {
+   "inst": "wfp",
+   "k": 81,
+   "method": "focp",
+   "p": 0.75,
+   "truth": true,
+   "clean": true,
+   "cost": 5.4320150509526925,
+   "time": 412.7763047218323,
+   "conv": true
+  }
+ ]
 }

@@ -243,8 +243,9 @@ Written so that a reader can implement the method from this section alone.
   standard error. For ridge and a last-layer network it is the square root of
   the leverage. The margin is large exactly where the optimizer is
   extrapolating.
-- **Figure 1.** The reactor's feasible region under the nominal model, a
-  constant margin and the robust counterpart, with the true boundary.
+- **Figure 1: dropped (2026-12-03).** A slice of the reactor does not show the
+  failure: the violations are a fraction of a benzene unit and the decisions sit
+  on known constraints (`paper_plan.md`, Finalization).
 - **Choosing R: the recipe.**
   0. Fix the model before looking at the labels: class, architecture and
      hyperparameters. In the experiments the hyperparameters come from
@@ -260,7 +261,9 @@ Written so that a reader can implement the method from this section alone.
      `s(x)` is meant to bound. The sample split (R4) meets that with one
      dataset but reached only 0.42 against the ODE; a network trained end to
      end goes to FO-CP instead. **[open: tied to the lead model]**
-  1. Estimate σ from out-of-fold residuals (an upper confidence bound).
+  1. Estimate σ from out-of-fold residuals (an upper confidence bound). The
+     df-corrected in-sample estimate is a recorded cross-check, not in the paper
+     (decided 2026-12-03).
   2. Size the radius for the target ε from sampled noise scenarios (Section 3).
   3. Solve. No ground truth and no held-out calibration rows are used.
   - Alternative for a practitioner with a validation oracle: choose `R` on it.
@@ -525,7 +528,8 @@ comparison uses only settings that pass the time-limit rule and only plain-R FO-
 (R_gap appears once, as the counterexample), which moves pricing2's wrapper to 3.2% at
 0.9 and 0.95 and the grid's FO-CP to 5.2% until R1's fill lands (`paper_plan.md`,
 "Finalization"). C-MICL's published width net cannot prescribe on the grid (≤ 0 at
-calibration points); a standardized-width variant is run beside it, not in place of it.
+calibration points); a standardized-width variant is reported beside it in both tables, labeled as ours,
+not in place of it (decided 2026-12-03). The RC on affine models stays in the appendix.
 
 **Compute budget (JS, 2026-12-02):** every method gets the same wall-clock
 budget per decision, 1 hour (6 cores): the wrapper's single solve, each

@@ -566,10 +566,14 @@ its limit; settings that fail are flagged in the tables and drawn hollow in the 
 and they do not enter the equal-feasibility comparison. Gurobi 13 solves every
 mixed-integer program with default parameters. Appendix Table~\ref{tab:compute} lists,
 per instance and method, the limit and cores each run used and its solve times.
-\tbd{R4: the reactor and diet FO-CP rows were run on one core with 120-second masters
-and a 20-round cap, before the budget was fixed; the ten runs where that protocol could
-have bound are rerun under the budget (job 31483849), and the remaining rows converged
-with every master proved optimal well inside the hour.}
+The reactor and diet FO-CP runs were made before the budget was fixed, on one core
+with 120-second master problems and a cap of 20 rounds. The ten runs where that protocol
+could have bound (a master problem reached its limit or the loop reached the cap) were
+rerun under the budget. Nine converge; the tenth, on the reactor, uses the hour and
+returns its fallback decision, which is feasible against the truth. No feasibility or
+mean cost in the tables moves at the precision reported; only the fraction of runs
+proved optimal rises. The other runs converged with every master proved optimal, well
+inside the hour, so the budget could not have changed them.
 
 \paragraph{Measures.}
 Feasibility is the fraction of the 100 runs whose decision meets every learned
@@ -727,10 +731,10 @@ introduction describes, in its starkest form: the width is itself a learned mode
 
 \paragraph{Compute.}
 FO-CP's loop retrains the network many times; its median time is 6 to 7 minutes on
-the reactor with six cores, under 2 minutes on the diet problem and the grid, and 7
-minutes on pricing, within the budget in every run reported (Appendix
+the reactor (mostly on one core), about one minute on the diet problem and the grid, and
+7 minutes on pricing on six cores. A single reactor run uses the whole hour (Appendix
 Table~\ref{tab:compute}). Each cut embeds another network, so the master problem grows
-with the number of rounds.\tbd{update the medians after R4.}
+with the number of rounds; the single-problem baselines solve in seconds.
 
 % ===========================================================================
 \section{Discussion}\label{sec:discussion}
@@ -780,16 +784,16 @@ features, model selection for embedding and a robust objective are further direc
 \begin{internal}
 \textbf{Waiting on runs} (submitted 2026-12-03; numbers marked \tbd{} above):
 the estimated noise level on the grid and pricing (31483841/42, then FO-CP
-31483846/47); the frontier fill (31483843/44); the R4 budget reruns (31483849); C-MICL with the standardized width
-(31484295/96). Figure~1 (the reactor's feasible region under the nominal model, a
-margin and FO-CP) is not drawn. Real chemotherapy (R5) is out unless JS decides
-otherwise.
+31483846/47); the frontier fill (31483843/44); C-MICL with the standardized width
+(31484295/96). Real chemotherapy (R5) is out unless JS decides otherwise.
 
-\textbf{Questions for JS.} (1) The estimated noise level: out-of-fold (used here) or the
-df-corrected in-sample estimate (recorded as a cross-check). (2) Whether C-MICL's
-standardized-width variant is fair to report beside the published one, or only in a
-footnote. (3) Whether the RC on affine models (Appendix~\ref{app:ridge}) earns a
-results subsection or stays in the appendix.
+\textbf{Decided for JS to review} (JS delegated, 2026-12-03): (1) the estimated noise
+level is the out-of-fold estimate; the df-corrected in-sample estimate stays a
+recorded cross-check, not in the paper. (2) C-MICL's standardized-width variant is
+reported beside the published one, labeled as ours, in both tables. (3) The RC on
+affine models stays in Appendix~\ref{app:ridge}. (4) No Figure~1: on two-dimensional
+slices of the reactor the violations are a fraction of a benzene unit and the
+decisions sit on known constraints, so a slice does not show the failure.
 \end{internal}
 
 \bibliographystyle{plainnat}
