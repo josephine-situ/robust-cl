@@ -1313,6 +1313,78 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-02 (night): Bias margin and hull each buy the last few points of truth feasibility; the naive check at x* is fooled by selection; pricing2 is cheap
+
+**Model bias on the reactor (job 31367421, 100 redraws per arm).** FO-CP at plain R,
+paired with the committed `_s1` rows on the same θ₀. Cost in % of the objective range
+over the nominal.
+
+| ODE arm (biased) | clean | truth | cost | paired vs FO-CP |
+|---|---|---|---|---|
+| FO-CP | 0.99 | 0.96 | 4.79% | |
+| + bias margin | 1.00 | 1.00 | 6.54% | +1.74 (sd 1.58) |
+| + convex hull | 0.99 | 0.98 | 6.60% | +1.81 (sd 2.61) |
+| + both | 1.00 | 1.00 | 8.23% | +3.44 |
+| nominal / + margin / + hull, no FO-CP | | 0.20 / 0.41 / 0.30 | 0 / 1.6 / 2.2% | |
+
+- **Both fixes close the 3-point gap to the truth at about 1.7 to 1.8 points of cost.**
+  Neither works without FO-CP: the hull alone moves the nominal decision from 0.20 to
+  0.30 against the truth, and the margin alone to 0.41.
+- **The bias margin does not isolate bias.** B is 0.93 flow units (0.56 to 1.19) on the
+  ODE arm but 0.77 (0.41 to 1.07) on the net arm, where the truth is in the model class.
+  So most of it is the estimation error of the out-of-fold fits. On the net arm it costs
+  +1.37 points for no gain in truth feasibility (0.97 → 1.00 against a truth FO-CP
+  already meets). A held-out residual cannot separate bias from estimation error here.
+- **The hull is a cost, not a fix.** It moves decisions inward without targeting
+  where the network overstates the ODE; on the net arm it costs as much.
+- **Follow-up running (31409800):** FO-CP at 0.5 and 0.75 × R with the bias margin,
+  both arms, to see whether a smaller radius plus the margin matches plain R's truth
+  feasibility for less. That decides whether a bias margin is offered at all.
+
+**The check at the final decision is not calibrated where networks are curved**
+(jobs 31369835 to 38, 200 fresh retrains per redraw). Mean estimate against the
+observed violation of the clean-label model over 100 redraws:
+
+| | estimate | observed |
+|---|---|---|
+| grid, nominal / margin 0.5σ / FO-CP 0.5R | 0.93 / 0.28 / 0.04 | 0.94 / 0.20 / 0.01 |
+| reactor ODE, nominal / FO-CP 0.5R / FO-CP R | 0.30 / 0.05 / 0.00 | 0.71 / 0.21 / 0.01 |
+| WFP, nominal / margin 0.04 / FO-CP 0.5R | 0.31 / 0.01 / 0.00 | 0.78 / 0.38 / 0.12 |
+
+- On the grid (near-linear networks) the check is calibrated and slightly
+  conservative. On the reactor and WFP it understates the violation rate 2 to 30 fold
+  at the decisions the optimizer picks.
+- **Cause: selection.** The optimizer picks x* where this draw's noise flatters the
+  model; fresh draws around the fitted model do not share that luck. The estimate
+  conditions on x* and cannot see it. This is the post-selection problem the
+  radius is built for: a sup over the domain, not a check at a point.
+- **So the check cannot stand beside the guarantee as a validation.** At the
+  prescribed FO-CP it says about 0 on every instance, which is true (observed 0.01 to
+  0.02) but uninformative. Added the selection-proof alternative to the same runs: the
+  certified level P(W > r̂(x*)) from the stored radius draws, rescoring now (grid
+  31409810, WFP 31409811, reactor 31409812/13 after the follow-up).
+
+**Pricing2 pilot, 20 redraws (jobs 31367060, 31367091; 12 of 20 wrapper runs done).**
+Radius (c) median 5.7 (5.2 to 6.7), R_gap 3.3. Revenue lost against the nominal, by the
+truth; joint feasibility over the four capacities.
+
+| | truth | lost |
+|---|---|---|
+| nominal | 0.00 | 0 |
+| FO-CP at 0.5 / 0.75 / 1 × R (budget, MIP start) | 0.95 / 1.00 / 1.00 | 3.0 / 5.9 / 9.6% |
+| margin 0.5 / 1σ | 0.75 / 1.00 | 1.9 / 4.1% |
+| conformal one-sided α = 0.1 (as prescribed) | 1.00 | 6.7% |
+| C-MICL two-sided α = 0.1 (as prescribed) | 0.88 (prescribes 0.80) | 11.8% |
+
+- **FO-CP converges on every redraw at every radius** (median 5 rounds, 13 min at R;
+  every master proved optimal but one). The old instance converged on 57% at R_gap.
+- **At equal feasibility against the truth, every method costs 2.5 to 4.7%:** at 0.9,
+  FO-CP 3.0%, margin 3.2%, conformal 3.3 to 3.5%, C-MICL 4.0 to 4.7%, the wrapper 2.5%
+  (fails the time-limit rule at a ≥ 0.05). At 0.95: FO-CP 3.0%, margin 3.6%.
+- Well inside the 8 to 10% gains in Ferreira et al. and Ito & Fujimaki, so **extended
+  to 100 redraws** (fit 31409736, run 31409737, check 31409738). As prescribed, FO-CP
+  is conservative (9.6% for 1.00), as on the reactor and WFP.
+
 ## 2026-12-02: Pricing redesigned; tests of model bias and the check at the final decision submitted
 
 **Pricing, version 2 (`--inst pricing2`; the committed `multi_pricing_*` files are
