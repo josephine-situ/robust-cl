@@ -963,6 +963,54 @@ def stage_run(args):
                 res = S.solve(m, x, cb)
                 add(key[0], a, res, need=need, P=Pn, time_limit=args.time_limit, incumbents=log,
                     bound=float(m.ObjBound) if m.SolCount > 0 else None)
+    if args.cmicl_scaled:
+        # C-MICL with standardized residuals (2026-12-03). As published, the width net u
+        # is fitted on the raw absolute residuals (sklearn, no target scaling). On the
+        # grid the residuals are about 0.005 pu and u comes out <= 0 at calibration points
+        # in most redraws, so the score quantile is infinite and C-MICL cannot prescribe
+        # (pricing2: 20% of solves). Here u is fitted on resid / sd(resid) and scaled
+        # back; everything else is C-MICL as above. Rows cmicl2s / cmicl1s.
+        from probe_focp import width_net
+        from probe_rc_ridge import CONF_ALPHAS
+        from src.methods.cmicl import conformal_quantile
+        zb = np.load(P["base"])
+        cal, tr = zb["cal"], zb["tr"]
+        upath = P["base"].replace("_fitsbase.npz", "_fitsbase_us.npz")
+        zu = dict(np.load(upath)) if os.path.exists(upath) else {}
+        hm, um, th_h, th_u, sc_u, scores = {}, {}, {}, {}, {}, {}
+        for o in S.outputs:
+            y, s_ = ys[o], S.sense[o]
+            hm[o] = S.model(X[tr], y[tr], *ch[o])
+            th_h[o] = zb[f"h_{o}"]
+            resid = np.abs(y[tr] - hm[o].predict(X[tr], th_h[o]))
+            if f"u_{o}" not in zu:
+                zu[f"sc_{o}"] = np.array(float(resid.std()))
+                zu[f"u_{o}"] = width_net(X[tr], resid / zu[f"sc_{o}"], S.lb, S.ub_s, seed=k)[1]
+                np.savez(upath, **zu)
+            sc_u[o], th_u[o] = float(zu[f"sc_{o}"]), zu[f"u_{o}"]
+            um[o] = MLPModel(X[tr], S.lb, S.ub_s, resid, alpha=0.01)
+            um[o].mu, um[o].sd = 0.0, 1.0
+            h_cal, u_cal = hm[o].predict(X[cal], th_h[o]), sc_u[o] * um[o].predict(X[cal], th_u[o])
+            adv = s_ * (h_cal - y[cal])
+            with np.errstate(divide="ignore", invalid="ignore"):
+                r2, r1 = np.abs(y[cal] - h_cal) / u_cal, adv / u_cal
+            scores[o] = {"cmicl2s": np.where(np.isnan(r2) | (u_cal <= 0), np.inf, r2),
+                         "cmicl1s": np.where(np.isnan(r1) | (u_cal <= 0), np.inf, r1)}
+        for a in CONF_ALPHAS:
+            for kind in ("cmicl2s", "cmicl1s"):
+                if (kind, a) in done:
+                    continue
+                q = {o: float(conformal_quantile(scores[o][kind], a)) for o in S.outputs}
+                if not all(np.isfinite(v) for v in q.values()):
+                    add(kind, a, {"status": -1, "time_s": 0.0, "x": None}, q=q)
+                    continue
+                m, x, u = S.master(obj_fit, limit=args.mip_limit)
+                for o in S.outputs:
+                    he = hm[o].gurobi_out(m, u, th_h[o])
+                    ue = um[o].gurobi_out(m, u, th_u[o])
+                    m.addConstr(S.sense[o] * he - q[o] * sc_u[o] * ue >= S.sense[o] * S.limit[o])
+                    m.addConstr(ue >= 0.0)
+                add(kind, a, S.solve(m, x), q=q, u_scale=sc_u)
     rec["done"] = True
     save()
     rows = {(r_["kind"], r_["param"]): r_ for r_ in rec["rows"]}
@@ -1262,6 +1310,8 @@ if __name__ == "__main__":
     ap.add_argument("--cmargin-gap-scales", type=float, nargs="*", default=[],
                     help="run: certified margins at s x R_gap (rows cmargin_gap)")
     ap.add_argument("--skip-baselines", action="store_true")
+    ap.add_argument("--cmicl-scaled", action="store_true",
+                    help="run: C-MICL with the width net fitted on standardized residuals (rows cmicl2s, cmicl1s)")
     ap.add_argument("--sigma-hat", action="store_true",
                     help="run: FO-CP with the estimated sigma of stage sigmahat (R3; rows <kind>_sh)")
     ap.add_argument("--attack-starts", type=int, default=5)
