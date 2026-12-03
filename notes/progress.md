@@ -1313,6 +1313,41 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-03 (night): All runs in: at equal feasibility the constant margin is cheapest on the grid and pricing; standardizing C-MICL's width does not rescue the grid
+
+**Method.** The last runs, all 100 redraws each:
+- R1 (31483843/44) filled the frontiers: FO-CP at s ∈ {0.25, 0.35} (grid) and
+  {0.6, 0.65} (pricing2), and the constant margin at m = 0.75 noise sd on both.
+- R3 (31483841/42, then 31483846/47) estimated σ out of fold and reran FO-CP with it.
+- C-MICL was rerun with its width network fitted on standardized residuals and scaled
+  back (31484295/96). This is our change to the published method, reported beside it.
+
+Equal feasibility is still interpolated along each method's own parameter, placed by
+the ground truth, using only settings with at least 95% of runs proved optimal.
+
+**Findings.**
+- **Equal feasibility.** The new margin point makes the constant margin the cheapest on
+  the grid (3.6 / 3.9% at 0.9 / 0.95, against FO-CP's 3.7 / 4.5%) and on pricing2
+  (2.7 / 2.9% against 3.0 / 3.7%). FO-CP beats the wrapper on the grid at both levels
+  and on pricing2 at 0.9. Across the five settings FO-CP is the cheapest only on WFP;
+  elsewhere it is 0.1 to 1.4 points behind a method tuned on the truth (the wrapper on
+  the reactor, the margin on the grid and pricing2).
+- **Estimated σ.** It is 5% (grid) and 11% (pricing2) above the true level (median).
+  FO-CP with it stays at 1.00 feasibility for 1.1 to 1.2 points more cost. Both pricing2
+  FO-CP rows fail the time rule narrowly: 93–94% of runs proved optimal, because masters
+  that embed many revenue networks are hard to close within the hour.
+- **C-MICL's learned width.** Standardizing does not fix the grid. The conformal
+  quantile is still infinite in 574 of 1,200 solves (1,096 as published), 308 more reach
+  the grid's 300-s limit, and at α = 0.1 it prescribes in 9 of 100 runs. On pricing2 it
+  is no better than published. The paper had said standardizing fixes this; corrected.
+- **Protocol caveat.** The grid's single-problem baselines ran at 300 s on one core, not
+  the 1-hour budget. This binds only for C-MICL; even if every such solve had closed,
+  it would prescribe in at most 626 of 1,200 solves. The paper states this.
+
+**Paper.** No red placeholders remain. The abstract and introduction now say a margin or
+the wrapper, tuned on the truth, is cheaper on four of five settings. The
+equal-feasibility table shows C-MICL's standardized width in parentheses.
+
 ## 2026-12-03 (evening): R4: under the 1-hour budget the old FO-CP runs stand; four open choices settled
 
 **Method.** The reactor and WFP FO-CP rows were run before the budget rule (one

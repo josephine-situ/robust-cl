@@ -86,6 +86,28 @@ and scenario theory, localized radius, classification); appendix proofs, formula
 the RC on the reactor, compute. JS's earlier `.tex` edits are on branch
 `js-tex-edits-2026-12-03`. Not drawn: Figure 1 (feasible regions).
 
+**R1, R3 and C-MICL standardized width done (jobs 31483841–47, 31484295/96).** All
+runs pulled; every new setting has its 100 runs, and the pulled files only add rows to
+the committed ones. Equal feasibility against the truth (0.9 / 0.95), from
+`paper/tables/equal.tex`:
+- Grid: FO-CP 3.7 / 4.5%, margin **3.6 / 3.9%**, wrapper 4.0 / 4.9%, C-MICL never.
+- Pricing2: FO-CP 3.0 / 3.7%, margin **2.7 / 2.9%**, wrapper 3.2 / 3.2%, C-MICL 5.0 / 6.9%
+  (standardized width 5.1 / 11.4%).
+The R1 fill added the margin at m = 0.75 sd on both, and that point makes the margin the
+cheapest there. So FO-CP is the cheapest only on WFP. The wrapper is cheapest on the
+reactor arms and the margin on the grid and pricing2, with FO-CP 0.1 to 1.4 points
+behind. The claim "meets its target without tuning, competitive at equal feasibility"
+stands; the abstract and introduction now say a margin or the wrapper, tuned on the
+truth, is cheaper on four of five settings.
+Estimated σ (R3): σ̂/σ medians 1.05 (grid) and 1.11 (pricing2); FO-CP with σ̂ stays at
+1.00 for 13.4% (grid) and 10.1% (pricing2). Both pricing2 FO-CP rows fail the time rule
+narrowly (94% and 93% proved optimal).
+C-MICL standardized width: it does not repair the grid. The quantile is still infinite
+in 574 of 1,200 solves (1,096 as published), and 308 more reach the grid's 300-s
+single-problem limit; at α = 0.1 it prescribes in 9 of 100 runs. On pricing2 it is no
+better than published. The grid's single-problem baselines ran at 300 s on one core
+(not the hour); this binds only for C-MICL and is stated in the paper.
+
 **R4 done (job 31483849).** The ten reactor and diet FO-CP runs where the old
 protocol (one core, 120-s masters, 20 rounds) could have bound were rerun under the
 1-hour, 6-core budget: nine converge, one (reactor ODE arm, redraw 86, plain radius)

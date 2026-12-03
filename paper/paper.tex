@@ -65,8 +65,9 @@ membrane reactor, a diet problem, a distribution grid with four voltage limits a
 pricing problem with four capacities, the method at its prescribed radius meets the
 true constraints in 96\% to 100\% of runs with no tuning, while split conformal and
 conformal constraint learning miss the target on three of the five settings. At equal
-feasibility it is competitive rather than the cheapest: a bootstrap ensemble tuned with
-the ground truth is cheaper on two instances. Protecting every decision costs little
+feasibility it is competitive rather than the cheapest: a constant margin or a bootstrap
+ensemble, with its setting read off the ground truth, is cheaper on four of the five
+settings, by 0.1 to 1.4 points of the objective. Protecting every decision costs little
 on curved, noisy constraints and more on nearly linear ones.
 \end{abstract}
 
@@ -156,9 +157,11 @@ violating decision is reported at that level, valid however the decision was sel
 FO-CP at its prescribed radius is the only method whose prescribed setting meets the
 true constraints in at least 95\% of runs on every instance (0.96 to 1.00), with no
 tuning and no ground truth. At equal feasibility, set with the ground truth, it is
-competitive but not the cheapest: the bootstrap wrapper with its setting read off the
-ground truth is cheaper on the reactor and the pricing instance, and no procedure we
-know of supplies that setting without the ground truth. The price of protecting every
+competitive but not the cheapest: with its setting read off the ground truth, the
+bootstrap wrapper is cheaper on the reactor and the constant margin on the grid and the
+pricing instance, by 0.1 to 1.4 points of the objective, and no procedure we know of
+supplies those settings without the ground truth. FO-CP is the cheapest on the diet
+problem. The price of protecting every
 decision is the radius's supremum over the decision set: small on the reactor and the
 diet problem, whose constraints are curved and noisy (4.3\% to 4.8\% of the objective
 at 0.96 feasibility), and larger on the nearly linear grid and pricing instances
@@ -564,7 +567,9 @@ single-problem baseline, and FO-CP's whole loop. A setting is reported only wher
 least 95\% of its runs are solved to proven optimality (or proved infeasible) within
 its limit; settings that fail are flagged in the tables and drawn hollow in the figures,
 and they do not enter the equal-feasibility comparison. Gurobi 13 solves every
-mixed-integer program with default parameters. Appendix Table~\ref{tab:compute} lists,
+mixed-integer program with default parameters. The grid's single-problem baselines
+were run with a 300-second limit on one core before the budget was fixed; the limit
+binds only for C-MICL (Section~\ref{sec:limits}). Appendix Table~\ref{tab:compute} lists,
 per instance and method, the limit and cores each run used and its solve times.
 The reactor and diet FO-CP runs were made before the budget was fixed, on one core
 with 120-second master problems and a cap of 20 rounds. The ten runs where that protocol
@@ -594,7 +599,8 @@ Table~\ref{tab:instances}; Prescribed: fraction of runs with a decision; Optimal
 fraction solved to proven optimality. $^\dagger$: fails the time-limit rule. The
 wrapper has no prescribed setting and is shown at $a = 0$. C-MICL on the grid: its width
 network is nonpositive at calibration points, so the conformal quantile is infinite and
-no decision is prescribed (Section~\ref{sec:limits}).}\label{tab:prescribed}
+no decision is prescribed; the standardized width (ours) prescribes in 9 runs of 100
+(Section~\ref{sec:limits}).}\label{tab:prescribed}
 
 \resizebox{\textwidth}{!}{\input{tables/prescribed}}
 \end{table}
@@ -602,9 +608,11 @@ no decision is prescribed (Section~\ref{sec:limits}).}\label{tab:prescribed}
 Table~\ref{tab:prescribed} shows the failure and the prescribed settings. The nominal
 decision meets the truth in 2\% to 33\% of runs. FO-CP at radius (c) meets it in 96\%
 to 100\% and the clean-label model in 98\% to 100\%, on every instance. With the noise
-level estimated out of fold, which runs 7\% to 22\% above the true level, it reaches
-98\% to 100\% at 0.3 to 0.8 points more cost.\tbd{grid and pricing with the estimated
-noise level: jobs 31483846, 31483847.}
+level estimated out of fold, which runs 5\% to 22\% above the true level (median over
+runs), it reaches 98\% to 100\% at 0.3 to 1.2 points more cost. On pricing, both FO-CP
+rows narrowly fail the time-limit rule (93\% and 94\% of runs proved optimal): a master
+problem that embeds many revenue networks is hard to close within the hour, and those
+runs return their certified best decision.
 
 The conformal methods meet their level on some instances and not on others. Split
 conformal at $\alpha = 0.1$ reaches 0.76 against the reactor's ODE and 0.64 on the
@@ -632,7 +640,8 @@ standardized width (Section~\ref{sec:limits}).}\label{fig:frontiers}
 \caption{Cost at equal feasibility against the truth, interpolated along each method's
 own parameter (the ground truth places every method). Bold: cheapest. ``never'': the
 method does not reach the level at any setting that passes the time-limit rule.
-C-MICL on the grid and pricing: the cheaper of the published and standardized width.}
+C-MICL on the grid and pricing: the published width, with the standardized width (ours)
+in parentheses (Section~\ref{sec:limits}).}
 \label{tab:equal}
 
 \resizebox{\textwidth}{!}{\input{tables/equal}}
@@ -641,16 +650,17 @@ C-MICL on the grid and pricing: the cheaper of the published and standardized wi
 Figure~\ref{fig:frontiers} and Table~\ref{tab:equal} compare the methods at equal
 feasibility against the truth. FO-CP's curve lies below the constant margin's on the
 reactor and the diet problem; at 0.95 against the reactor's ODE it costs 4.7\%, where
-the margin needs 7.7\%. C-MICL reaches 0.9 only on the pricing instance. The wrapper
-with its setting read off the truth is cheaper than FO-CP on both reactor arms at both
-levels (at 0.95, 4.0\% against 4.7\% on the ODE arm, where it needs 50 networks to get
-there, and 3.0\% against 4.4\% on the network arm) and on the pricing instance at 0.95
-(3.2\% against 4.3\%). On the diet problem, OptiCL's own instance, the wrapper never
-reaches 0.9 against the truth, even with 50 networks (0.89), and FO-CP is the cheapest
-method at both levels, by a narrow margin over the constant margin. On the grid the
-margin and the wrapper are cheaper at 0.9, and FO-CP's prescribed point is far to the
-right of its frontier.\tbd{grid FO-CP fill at $s \in \{0.25, 0.35\}$ (job 31483843) and
-pricing $s \in \{0.6, 0.65\}$ (job 31483844).}
+the margin needs 7.7\%. C-MICL reaches 0.9 only on the pricing instance, at 5.0\%. The
+wrapper with its setting read off the truth is cheaper than FO-CP on both reactor arms
+at both levels (at 0.95, 4.0\% against 4.7\% on the ODE arm, where it needs 50 networks
+to get there, and 3.0\% against 4.4\% on the network arm). On the diet problem, OptiCL's
+own instance, the wrapper never reaches 0.9 against the truth, even with 50 networks
+(0.89), and FO-CP is the cheapest method at both levels, narrowly ahead of the constant
+margin. On the nearly linear grid and pricing instances the constant margin is the
+cheapest: 3.6\% and 3.9\% on the grid at 0.9 and 0.95, against FO-CP's 3.7\% and 4.5\%,
+and 2.7\% and 2.9\% on pricing, against 3.0\% and 3.7\%. FO-CP is cheaper than the
+wrapper on the grid at both levels and on pricing at 0.9, and its prescribed point lies
+far to the right of its frontier on both (Section~\ref{sec:price}).
 
 So FO-CP is competitive at equal feasibility, not the cheapest. The comparison flatters
 the baselines, whose setting is read off the truth, and in particular the wrapper: no
@@ -724,23 +734,33 @@ fix; without an assumption on $h^\star$, none is available.
 \paragraph{C-MICL's learned width.}
 On the grid, C-MICL as published cannot prescribe: its width network, fitted to
 residuals of about 0.005 per unit, is nonpositive at some calibration points in 1,096 of
-1,200 solves, so the conformal quantile is infinite (240 of 1,200 on pricing). Fitting
-the width network on standardized residuals and scaling back fixes this.\tbd{grid and
-pricing with the standardized width: jobs 31484295, 31484296.} This is the failure the
-introduction describes, in its starkest form: the width is itself a learned model.
+1,200 solves (both scores, six levels, 100 runs), so the conformal quantile is infinite
+(240 of 1,200 on pricing). We also ran C-MICL with the width network fitted on
+standardized residuals and scaled back, which is our change, not the authors'. It does
+not repair the grid: the quantile is still infinite in 574 of 1,200 solves, and 308 of
+the rest reach the grid's 300-second limit for single-problem baselines, which is
+shorter than the hour the protocol allows. At $\alpha = 0.1$ it prescribes in 9 of 100
+runs. Even if every solve that reached the limit had closed, it would prescribe in
+at most 626 of the 1,200 solves. On pricing it changes little: 0.95 feasibility at
+$\alpha = 0.1$ for 12.7\%, against 0.92 for 12.1\% as published, and it is dearer at
+equal feasibility (Table~\ref{tab:equal}). This is the failure the introduction
+describes, in its starkest form: the width is itself a learned model, and how it is
+fitted decides whether the method can prescribe at all.
 
 \paragraph{Compute.}
 FO-CP's loop retrains the network many times; its median time is 6 to 7 minutes on
 the reactor (mostly on one core), about one minute on the diet problem and the grid, and
 7 minutes on pricing on six cores. A single reactor run uses the whole hour (Appendix
 Table~\ref{tab:compute}). Each cut embeds another network, so the master problem grows
-with the number of rounds; the single-problem baselines solve in seconds.
+with the number of rounds. The single-problem baselines solve in seconds, except
+C-MICL, which embeds a second network per constraint: its median is about a minute on
+pricing, and its standardized-width variant reaches the 300-second limit on the grid.
 
 % ===========================================================================
 \section{Discussion}\label{sec:discussion}
 
 \paragraph{The wrapper.}
-The bootstrap wrapper at $a = 0$ is the cheapest method on two instances once its
+The bootstrap wrapper at $a = 0$ is the cheapest method on the reactor once its
 setting is read off the truth, and it is natural to ask whether a theory could supply
 that setting. Imposing a constraint for sampled realizations of an uncertain parameter
 is scenario optimization \citep{calafiore2006scenario, campi2008exact}, and for
@@ -782,10 +802,18 @@ features, model selection for embedding and a robust objective are further direc
 
 % ===========================================================================
 \begin{internal}
-\textbf{Waiting on runs} (submitted 2026-12-03; numbers marked \tbd{} above):
-the estimated noise level on the grid and pricing (31483841/42, then FO-CP
-31483846/47); the frontier fill (31483843/44); C-MICL with the standardized width
-(31484295/96). Real chemotherapy (R5) is out unless JS decides otherwise.
+\textbf{All runs in} (R1--R4 and C-MICL with the standardized width, jobs
+31483841--49, 31484295/96). Real chemotherapy (R5) is out unless JS decides otherwise.
+
+\textbf{What the last runs changed, for JS.} (a) The frontier fill added the constant
+margin at $m = 0.75$ (noise standard deviations) on the grid and pricing, and with it the margin is the
+cheapest at equal feasibility on both (FO-CP within 0.1 to 0.8 points); the
+intro and abstract now say the margin or the wrapper is cheaper on four of five
+settings. (b) The standardized C-MICL width does not repair the grid (quantile still
+infinite in 574 of 1,200 solves); the text no longer says it does. (c) The grid's
+single-problem baselines ran at 300 s on one core, not the hour; this binds only for
+C-MICL (308 solves at the limit) and is stated in the text. (d) On pricing both FO-CP
+rows fail the time rule narrowly (93\% and 94\% proved optimal).
 
 \textbf{Decided for JS to review} (JS delegated, 2026-12-03): (1) the estimated noise
 level is the out-of-fold estimate; the df-corrected in-sample estimate stays a

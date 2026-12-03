@@ -525,11 +525,14 @@ statement at x*. (5) Limitations: bias, near-linear conservatism. Frontiers are 
 as plotted points per method, not single interpolated numbers.
 **Written (2026-12-03):** `paper.tex` follows this story; the equal-feasibility
 comparison uses only settings that pass the time-limit rule and only plain-R FO-CP rows
-(R_gap appears once, as the counterexample), which moves pricing2's wrapper to 3.2% at
-0.9 and 0.95 and the grid's FO-CP to 5.2% until R1's fill lands (`paper_plan.md`,
-"Finalization"). C-MICL's published width net cannot prescribe on the grid (≤ 0 at
-calibration points); a standardized-width variant is reported beside it in both tables, labeled as ours,
-not in place of it (decided 2026-12-03). The RC on affine models stays in the appendix.
+(R_gap appears once, as the counterexample). With all runs in (R1–R4), the wrapper
+is the cheapest on the reactor and the constant margin on the grid and pricing2, both
+with their setting read off the truth; FO-CP is the cheapest on WFP and 0.1 to 1.4 points
+behind elsewhere (`paper_plan.md`, "Finalization"). C-MICL's published width net cannot
+prescribe on the grid (≤ 0 at calibration points); a standardized-width variant is
+reported beside it in both tables, labeled as ours, not in place of it (decided
+2026-12-03), and it does not repair the grid either. The RC on affine models stays in the
+appendix.
 
 **Compute budget (JS, 2026-12-02):** every method gets the same wall-clock
 budget per decision, 1 hour (6 cores): the wrapper's single solve, each

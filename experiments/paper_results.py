@@ -204,7 +204,7 @@ def load_multi(inst):
             if kind.startswith("focp") and x.get("master_statuses") and inst == "grid":
                 st = x["master_statuses"][-1]
             ok = bool(x["prescribed"]) and bool(nom["prescribed"])
-            budgeted = inst == "pricing2" or kind in ("cmicl1s", "cmicl2s")
+            budgeted = inst == "pricing2"     # the grid's single-problem baselines, C-MICL std. included (--mip-limit 300), ran at 300 s
             rows.append(dict(inst=inst, k=r["redraw"], method=kind, p=prm, presc=bool(x["prescribed"]),
                              truth=bool(x.get("truth_ok")), clean=bool(x.get("clean_ok")),
                              cost=(100 * (nom["true_obj"] - x["true_obj"]) / abs(nom["true_obj"]) if ok else np.nan),
@@ -345,19 +345,22 @@ def table_equal(E, path):
                 e = E[(E.inst == inst) & (E.ref == "truth") & (E.lvl == lvl) & (E.method == m)]
                 c = e.cost.iloc[0] if len(e) else None
                 c = None if (c is None or c != c) else float(c)
-                if m == "cmicl2" and inst in ("grid", "pricing2"):
-                    e2 = E[(E.inst == inst) & (E.ref == "truth") & (E.lvl == lvl) & (E.method == "cmicl2s")]
-                    c2 = e2.cost.iloc[0] if len(e2) else None
-                    c2 = None if (c2 is None or c2 != c2) else float(c2)
-                    if c2 is not None and (c is None or c2 < c):
-                        c = c2
                 vals[m] = c
+            # C-MICL with the standardized width (ours) in parentheses beside the
+            # published one, where it was run (decided 2026-12-03)
+            std = None
+            if inst in ("grid", "pricing2"):
+                e2 = E[(E.inst == inst) & (E.ref == "truth") & (E.lvl == lvl) & (E.method == "cmicl2s")]
+                c2 = e2.cost.iloc[0] if len(e2) else None
+                std = "never" if (c2 is None or c2 != c2) else f"{float(c2):.1f}"
             best = min([v for v in vals.values() if v is not None], default=None)
             for m in ms:
                 v = vals[m]
                 s = "never" if v is None else f"{v:.1f}"
                 if v is not None and best is not None and abs(v - best) < 1e-9:
                     s = "\\textbf{" + s + "}"
+                if m == "cmicl2" and std is not None:
+                    s += f" ({std})"
                 cells.append(s)
         L.append(f"{LABEL[inst]} & " + " & ".join(cells) + " \\\\")
     L += ["\\bottomrule", "\\end{tabular}"]
