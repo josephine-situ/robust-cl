@@ -1230,6 +1230,14 @@ is the control. Decisions sit outside the hull (94% nominal, 80% FO-CP) but no f
 from the data than the data's own spacing, so only the hull is tested. (C)
 `probe_posterior.py` + `submit_posterior.sh`: 200 fresh retrains per redraw score every
 stored decision; calibrated by method against the observed violation rate.
+**RESULTS (progress 2026-12-02 night and 2026-12-03 early; proposals for JS).**
+(A) pricing2 pilot: FO-CP converges on 20/20 at every radius; at equal feasibility
+against the truth every method costs 2.5 to 4.7% (FO-CP 3.0%); extended to 100
+redraws (31409736/37/38). (B) No bias fix: the bias margin and the hull each buy the
+last 2 to 4 points against the truth at about +1.7 points, but a larger radius buys
+the same more cheaply (31367421, 31409800). (C) The fresh-retrain check is not valid
+under selection on curved models; the certified level is valid everywhere but loose;
+proposed: report the level.
 **Rerun plan for the gap-aware radius (2026-12-01; R_gap accepted 2026-12-02; loop settings
 from the budget pilot).**
 (1) Reactor: add W_gap to `probe_focp.py stage_radius_c` (floor h >= 50: g = h0 − 50,

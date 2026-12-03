@@ -403,22 +403,30 @@ Kept to about four pages. Proofs in the appendix.
   plain radius (c) stays the prescribed radius**; R_gap appears only as a
   one-paragraph counterexample showing why the first-order step matters. An
   a posteriori check at x* (retrain on fresh draws, estimate the violation
-  rate there) is reported beside the guarantee **[built 2026-12-02; to run]**:
-  200 retrains from θ₀ on `ȳ + σe′`, the estimate is the share of draws in
-  which `h₀(x*) − [h(x*; T(ȳ + σe′)) − h₀(x*)]` violates a limit (the
-  bootstrap reading of the clean-label model), with a 95% upper bound; it
-  conditions on x*, so its calibration across redraws is reported with it.
+  rate there) was built and run (2026-12-02): 200 retrains from θ₀ on
+  `ȳ + σe′`, scoring every stored decision. **It is not valid at the
+  optimizer's decision**: calibrated on the near-linear grid and pricing2,
+  but on the reactor and WFP it understates the violation rate 2 to 30 fold,
+  because x* is selected where this draw's noise flatters the model and fresh
+  draws do not share that. **Proposed (for JS): report instead the certified
+  level P(W > r̂(x*)) (below)**, which held at or above the observed rate in
+  every bin on every instance, but is loose at FO-CP's decisions (0.05 to 0.53
+  against observed 0.00 to 0.02). The fresh-retrain estimate is a diagnostic,
+  with one sentence on selection.
 - **Remark: the true function.** The guarantee is against the clean-label
   model. Extending it to `h*` requires an assumption on `h*` (for example
   Lipschitz, or linear in the features), which gives a bound `B(x)` on the
   approximation error to add to the margin. Without such an assumption no
   method can bound the error at a point the data do not cover. Section 6
-  measures the gap against the ODE directly. **Test [to run, 2026-12-02]:**
-  on the reactor's ODE arm, FO-CP at plain R plus (i) a bias margin
-  `sqrt(max(0, σ̂² − σ²))` from out-of-fold residuals beyond the known noise,
-  or (ii) OptiCL's convex-hull trust region; truth feasibility and cost each
-  adds. Bias is a stated limitation either way; this decides whether a fix
-  is offered.
+  measures the gap against the ODE directly. **Tested (2026-12-02):** on the
+  reactor's ODE arm, FO-CP at plain R plus (i) a bias margin
+  `sqrt(max(0, σ̂² − σ²))` from out-of-fold residuals, or (ii) OptiCL's convex
+  hull, closes 0.96 → 1.00 / 0.98 against the truth at +1.7 / +1.8 points; but
+  the margin costs as much on the net arm (no bias; it measures estimation
+  error), and along the radius it is dominated: plain FO-CP reaches 0.9 / 0.95
+  against the truth at 4.25 / 4.70%, with the margin at 4.65 / 5.37%.
+  **Proposed (for JS): no fix offered; bias stays a limitation, with these
+  numbers.**
 
 ## 4. Solving the robust counterpart
 

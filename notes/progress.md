@@ -1313,6 +1313,57 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-03 (early): No bias fix to offer; the certified level is valid but loose, the naive check is not valid
+
+**Does a smaller radius plus the bias margin beat plain R? No** (job 31409800, FO-CP at
+s × R with the bias margin, s ∈ {0.5, 0.75}, 100 redraws per arm, paired with the
+committed `_s` rows on the same θ₀; cost in % of the objective range).
+
+| ODE arm | s = 0.5 | s = 0.75 | s = 1 |
+|---|---|---|---|
+| plain: truth, cost | 0.53, 2.17% | 0.82, 3.52% | 0.96, 4.79% |
+| + bias margin | 0.83, 3.80% | 0.94, 5.14% | 1.00, 6.54% |
+
+- At equal truth feasibility (interpolated along s), plain FO-CP reaches 0.9 at 4.25%
+  and 0.95 at 4.70%; with the margin, 4.65% and 5.37%. The margin moves FO-CP along a
+  worse frontier: a larger radius buys the same truth feasibility more cheaply.
+- The net arm (no bias) says the same: the margin is +1.3 to 1.6 points at every s.
+- **Reading.** On this instance the network's bias at the decision is small next to
+  the noise term, and a constant margin estimated from held-out residuals cannot aim at
+  it (it is mostly estimation error, 0.77 vs 0.93 flow units on the two arms). The hull
+  costs as much without a targeted gain. **Proposed (for JS): no bias fix in the
+  paper; bias stays a stated limitation (outline Section 3, "Remark: the true
+  function"), with these numbers as the evidence that the obvious fixes do not pay.**
+
+**The certified level (jobs 31409810 to 13; pricing2 pilot 31369857).** For each stored
+decision, r̂(x) = min over outputs of the slack over ‖σ s(x)‖, and the level
+P(W > r̂) over the redraw's stored radius draws. Violation implies W > r̂(x*) to first
+order however x* was chosen, so it should hold up under selection.
+
+| at FO-CP, s = 1 | naive estimate | certified level | observed clean viol. |
+|---|---|---|---|
+| reactor ODE / net | 0.002 / 0.002 | 0.36 / 0.35 | 0.01 / 0.02 |
+| WFP | 0.000 | 0.047 | 0.01 |
+| grid | 0.000 | 0.25 | 0.00 |
+| pricing2 (pilot, 20) | 0.000 | 0.53 | 0.00 |
+
+- **Calibration over every stored decision** (nominal, margins, conformal, C-MICL, the
+  wrapper, FO-CP at every radius): on every instance the observed clean-label violation
+  stays at or below the certified level in every bin (e.g. reactor ODE, levels 0.2 to
+  0.6: observed 0.00 to 0.012; WFP 0.2 to 0.4: 0.06). The naive check is below the
+  observed rate in every bin above 0.01 on the reactor and WFP (e.g. WFP, estimates
+  0.01 to 0.05: observed 0.36), and calibrated only on the near-linear grid and
+  pricing2.
+- **But the level is loose:** at FO-CP's own decisions it is 0.05 to 0.53 against
+  observed 0.00 to 0.02, and above FO-CP's ε = 0.1 on three of four instances. This
+  is the gap-aware entry's finding from the other side: FO-CP's cuts leave less
+  first-order slack than R‖σ s(x*)‖, so r̂(x*) < R, yet the decisions are safe because
+  R itself is a sup over the domain.
+- **Proposed (for JS):** report the certified level as the a posteriori statement (valid
+  under selection, conservative), and not the fresh-retrain estimate, which is a
+  diagnostic only and fails exactly where networks are curved. One sentence in the
+  paper on why: selection. The outline's "[to build]" becomes this.
+
 ## 2026-12-02 (night): Bias margin and hull each buy the last few points of truth feasibility; the naive check at x* is fooled by selection; pricing2 is cheap
 
 **Model bias on the reactor (job 31367421, 100 redraws per arm).** FO-CP at plain R,
