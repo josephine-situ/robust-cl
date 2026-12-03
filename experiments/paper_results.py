@@ -217,7 +217,37 @@ def load_multi(inst):
 
 def load_all():
     rows = load_reactor("ode") + load_reactor("net") + load_wfp() + load_multi("grid") + load_multi("pricing2")
-    return pd.DataFrame(rows)
+    return add_bootcal(pd.DataFrame(rows))
+
+
+BOOTCAL_EPS = (0.1, 0.05)
+
+
+def add_bootcal(df):
+    """Simulation-calibrated margin (probe_bootcal.py): per redraw, the margin m_hat
+    chosen by the parametric bootstrap for target 1 - eps, and its decision = the
+    redraw's existing margin row at m_hat (method margin_cal, p = 1 - eps). If no
+    margin on the grid reaches the target in simulation, the largest one is used
+    (counted in 'cal_fallback')."""
+    add = []
+    for p in sorted(glob.glob(f"{D}/bootcal_*_r*.json")):
+        b = J(p)
+        if not b.get("done"):
+            continue
+        inst, k = b["inst"], b["redraw"]
+        mg = df[(df.inst == inst) & (df.k == k) & (df.method == "margin")]
+        for eps in BOOTCAL_EPS:
+            mh = b["m_hat"].get(str(eps))
+            fb = mh is None
+            if fb:
+                mh = max(b["margins"])
+            r = mg[np.isclose(mg.p, mh)]
+            if r.empty:
+                continue
+            row = r.iloc[0].to_dict()
+            row.update(method="margin_cal", p=1 - eps, m_hat=mh, cal_fallback=fb)
+            add.append(row)
+    return pd.concat([df, pd.DataFrame(add)], ignore_index=True) if add else df
 
 
 # --------------------------------------------------------------------------
@@ -302,6 +332,7 @@ PRESCRIBED = [("nominal", 0.0, "Nominal"),
               ("focp", 1.0, "FO-CP, radius (c), known $\\sigma$"),
               ("focp_sh", 1.0, "FO-CP, radius (c), estimated $\\sigma$"),
               ("conformal1", 0.1, "Split conformal, $\\alpha = 0.1$"),
+              ("margin_cal", 0.9, "Margin, simulation-calibrated, 90\\% target"),
               ("cmicl2", 0.1, "C-MICL, $\\alpha = 0.1$"),
               ("cmicl2s", 0.1, "C-MICL, standardized width, $\\alpha = 0.1$"),
               ("wrapper", 0.0, "Wrapper, $P = 20$, $a = 0$ (no rule)"),
