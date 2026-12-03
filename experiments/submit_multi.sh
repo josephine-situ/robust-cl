@@ -18,6 +18,9 @@
 #   INST=grid STAGE=fit sbatch --array=0-99 -J grid-fit experiments/submit_multi.sh
 #   INST=grid STAGE=run sbatch --array=0-99 -J grid-run --dependency=aftercorr:<fit> experiments/submit_multi.sh
 #   (TL = the wrapper's Gurobi limit in seconds, default 3600; EXTRA = more probe flags)
+#   R3 (2026-12-03), recipe step 1 (estimated sigma), then FO-CP at s = 1 with it:
+#   INST=grid STAGE=sigmahat sbatch --array=0-99 -J grid-sh experiments/submit_multi.sh
+#   INST=grid STAGE=run EXTRA="--sigma-hat --skip-baselines --scales 1 --gap-scales" sbatch --array=0-99 ...
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
 mkdir -p logs
@@ -35,6 +38,15 @@ ARCHS=(5 10x5 16x16 20x10 32x32)
 case "${STAGE:?set STAGE=screen|cv|fit|run}" in
   screen) python experiments/probe_multi.py --inst "${INST:?}" --stage screen --arch "${ARCHS[$T]}" ;;
   cv)     python experiments/probe_multi.py --inst "${INST:?}" --stage cv --arch "${ARCHS[$T]}" ;;
-  fit)    python experiments/probe_multi.py --inst "${INST:?}" --stage fit --redraw "$T" ${EXTRA:-} ;;
-  run)    python experiments/probe_multi.py --inst "${INST:?}" --stage run --redraw "$T" --time-limit "${TL:-3600}" ${EXTRA:-} ;;
+  fit|run|sigmahat)
+    # PER redraws per task (default 1: task T = redraw T), to stay under preemptable's
+    # 256-job submit cap; stages that share a run file must use the same PER (aftercorr).
+    PER="${PER:-1}"
+    for K in $(seq $(( PER * T )) $(( PER * T + PER - 1 ))); do
+      case "$STAGE" in
+        fit)      python experiments/probe_multi.py --inst "${INST:?}" --stage fit --redraw "$K" ${EXTRA:-} ;;
+        run)      python experiments/probe_multi.py --inst "${INST:?}" --stage run --redraw "$K" --time-limit "${TL:-3600}" ${EXTRA:-} ;;
+        sigmahat) python experiments/probe_multi.py --inst "${INST:?}" --stage sigmahat --redraw "$K" ${EXTRA:-} ;;
+      esac
+    done ;;
 esac

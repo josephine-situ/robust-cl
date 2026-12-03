@@ -67,7 +67,7 @@ from probe_newinst import INSTANCES  # noqa: E402
 
 OUT_DIR = os.path.join("results", "paper_a", "prelim")
 ALPHAS = [0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
-MARGINS = [0.25, 0.5, 1.0, 1.5, 2.0, 3.0]          # x each output's noise sd at its limit
+MARGINS = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0]    # x each output's noise sd at its limit
 SCALES = [0.5, 0.75, 1.0]                          # FO-CP: s x radius (c)
 WRAP_ALPHAS = [0.0, 0.05, 0.1, 0.2, 0.3]
 WRAP_P, WRAP_P_MAX = 20, 50
@@ -372,6 +372,101 @@ def stage_fit(args):
           + ", ".join(f"{o} {v:.2f}" for o, v in meta["R_gap_by_output"].items()) + ")", flush=True)
 
 
+def stage_sigmahat(args):
+    """R3 (paper_plan.md, "Finalization"; 2026-12-03): recipe step 1, sigma
+    estimated from the data, as on the reactor and WFP (probe_focp.sigma_hat_for).
+    Per redraw and output: 5-fold out-of-fold residuals of the SAME network class
+    (architecture, alpha; fold f a cold fit, seed k + 100 f), stored once.
+      grid      homoscedastic: sigma_hat = the OOF RMSE
+      pricing2  Poisson counts: sigma_hat_i = phi_hat sqrt(max(h0(x_i), 1)), phi_hat^2
+                = mean(oof^2 / max(h_oof, 1)), the out-of-fold Pearson dispersion
+                (quasi-Poisson; phi = 1 under the true model)
+    Cross-check, not used: the in-sample df-corrected estimate on theta0,
+    ||y - h0||^2 / (n - tr S) (Pearson-weighted on pricing2), S = dh0(X)/dy.
+    Then radius (c) with sigma_hat in place of the known sigma, on the SAME draws
+    as R (seeds (seed, k, 11, i, j)), so R_sh pairs with R draw by draw. Stored in
+    multi_<inst>_k<k>_sigmahat.json; nothing else is touched."""
+    import torch
+    from sklearn.model_selection import KFold
+    torch.set_num_threads(args.threads)
+    S = Multi(args.inst)
+    k = args.redraw
+    P = _paths(args.inst, k)
+    out_path = P["fit_json"].replace("_fit.json", "_sigmahat.json")
+    rec = json.load(open(out_path)) if os.path.exists(out_path) else {"inst": args.inst, "redraw": k}
+    meta, ch, X, ys, clean, models, th0, thc, obj_fit = _load(S, k)
+    pois = args.inst.startswith("pricing")
+    n = len(X)
+    if "sigma_hat" not in rec:
+        rec.update(sigma_hat={}, sigma_df={}, ratio_hat={}, ratio_df={}, ratio_realized={})
+        for o in S.outputs:
+            y = ys[o]
+            oof, hoof = np.empty(n), np.empty(n)
+            for f, (tr, te) in enumerate(KFold(5, shuffle=True, random_state=k).split(X)):
+                mf = S.model(X[tr], y[tr], *ch[o])
+                th, _ = mf.cold_fit(y[tr], seed=k + 100 * f)
+                hoof[te] = mf.predict(X[te], th)
+                oof[te] = y[te] - hoof[te]
+            h0 = models[o].predict(X, th0[o])
+            trS = float(np.trace(Sensitivity(models[o], th0[o], y).dh_dy(X, None)))
+            if pois:
+                phi = float(np.sqrt(np.mean(oof ** 2 / np.maximum(hoof, 1.0))))
+                phi_df = float(np.sqrt(np.sum((y - h0) ** 2 / np.maximum(h0, 1.0)) / (n - trS)))
+                true_sig = S.sigma(o, clean)
+                real = float(np.sqrt(np.mean((y - clean[o]) ** 2 / true_sig ** 2)))
+                rec["sigma_hat"][o] = {"phi": phi, "base": "sqrt(max(h0, 1))"}
+                rec["sigma_df"][o] = {"phi": phi_df, "trS": trS}
+                rec["ratio_hat"][o], rec["ratio_df"][o], rec["ratio_realized"][o] = phi, phi_df, real
+            else:
+                sh = float(np.sqrt(np.mean(oof ** 2)))
+                sdf = float(np.sqrt(np.sum((y - h0) ** 2) / (n - trS)))
+                rec["sigma_hat"][o] = {"sigma": sh}
+                rec["sigma_df"][o] = {"sigma": sdf, "trS": trS}
+                rec["ratio_hat"][o], rec["ratio_df"][o] = sh / S.inst.SD, sdf / S.inst.SD
+                rec["ratio_realized"][o] = float(np.std(y - clean[o]) / S.inst.SD)
+        rec["job"] = os.environ.get("SLURM_JOB_ID", "local")
+        _save(os.path.basename(out_path), rec)
+        print(f"sigmahat {args.inst} k{k}: sigma_hat / true " + ", ".join(
+            f"{o} {rec['ratio_hat'][o]:.3f} (df {rec['ratio_df'][o]:.3f}, realized {rec['ratio_realized'][o]:.3f})"
+            for o in S.outputs), flush=True)
+    if "R_sh" not in rec:
+        sig = sigma_hat_vectors(S, rec, models, th0, X)
+        Xs = S.domain_sample(args.n_sample, args.seed)
+        snorm, h0 = {}, {}
+        for o in S.outputs:
+            sens = Sensitivity(models[o], th0[o], ys[o])
+            snorm[o] = np.concatenate([np.linalg.norm(sig[o][:, None] * sens.dh_dy(Xs[i:i + 2000], None), axis=0)
+                                       for i in range(0, len(Xs), 2000)])
+            h0[o] = models[o].predict(Xs, th0[o])
+        t1 = time.time()
+        jobs = [(o, i) for i in range(args.n_draws) for o in S.outputs]
+        argl = [(models[o], ys[o], th0[o], Xs, h0[o], snorm[o], sig[o], S.sense[o], S.box,
+                 (args.seed, k, 11, i, j), None)
+                for o, i in jobs for j in [S.outputs.index(o)]]
+        out = (list(_pool(WORKERS).map(_w_draw, *zip(*argl))) if WORKERS > 1 else [_w_draw(*a) for a in argl])
+        W = {o: np.array([w for (oo, _), w in zip(jobs, out) if oo == o]) for o in S.outputs}
+        N = args.n_draws
+        kk = min(int(np.ceil((N + 1) * (1 - args.eps))), N)
+        Wj = np.max([W[o] for o in S.outputs], axis=0)
+        np.savez(P["W"].replace("_W.npz", "_Wsh.npz"), **W)
+        rec.update(R_sh=float(np.sort(Wj)[kk - 1]), R_sh_by_output={o: float(np.sort(W[o])[kk - 1]) for o in S.outputs},
+                   R_known=meta["R"], n_draws=N, eps=args.eps, radius_s=time.time() - t1)
+        _save(os.path.basename(out_path), rec)
+    print(f"sigmahat {args.inst} k{k}: R with sigma_hat {rec['R_sh']:.2f} (known sigma {rec['R_known']:.2f})", flush=True)
+
+
+def sigma_hat_vectors(S, rec, models, th0, X):
+    """Per-row sigma_hat from a stage_sigmahat record (the method's sigma under R3)."""
+    sig = {}
+    for o in S.outputs:
+        e = rec["sigma_hat"][o]
+        if "phi" in e:
+            sig[o] = e["phi"] * np.sqrt(np.maximum(models[o].predict(X, th0[o]), 1.0))
+        else:
+            sig[o] = np.full(len(X), e["sigma"])
+    return sig
+
+
 def _load(S, k):
     P = _paths(S.name, k)
     if not os.path.exists(P["fit_json"]) or "R" not in json.load(open(P["fit_json"])):
@@ -407,6 +502,13 @@ def stage_run(args):
     sig = {o: S.sigma(o, clean) for o in S.outputs}
     tau = {o: 0.05 * S.sd[o] for o in S.outputs}
     n = len(X)
+    if args.sigma_hat:
+        # R3: FO-CP with the estimated sigma (stage sigmahat): the ellipsoid, radius (c)
+        # and tau all use sigma_hat; rows <kind>_sh; judged exactly as the others.
+        sh = json.load(open(P["fit_json"].replace("_fit.json", "_sigmahat.json")))
+        sig = sigma_hat_vectors(S, sh, models, th0, X)
+        tau = {o: 0.05 * S.sd[o] * sh["ratio_hat"][o] for o in S.outputs}
+        meta = dict(meta, R=sh["R_sh"])
 
     def save():
         _save(os.path.basename(path), rec)
@@ -466,6 +568,8 @@ def stage_run(args):
                 best, bv = xx, model_obj(xx)
         return best
 
+    if args.sigma_hat and not args.skip_baselines:
+        raise SystemExit("--sigma-hat runs FO-CP only: pass --skip-baselines (and --gap-scales with no values)")
     if ("nominal", 0.0) not in done:
         add("nominal", 0.0, net_master(limit=args.mip_limit))
     for mg in MARGINS:
@@ -782,7 +886,8 @@ def stage_run(args):
             focp_io(sc, "focp_io_gap", "cmargin_gap")
     # Plain radius under the budget (2026-12-02: plain radius (c) is FO-CP's prescribed
     # radius): rows focp<s><b..> and focp<s><b..>c; without --budget/--mip-start, the old rows focp.
-    pk = "focp" + ("s" if args.mip_start else "") + (f"b{args.inter_limit:g}" if args.budget else "")
+    pk = ("focp" + ("s" if args.mip_start else "") + (f"b{args.inter_limit:g}" if args.budget else "")
+          + ("_sh" if args.sigma_hat else ""))
     for sc in args.scales:
         if (pk, sc) not in done:
             if pk == "focp":
@@ -1125,7 +1230,8 @@ def stage_summary(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--inst", choices=["grid", "pricing", "pricing2"], required=True)
-    ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary", "firstorder", "lincheck"], required=True)
+    ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary", "firstorder", "lincheck", "sigmahat"],
+                    required=True)
     ap.add_argument("--first", type=int, default=0, help="firstorder: first redraw")
     ap.add_argument("--n", type=int, default=100, help="firstorder: number of redraws")
     ap.add_argument("--arch", default="16x16")
@@ -1156,6 +1262,8 @@ if __name__ == "__main__":
     ap.add_argument("--cmargin-gap-scales", type=float, nargs="*", default=[],
                     help="run: certified margins at s x R_gap (rows cmargin_gap)")
     ap.add_argument("--skip-baselines", action="store_true")
+    ap.add_argument("--sigma-hat", action="store_true",
+                    help="run: FO-CP with the estimated sigma of stage sigmahat (R3; rows <kind>_sh)")
     ap.add_argument("--attack-starts", type=int, default=5)
     ap.add_argument("--attack-steps", type=int, default=20)
     ap.add_argument("--threads", type=int, default=1)
@@ -1167,4 +1275,5 @@ if __name__ == "__main__":
     args = ap.parse_args()
     RULE = args.rule
     {"screen": stage_screen, "cv": stage_cv, "fit": stage_fit, "run": stage_run,
-     "summary": stage_summary, "firstorder": stage_firstorder, "lincheck": stage_lincheck}[args.stage](args)
+     "summary": stage_summary, "firstorder": stage_firstorder, "lincheck": stage_lincheck,
+     "sigmahat": stage_sigmahat}[args.stage](args)

@@ -1644,30 +1644,45 @@ def stage_f2_wrap(args):
     obj_range = float(np.abs(cost) @ (ub - lb))
     model = MLPModel(X, lb, ub, ybar, alpha=alpha)
     theta0, th_clean, th_cold = fits_for(model, arm, k, ybar, ystar)
+    # --wrap-p P > 20 (R2, 2026-12-03: one wrapper protocol on every instance, P = 50
+    # at a = 0 as on WFP, the grid and pricing2): networks 20 .. P-1 are fitted here
+    # exactly as f2_base fits the first 20 (bootstrap rng [seed, k, 3, p], cold fit
+    # seed 1000 k + p) and stored in f2wrap_<arm>_r<k>_a1_P<P>_fits.npz; a = 0 only.
+    Pn = max(WRAP_P, args.wrap_p)
     boot = [np.random.default_rng([args.seed, k, 3, p]).choice(n, int(round(WRAP_FRAC * n)), replace=True)
-            for p in range(WRAP_P)]
+            for p in range(Pn)]
     bms = [MLPModel(X[ix], lb, ub, ybar[ix], alpha=alpha) for ix in boot]
     th_b = list(np.load(os.path.join(OUT_DIR, f"f2base_{arm}_r{k}_a{alpha:g}_fits.npz"))["th_b"])
+    if Pn > WRAP_P:
+        fx = os.path.join(OUT_DIR, f"f2wrap_{arm}_r{k}_a{alpha:g}_P{Pn}_fits.npz")
+        if os.path.exists(fx):
+            th_b += list(np.load(fx)["th_b"])
+        else:
+            t0 = time.time()
+            extra_b = [bms[p].cold_fit(ybar[boot[p]], seed=1000 * k + p)[0] for p in range(WRAP_P, Pn)]
+            np.savez(fx, th_b=np.array(extra_b))
+            th_b += extra_b
+            print(f"f2wrap {arm} r{k}: {Pn - WRAP_P} more bootstrap fits {(time.time() - t0) / 60:.1f} min", flush=True)
     tl = float(args.time_limit)
-    tag = f"f2wrap_{arm}_r{k}_a{alpha:g}_tl{tl:g}"
+    tag = f"f2wrap_{arm}_r{k}_a{alpha:g}_tl{tl:g}" + (f"_P{Pn}" if Pn > WRAP_P else "")
     path = os.path.join(OUT_DIR, tag + ".json")
     res = json.load(open(path)) if os.path.exists(path) else {"rows": []}
     res.update(arm=arm, redraw=k, alpha=alpha, obj_range=obj_range, sigma=sigma, time_limit=tl,
-               P=WRAP_P, boot_frac=WRAP_FRAC)
+               P=Pn, boot_frac=WRAP_FRAC, grb_threads=int(os.environ.get("GRB_THREADS", "0") or 0))
     done = {r["param"] for r in res["rows"]}
-    for a in WRAP_ALPHAS:
+    for a in (WRAP_ALPHAS if Pn == WRAP_P else [0.0]):
         if a in done:
             continue
-        need = int(np.ceil((1 - a) * WRAP_P - 1e-9))
+        need = int(np.ceil((1 - a) * Pn - 1e-9))
         m, u, x = _master(inst, lb, ub)
         m.Params.TimeLimit = tl
-        zv = m.addVars(WRAP_P, vtype=GRB.BINARY)
+        zv = m.addVars(Pn, vtype=GRB.BINARY)
         for p, (bm, th) in enumerate(zip(bms, th_b)):
-            if need == WRAP_P:
+            if need == Pn:
                 m.addConstr(bm.gurobi_out(m, u, th) >= PRODUCT_FLOOR)
             else:
                 m.addConstr((zv[p] == 1) >> (bm.gurobi_out(m, u, th) >= PRODUCT_FLOOR))
-        if need < WRAP_P:
+        if need < Pn:
             m.addConstr(zv.sum() >= need)
         m.setObjective(gp.quicksum(float(cost[i]) * x[i] for i in range(len(lb))), GRB.MINIMIZE)
         uvars = [u[i] for i in range(len(lb))]
@@ -1678,7 +1693,7 @@ def stage_f2_wrap(args):
         for ent, us in zip(log, cb.sols):      # judge every incumbent: [t, obj, bound, clean, truth]
             xi = lb + 0.5 * (ub - lb) * (np.clip(np.array(us), -1, 1) + 1.0)
             ent += [float(model.predict(xi[None], th_clean)[0]), float(truth(xi))]
-        row = {"kind": "wrapper", "param": a, "need": need, "status": int(m.Status),
+        row = {"kind": "wrapper", "param": a, "need": need, "P": Pn, "status": int(m.Status),
                "time_s": t_solve, "obj": float("nan"), "incumbents": log,
                "bound": float(m.ObjBound) if m.SolCount > 0 else None,
                "mip_gap": float(m.MIPGap) if m.SolCount > 0 else None}
@@ -2024,6 +2039,7 @@ if __name__ == "__main__":
                     help="f2: radius = this x radius (c); tags the output _s<scale>")
     ap.add_argument("--variants", default="one,multi", help="f2: separations to run")
     ap.add_argument("--time-limit", type=float, default=3600.0, help="f2_wrap: Gurobi limit, seconds")
+    ap.add_argument("--wrap-p", type=int, default=20, help="f2_wrap: bootstrap networks (50: a = 0 only, R2)")
     ap.add_argument("--suffix", default="", help="f2: appended to the output tag (e.g. _fast)")
     ap.add_argument("--radius", choices=["plain", "gap"], default="plain",
                     help="f2: radius (c) or the gap-aware R_gap (radius_gap stage; tags _gap)")

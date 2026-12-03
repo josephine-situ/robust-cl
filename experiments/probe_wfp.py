@@ -439,6 +439,7 @@ def stage_focp(args):
     vsfx = "_sh" if sh else (f"_s{rs:g}" if rs is not None else "")
     if gap:
         vsfx = "_gap" + vsfx
+    vsfx += getattr(args, "suffix", "")       # R4 (2026-12-03): budget reruns write beside the originals
     st = Recorder(f"wfp_focp_r{k}{sfx}_a{alpha:g}" + vsfx,
                   dict(redraw=k, alpha=alpha, hidden=list(hidden), sigma=SIGMA, sigma_method=sig_m,
                        T=T_PAL, n_rows=n, design="ovalle"))
@@ -898,6 +899,7 @@ if __name__ == "__main__":
     ap.add_argument("--max-iter", type=int, default=20)
     ap.add_argument("--radius", choices=["plain", "gap"], default="plain",
                     help="focp: the gap-aware radius R_gap (tags _gap; FO-CP and the nominal only, stored theta0)")
+    ap.add_argument("--suffix", default="", help="focp: appended to the output tag (R4 budget reruns: _b)")
     ap.add_argument("--budget", type=float, default=0.0,
                     help="focp: wall-clock budget per decision, seconds (0: --max-iter rounds of TIME_LIMIT masters)")
     ap.add_argument("--time-limit", type=float, default=3600.0, help="wrapper: Gurobi limit, seconds")
