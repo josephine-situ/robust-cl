@@ -499,6 +499,17 @@ def stage_run(args):
     path = P["run"]
     rec = json.load(open(path)) if os.path.exists(path) else {"inst": args.inst, "redraw": k, "rows": []}
     rec.update(limits=S.limit, sense=S.sense, sd=S.sd, R=meta["R"], R_gap=meta.get("R_gap"))
+    if args.redo_limit_hit:
+        # (2026-12-03) the grid's C-MICL solves ran at the 300-s default, before the
+        # 1-hour, 6-core budget; rerun the ones that hit it, at --mip-limit. Rows already
+        # rerun at this limit carry mip_limit and are kept, so a requeued task does not
+        # redo them. The replaced rows are kept under "superseded".
+        kinds = set(args.redo_limit_hit.split(","))
+        old = [r_ for r_ in rec["rows"] if r_["kind"] in kinds and r_.get("status") == GRB.TIME_LIMIT
+               and r_.get("mip_limit") != args.mip_limit]
+        if old:
+            rec.setdefault("superseded", []).extend(old)
+            rec["rows"] = [r_ for r_ in rec["rows"] if not any(r_ is o_ for o_ in old)]
     sig = {o: S.sigma(o, clean) for o in S.outputs}
     tau = {o: 0.05 * S.sd[o] for o in S.outputs}
     n = len(X)
@@ -936,7 +947,7 @@ def stage_run(args):
                         ue = um[o].gurobi_out(m, u, th_u[o])
                         m.addConstr(S.sense[o] * he - q[o] * ue >= S.sense[o] * S.limit[o])
                         m.addConstr(ue >= 0.0)
-                add(kind, a, S.solve(m, x), q=q)
+                add(kind, a, S.solve(m, x), q=q, mip_limit=args.mip_limit)
 
         # the wrapper: P bootstrap networks per output, at least ceil((1 - a) P) satisfied
         zw = np.load(P["wrap"])
@@ -1010,7 +1021,7 @@ def stage_run(args):
                     ue = um[o].gurobi_out(m, u, th_u[o])
                     m.addConstr(S.sense[o] * he - q[o] * sc_u[o] * ue >= S.sense[o] * S.limit[o])
                     m.addConstr(ue >= 0.0)
-                add(kind, a, S.solve(m, x), q=q, u_scale=sc_u)
+                add(kind, a, S.solve(m, x), q=q, u_scale=sc_u, mip_limit=args.mip_limit)
     rec["done"] = True
     save()
     rows = {(r_["kind"], r_["param"]): r_ for r_ in rec["rows"]}
@@ -1321,6 +1332,9 @@ if __name__ == "__main__":
     ap.add_argument("--mip-limit", type=float, default=TIME_LIMIT,
                     help="run: Gurobi limit for the single-MIP methods (nominal, margins, conformal, C-MICL); "
                          "3600 under the 1-hour budget per decision")
+    ap.add_argument("--redo-limit-hit", default="",
+                    help="run: comma-separated row kinds (e.g. cmicl2,cmicl1,cmicl2s,cmicl1s) whose solves hit "
+                         "the time limit at a different --mip-limit; rerun them at --mip-limit")
     ap.add_argument("--rule", choices=["argmin", "1se"], default="argmin", help="model choice rule")
     args = ap.parse_args()
     RULE = args.rule
