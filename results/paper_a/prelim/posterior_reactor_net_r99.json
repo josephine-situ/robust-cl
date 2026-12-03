@@ -1,0 +1,232 @@
+{
+ "inst": "reactor",
+ "arm": "net",
+ "redraw": 99,
+ "n_draws": 200,
+ "seed_tag": 31,
+ "rows": [
+  {
+   "kind": "nominal",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 0.5,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "focp_gap",
+   "param": 0.5,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 0.75,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "focp_gap",
+   "param": 0.75,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "nominal_bias",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "focp_bias",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "nominal_bias_hull",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 8.026685881176236,
+   "v": 0.13,
+   "v_ub": 0.1757713672319389,
+   "v_retrain": 0.045,
+   "per": {
+    "F": {
+     "v": 0.13,
+     "slack": 0.7571071085068866,
+     "sd_d": 0.5303439025986705
+    }
+   }
+  },
+  {
+   "kind": "focp_bias_hull",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 8.250944082269553,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 2.365617036049123,
+     "sd_d": 0.519164075797342
+    }
+   }
+  },
+  {
+   "kind": "focp_gap",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.141180829592791,
+     "sd_d": 0.9259316404446691
+    }
+   }
+  },
+  {
+   "kind": "nominal_hull",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": false,
+   "cost": 8.024575928193682,
+   "v": 0.54,
+   "v_ub": 0.5997265453653677,
+   "v_retrain": 0.46,
+   "per": {
+    "F": {
+     "v": 0.54,
+     "slack": 0.0,
+     "sd_d": 0.5273815573430088
+    }
+   }
+  },
+  {
+   "kind": "focp_hull",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 8.115109709732064,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 1.5125387923422622,
+     "sd_d": 0.5211048866123066
+    }
+   }
+  }
+ ],
+ "time_s": 38.80699443817139,
+ "job": "31369838"
+}

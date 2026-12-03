@@ -135,6 +135,29 @@ def load_multi(name, k, seed=0):
     return outs, dec
 
 
+def stored_W(inst, arm, k):
+    """The redraw's radius-(c) draws W_i (joint over the outputs) on the stored theta0,
+    or None: reactor radius_c_<arm>_r<k>_a1_gap.json (recomputed on the stored theta0),
+    WFP the base run's radius, the multi-constraint instances multi_<inst>_k<k>_W.npz."""
+    if inst == "reactor":
+        for f in (f"radius_c_{arm}_r{k}_a1_gap.json", f"radius_c_{arm}_r{k}_a1.json"):
+            p = os.path.join(OUT_DIR, f)
+            if os.path.exists(p):
+                return np.array(json.load(open(p))["W"]), f
+        return None, None
+    if inst == "wfp":
+        from probe_focp import arch_tag, chosen_net
+        hidden, alpha, _ = chosen_net("wfp_net")
+        f = f"wfp_focp_r{k}_{arch_tag(hidden)}_a{alpha:g}.json"
+        return np.array(json.load(open(os.path.join(OUT_DIR, f)))["runs"][str(k)]["radius"]["W"]), f
+    from probe_multi import _paths
+    p = _paths(inst, k)["W"]
+    if not os.path.exists(p):
+        return None, None
+    z = np.load(p)
+    return np.max([z[o] for o in z.files], axis=0), os.path.basename(p)
+
+
 # --------------------------------------------------------------------------
 def _retrain(model, y, sig, box, th0, seed):
     e = sig * np.random.default_rng(list(seed)).standard_normal(len(y))
@@ -186,15 +209,25 @@ def stage_check(args):
         viol_r |= vr
         viol_t |= vt
         per[o] = (vr.mean(0), sense * (h0[o] - lim), D[o].std(0))
+    # Certified level (outline Section 3): rhat(x) = min_o sense (h0 - b) / ||sigma s_o(x)||,
+    # level = P_W(W > rhat) over the stored radius draws. Violation implies W > rhat(x*)
+    # (first order), however x* was chosen, so unlike v it is not fooled by selection.
+    from probe_focp import Sensitivity
+    W, wsrc = stored_W(args.inst, args.arm, args.redraw)
+    rhat = np.full(len(dec), np.inf)
+    for o, (model, th0, y, sig, box, sense, lim) in outs.items():
+        sn = np.linalg.norm(sig[:, None] * Sensitivity(model, th0, y).dh_dy(Xd, None), axis=0)
+        rhat = np.minimum(rhat, sense * (h0[o] - lim) / sn)
     rows = []
     for i, d in enumerate(dec):
         v = float(viol_r[:, i].mean())
         rows.append(dict({k_: d[k_] for k_ in ("kind", "param", "clean_ok", "truth_ok", "cost")},
                          v=v, v_ub=_cp_upper(v, N), v_retrain=float(viol_t[:, i].mean()),
+                         rhat=float(rhat[i]), level=(float(np.mean(W > rhat[i])) if W is not None else None),
                          per={o: {"v": float(p[0][i]), "slack": float(p[1][i]), "sd_d": float(p[2][i])}
                               for o, p in per.items()}))
     out = {"inst": args.inst, "arm": args.arm if args.inst == "reactor" else None, "redraw": args.redraw,
-           "n_draws": N, "seed_tag": 31, "rows": rows, "time_s": time.time() - t0,
+           "n_draws": N, "seed_tag": 31, "W_source": wsrc, "rows": rows, "time_s": time.time() - t0,
            "job": os.environ.get("SLURM_JOB_ID", "local")}
     with open(os.path.join(OUT_DIR, tag + ".json"), "w") as fh:
         json.dump(out, fh, indent=1)
@@ -215,15 +248,25 @@ def stage_summary(args):
     df["kind"] = df.kind.str.replace("wrapper_P50", "wrapper50")
     print(f"{args.inst}{' ' + args.arm if args.inst == 'reactor' else ''}: {df.k.nunique()} redraws; "
           f"estimated violation rate v at x (mean over redraws) against the observed violation rate")
-    print("method param | runs | mean v | mean v_retrain | share v_ub <= 0.1 | observed clean viol. | observed truth viol.")
+    if "level" not in df:
+        df["level"] = np.nan
+    df["level"] = df.level.astype(float)
+    print("method param | runs | mean v | mean v_retrain | share v_ub <= 0.1 | mean certified level | "
+          "observed clean viol. | observed truth viol.")
     for (m, p), g in df.groupby(["kind", "param"]):
         print(f"{m:16s} {p:6g} | {len(g):3d} | {g.v.mean():.3f} | {g.v_retrain.mean():.3f} | "
-              f"{(g.v_ub <= 0.1).mean():.2f} | {1 - g.clean_ok.mean():.3f} | {1 - g.truth_ok.mean():.3f}")
+              f"{(g.v_ub <= 0.1).mean():.2f} | {g.level.mean():.3f} | {1 - g.clean_ok.mean():.3f} | {1 - g.truth_ok.mean():.3f}")
     # calibration over every decision: bins of v against the observed clean violation
     df["bin"] = pd.cut(df.v, [-0.01, 0.01, 0.05, 0.1, 0.2, 0.4, 0.6, 1.0])
     print("calibration (all decisions): v bin | n | mean v | observed clean viol. | observed truth viol.")
     for b, g in df.groupby("bin", observed=True):
         print(f"  {str(b):14s} | {len(g):4d} | {g.v.mean():.3f} | {1 - g.clean_ok.mean():.3f} | {1 - g.truth_ok.mean():.3f}")
+    if df.level.notna().any():
+        df["lbin"] = pd.cut(df.level, [-0.01, 0.01, 0.05, 0.1, 0.2, 0.4, 0.6, 1.0])
+        print("calibration of the certified level: level bin | n | mean level | observed clean viol. | observed truth viol.")
+        for b, g in df.groupby("lbin", observed=True):
+            print(f"  {str(b):14s} | {len(g):4d} | {g.level.mean():.3f} | {1 - g.clean_ok.mean():.3f} | "
+                  f"{1 - g.truth_ok.mean():.3f}")
 
 
 if __name__ == "__main__":

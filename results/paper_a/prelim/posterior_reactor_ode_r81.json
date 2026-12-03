@@ -1,0 +1,232 @@
+{
+ "inst": "reactor",
+ "arm": "ode",
+ "redraw": 81,
+ "n_draws": 200,
+ "seed_tag": 31,
+ "rows": [
+  {
+   "kind": "nominal",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 0.5,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "focp_gap",
+   "param": 0.5,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 0.75,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "focp_gap",
+   "param": 0.75,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "nominal_bias",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "focp_bias",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "nominal_bias_hull",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 9.301385793932836,
+   "v": 0.095,
+   "v_ub": 0.13627776482107667,
+   "v_retrain": 0.09,
+   "per": {
+    "F": {
+     "v": 0.095,
+     "slack": 0.9359407468046612,
+     "sd_d": 0.698696068277074
+    }
+   }
+  },
+  {
+   "kind": "focp_bias_hull",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 9.949053743990406,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 3.2986905859777806,
+     "sd_d": 0.5705279489883394
+    }
+   }
+  },
+  {
+   "kind": "focp_gap",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 5.7100375415703155,
+     "sd_d": 1.0904439758912996
+    }
+   }
+  },
+  {
+   "kind": "nominal_hull",
+   "param": 0.0,
+   "clean_ok": false,
+   "truth_ok": false,
+   "cost": 9.058755806770995,
+   "v": 0.45,
+   "v_ub": 0.5106302062926822,
+   "v_retrain": 0.55,
+   "per": {
+    "F": {
+     "v": 0.45,
+     "slack": 7.105427357601002e-15,
+     "sd_d": 0.7475972801790934
+    }
+   }
+  },
+  {
+   "kind": "focp_hull",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 9.699257180907502,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 2.470722359799879,
+     "sd_d": 0.6136133522946974
+    }
+   }
+  }
+ ],
+ "time_s": 27.491543531417847,
+ "job": "31389089"
+}

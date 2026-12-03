@@ -1,0 +1,30 @@
+{
+ "inst": "pricing2",
+ "hidden": [
+  16,
+  16
+ ],
+ "ok": true,
+ "n_relu": 32,
+ "max_time": 0.28447866439819336,
+ "median_time": 0.2281486988067627,
+ "status": [
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2
+ ],
+ "problem": "nominal and margins 1, 2 sd, every output's network embedded",
+ "limit_s": 60.0,
+ "draws": [
+  900,
+  901,
+  902
+ ],
+ "wall_s": 6.427241563796997
+}

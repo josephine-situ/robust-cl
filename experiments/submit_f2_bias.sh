@@ -34,10 +34,19 @@ export PYTHONPATH="$PWD"
 export PYTHONWARNINGS=ignore
 export FOCP_WORKERS="${FOCP_WORKERS:-6}" FOCP_LTY="${FOCP_LTY:-closed}"
 
-K="${SLURM_ARRAY_TASK_ID:-0}"
-for ARM in ode net; do
-  for FIX in "--bias-margin" "--trust hull" "--bias-margin --trust hull"; do
-    python experiments/probe_focp.py --stage f2 --arm "$ARM" --redraw "$K" --threads 1 \
-        --r-scale 1 --variants multi --budget 3600 --max-iter 500 $FIX
+# Follow-up (2026-12-02 night): does the bias margin stand in for the oversized radius?
+#   SCALES="0.5 0.75" BIAS_ONLY=1 PER=5 sbatch --array=0-19 experiments/submit_f2_bias.sh
+# (task T: redraws PER*T .. PER*T+PER-1; outputs f2_<arm>_r<k>_a1_s<s>_bias.json)
+T="${SLURM_ARRAY_TASK_ID:-0}"
+PER="${PER:-1}"
+if [ -n "${BIAS_ONLY:-}" ]; then FIXES=("--bias-margin"); else FIXES=("--bias-margin" "--trust hull" "--bias-margin --trust hull"); fi
+for K in $(seq $(( PER * T )) $(( PER * T + PER - 1 ))); do
+  for ARM in ode net; do
+    for S in ${SCALES:-1}; do
+      for FIX in "${FIXES[@]}"; do
+        python experiments/probe_focp.py --stage f2 --arm "$ARM" --redraw "$K" --threads 1 \
+            --r-scale "$S" --variants multi --budget 3600 --max-iter 500 $FIX
+      done
+    done
   done
 done
