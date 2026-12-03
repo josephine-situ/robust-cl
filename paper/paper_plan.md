@@ -49,6 +49,12 @@ point fails the rule, so the a = 0 point at 1.00 is the first that reaches eithe
 the grid's FO-CP becomes 5.2% at both levels (its s = 0.5 point is already at 0.99; the
 s ∈ {0.25, 0.35} fill is R1), with the margin 4.4 / 4.9% and the wrapper 4.0 / 4.9%. The
 other rows are unchanged to the first decimal. `paper/tables/equal.tex` is the reference.
+**R2 done (job 31483848):** the reactor wrapper with P = 50 at a = 0 reaches 0.96 / 0.99
+(ODE arm, truth / clean) and 1.00 / 1.00 (net arm), both at 4.1%, every solve proved
+optimal (median 13 to 17 s). So the ODE arm's 0.95 entry becomes **wrapper 4.0%** against
+FO-CP 4.7%: the oracle-tuned wrapper is now cheaper on both reactor arms at both levels,
+and FO-CP is the cheapest at equal feasibility only on WFP (where the wrapper never reaches
+0.9). The story (target without tuning; competitive, not cheapest) stands.
 
 - **Correction (2026-12-03):** the grid's "6.7% as prescribed" quoted earlier is
   FO-CP at R_gap. At the decided plain radius (c) the grid costs 12.3% (1.00 / 1.00),

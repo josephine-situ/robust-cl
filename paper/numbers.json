@@ -2563,6 +2563,26 @@
   {
    "inst": "reactor_net",
    "method": "wrapper",
+   "p": -1.0,
+   "n": 100,
+   "presc": 1.0,
+   "truth": 1.0,
+   "truth_se": 0.0,
+   "clean": 1.0,
+   "clean_se": 0.0,
+   "cost": 4.094293648976336,
+   "cost_se": 0.36435721076461386,
+   "opt": 1.0,
+   "time_med": 12.804587960243225,
+   "time_max": 150.68747329711914,
+   "limit": 3600,
+   "threads": 6,
+   "conv": NaN,
+   "passes": true
+  },
+  {
+   "inst": "reactor_net",
+   "method": "wrapper",
    "p": 0.0,
    "n": 100,
    "presc": 1.0,
@@ -3643,6 +3663,26 @@
   {
    "inst": "reactor_ode",
    "method": "wrapper",
+   "p": -1.0,
+   "n": 100,
+   "presc": 1.0,
+   "truth": 0.96,
+   "truth_se": 0.019694638556693237,
+   "clean": 0.99,
+   "clean_se": 0.009999999999999998,
+   "cost": 4.086917482202674,
+   "cost_se": 0.333428882150201,
+   "opt": 1.0,
+   "time_med": 16.604978680610657,
+   "time_max": 217.63369250297546,
+   "limit": 3600,
+   "threads": 6,
+   "conv": NaN,
+   "passes": true
+  },
+  {
+   "inst": "reactor_ode",
+   "method": "wrapper",
    "p": 0.0,
    "n": 100,
    "presc": 1.0,
@@ -4716,7 +4756,7 @@
    "ref": "truth",
    "lvl": 0.95,
    "method": "wrapper",
-   "cost": NaN
+   "cost": 3.982126865196979
   },
   {
    "inst": "reactor_ode",

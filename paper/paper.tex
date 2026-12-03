@@ -637,14 +637,16 @@ C-MICL on the grid and pricing: the cheaper of the published and standardized wi
 Figure~\ref{fig:frontiers} and Table~\ref{tab:equal} compare the methods at equal
 feasibility against the truth. FO-CP's curve lies below the constant margin's on the
 reactor and the diet problem; at 0.95 against the reactor's ODE it costs 4.7\%, where
-the margin needs 7.7\% and the wrapper never gets there. C-MICL reaches 0.9 only on the
-pricing instance. The wrapper with its setting read off the truth is cheaper than FO-CP
-on the reactor's network arm (3.0\% against 4.4\% at 0.95) and on the pricing instance
-(3.2\% against 4.3\%), and at 0.9 on both reactor arms. On the grid the margin and the
-wrapper are cheaper at 0.9 and FO-CP's prescribed point is far to the right of its
-frontier.\tbd{grid FO-CP fill at $s \in \{0.25, 0.35\}$ (job 31483843) and pricing
-$s \in \{0.6, 0.65\}$ (job 31483844); the reactor wrapper with 50 networks
-(job 31483848).}
+the margin needs 7.7\%. C-MICL reaches 0.9 only on the pricing instance. The wrapper
+with its setting read off the truth is cheaper than FO-CP on both reactor arms at both
+levels (at 0.95, 4.0\% against 4.7\% on the ODE arm, where it needs 50 networks to get
+there, and 3.0\% against 4.4\% on the network arm) and on the pricing instance at 0.95
+(3.2\% against 4.3\%). On the diet problem, OptiCL's own instance, the wrapper never
+reaches 0.9 against the truth, even with 50 networks (0.89), and FO-CP is the cheapest
+method at both levels, by a narrow margin over the constant margin. On the grid the
+margin and the wrapper are cheaper at 0.9, and FO-CP's prescribed point is far to the
+right of its frontier.\tbd{grid FO-CP fill at $s \in \{0.25, 0.35\}$ (job 31483843) and
+pricing $s \in \{0.6, 0.65\}$ (job 31483844).}
 
 So FO-CP is competitive at equal feasibility, not the cheapest. The comparison flatters
 the baselines, whose setting is read off the truth, and in particular the wrapper: no
@@ -778,8 +780,7 @@ features, model selection for embedding and a robust objective are further direc
 \begin{internal}
 \textbf{Waiting on runs} (submitted 2026-12-03; numbers marked \tbd{} above):
 the estimated noise level on the grid and pricing (31483841/42, then FO-CP
-31483846/47); the frontier fill (31483843/44); the reactor wrapper with 50 networks
-(31483848); the R4 budget reruns (31483849); C-MICL with the standardized width
+31483846/47); the frontier fill (31483843/44); the R4 budget reruns (31483849); C-MICL with the standardized width
 (31484295/96). Figure~1 (the reactor's feasible region under the nominal model, a
 margin and FO-CP) is not drawn. Real chemotherapy (R5) is out unless JS decides
 otherwise.

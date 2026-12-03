@@ -1313,6 +1313,20 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-03 (afternoon): R2: with 50 networks the wrapper reaches 0.95 on the reactor's ODE arm, cheaper than FO-CP
+
+**Design (job 31483848).** The reactor wrapper (Maragno et al.'s bootstrap ensemble on
+the same (32, 32) network) at a = 0 with P = 50: networks 20 to 49 fitted on bootstrap
+half samples beside the stored 20, 100 redraws per arm, the 1-hour, 6-core protocol.
+**Result:** 0.96 / 0.99 against the ODE / clean-label model on the ODE arm and 1.00 / 1.00
+on the network arm, both at 4.1% of the objective range; every solve proved optimal
+(median 13 to 17 s). At equal feasibility (truth 0.95) the ODE arm is now wrapper 4.0%
+vs FO-CP 4.7% (it was "wrapper never"). The oracle-tuned wrapper is cheaper than FO-CP on
+both reactor arms at both levels and on pricing2 at 0.95; FO-CP is cheapest only on WFP,
+where the wrapper never reaches 0.9 (P = 50: 0.89). What is unchanged: no rule picks the
+wrapper's P and a without the truth, and at P = 20, a = 0 its level ranges 0.77 to 1.00
+across instances.
+
 ## 2026-12-03 (afternoon): Paper A rewritten; the time-limit rule applied to the frontiers; remaining runs submitted
 
 **Methodology now in the paper.** One robust constraint, over the training labels: the
