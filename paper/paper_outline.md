@@ -408,7 +408,7 @@ Kept to about four pages. Proofs in the appendix.
   optimizer's decision**: close on the near-linear grid, low by about 2x at
   small values on pricing2, and on the reactor and WFP it understates the violation rate 2 to 30 fold,
   because x* is selected where this draw's noise flatters the model and fresh
-  draws do not share that. **Proposed (for JS): report instead the certified
+  draws do not share that. **Decided (JS, 2026-12-03): report instead the certified
   level P(W > r̂(x*)) (below)**, which held at or above the observed rate in
   every bin on every instance, but is loose at FO-CP's decisions (0.05 to 0.53
   against observed 0.00 to 0.02). The fresh-retrain estimate is a diagnostic,
@@ -425,7 +425,7 @@ Kept to about four pages. Proofs in the appendix.
   the margin costs as much on the net arm (no bias; it measures estimation
   error), and along the radius it is dominated: plain FO-CP reaches 0.9 / 0.95
   against the truth at 4.25 / 4.70%, with the margin at 4.65 / 5.37%.
-  **Proposed (for JS): no fix offered; bias stays a limitation, with these
+  **Decided (JS, 2026-12-03): no fix offered; bias stays a limitation, with these
   numbers.**
 
 ## 4. Solving the robust counterpart
@@ -508,6 +508,19 @@ Kept to about four pages. Proofs in the appendix.
 
 Three problems. Each subsection opens with its question.
 
+**The story (adopted by JS, 2026-12-03; numbers in `paper_plan.md`, "Finalization").**
+Four instances (reactor, WFP, grid, pricing2), CV-chosen networks. (1) FO-CP at its
+prescribed radius reaches its target against the truth on every instance, at the
+optimizer's decision, with no tuning; C-MICL and split conformal miss on the reactor
+and WFP, and the wrapper's level at a fixed a depends on the instance. (2) At equal
+feasibility FO-CP is competitive, not the cheapest: the wrapper with an oracle-read a
+is cheaper on the reactor and pricing2 at 0.95, and no theory supplies that a. (3) The
+price of no tuning is the radius's sup over the domain: small on the reactor and WFP
+(0.95 to 0.96 against the truth at 4.2 to 4.8%), large on the near-linear grid and
+pricing2 (1.00 at 12.3% and 8.9%). (4) The certified level is the a posteriori
+statement at x*. (5) Limitations: bias, near-linear conservatism. Frontiers are shown
+as plotted points per method, not single interpolated numbers.
+
 **Compute budget (JS, 2026-12-02):** every method gets the same wall-clock
 budget per decision, 1 hour (6 cores): the wrapper's single solve, each
 single-MIP baseline (margin, conformal, C-MICL), and FO-CP's whole loop
@@ -586,7 +599,7 @@ injected noise.
   3.36%, margin 3.79%, FO-CP 4.31%). The wrapper at a = 0 reaches 1.00 at
   3.25% (proved optimal 99/100); FO-CP as prescribed 1.00 at 8.9%, about the
   8 to 10% gains in Ferreira et al. and Ito & Fujimaki: the radius (c) is
-  conservative on a near-linear instance. **Proposed (for JS):** pricing2
+  conservative on a near-linear instance. **Decided (JS, 2026-12-03):** pricing2
   replaces pricing; the first version becomes at most one sentence.
 - **SS2, chemotherapy (RC).** Dropped (JS, 2026-12-01). The real arms' covariates and treatments, one
   fixed model per outcome treated as the truth, binomial noise from the

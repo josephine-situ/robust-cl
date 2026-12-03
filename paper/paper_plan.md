@@ -5,11 +5,79 @@ Revised 2026-11-19. Method reference: `paper_outline.md` (v4). Proofs:
 `paper_a_literature.md`. Dated results: `notes/progress.md`. No baseline has
 been run on the paper's design.
 
+## Finalization (JS, 2026-12-03)
+
+**Mode.** Remaining runs, then the paper rewritten from the outline (likely from
+scratch). The outline stays the method reference; this section replaces the
+"Sequence" for what is left. JS adopted the 2026-12-03 proposals: no bias fix, the
+certified level as the a posteriori statement, pricing2 replaces pricing, and the story
+below. No further theory time on the wrapper (experiments on it are fine).
+
+**The story.**
+1. *Target without tuning.* FO-CP at its prescribed radius (plain radius (c)) is the
+   only method that reaches its target against the truth on every instance, at the
+   optimizer's own decision. C-MICL and split conformal miss on the reactor and WFP;
+   the wrapper's level at a fixed a depends on the instance.
+2. *Competitive at equal feasibility, not the cheapest.* The wrapper with a read off
+   the oracle is cheaper on the reactor and on pricing2 at 0.95; no theory supplies
+   that a (discussion paragraph: scenario theory plus a bootstrap pivot would need
+   about 80 to 950 networks in the MIP).
+3. *The price of no tuning* is the radius's sup over the domain: small on curved,
+   noisy instances (reactor, WFP), large on near-linear ones (grid, pricing2).
+4. *The check at x*:* the certified level P(W > r̂(x*)) is valid under selection
+   (never below the observed rate in any bin, on any instance) but loose; the
+   fresh-retrain estimate is not valid under selection.
+5. *Limitations, with evidence:* bias (the bias margin and the hull do not pay;
+   a larger radius is cheaper), and conservatism on near-linear instances.
+
+**Numbers behind it** (truth feasibility, cost as each instance reports it;
+FO-CP at s = 1 × plain R; equal feasibility interpolated along each method's own
+parameter, the wrapper's a read with the oracle):
+
+| instance | FO-CP as prescribed | truth 0.9: FO-CP / best other | truth 0.95: FO-CP / best other |
+|---|---|---|---|
+| reactor ODE arm | 0.96 at 4.8% | 4.2% / wrapper 3.5% | **4.7%** / wrapper never, margin 7.7% |
+| reactor net arm | 0.97 to 0.98 | 3.6% / wrapper 2.5% | 4.4% / wrapper 3.0% |
+| WFP | 0.95 at 4.2% | **3.8%** / margin 3.9% | **4.2%** / margin 4.3% |
+| grid | 1.00 at **12.3%** | 4.0% / wrapper 4.0% | **4.5%** / margin 4.9% |
+| pricing2 | 1.00 at 8.9% | **3.0%** / wrapper 3.05% | 4.3% / wrapper 3.4% |
+
+- **Correction (2026-12-03):** the grid's "6.7% as prescribed" quoted earlier is
+  FO-CP at R_gap. At the decided plain radius (c) the grid costs 12.3% (1.00 / 1.00),
+  and plain-R FO-CP's own frontier stops at s = 0.5 (0.99, 5.2%). The grid's
+  equal-feasibility FO-CP numbers above read the R_gap rows as smaller-radius FO-CP
+  points (the same algorithm at radius s × R_gap, about 0.6 s × R); R1 makes that clean.
+- Grid FO-CP needs no rerun for the budget: median 89 s, every run converged and
+  every master proved optimal, so the 1-hour budget never binds.
+
+**Remaining runs** (each small; cluster, preemptable or quicktest per CLAUDE.md):
+
+| # | Run | Why |
+|---|---|---|
+| R1 | FO-CP frontier fill at plain s × R: pricing2 s ∈ {0.6, 0.65} under the budget settings (`focpsb60c`); grid s ∈ {0.25, 0.35} (or report FO-CP over its radius value, merging the `focp_gap` rows); margin fill on pricing2 (0.75σ) | the 0.95 numbers rest on straight lines between points far apart (pricing2: s = 0.5 gives 0.91, 0.75 gives 0.99); frontier figures need points in the 0.85 to 0.97 range |
+| R2 | Wrapper consistency: the same settings on all four instances (P = 20 over a ∈ {0, 0.05, 0.1, 0.2, 0.3}, P = 50 at a = 0, 1-hour limit). Missing: the reactor's P = 50 at a = 0 (W3, both arms) | one wrapper protocol in every table |
+| R3 | Estimated σ (recipe step 1) on the grid and pricing2 (the reactor and WFP have it); JS's call on the df-corrected σ̂ | the recipe as a practitioner would run it |
+| R4 | Audit: every reported row under the 1-hour, 6-core protocol or shown not to bind; one compute table | the time-limit rule in the paper |
+| R5 | Decision first (JS/DB): real chemotherapy (outline 6.3) in or out; if in, networks per outcome and FO-CP with a joint radius are not built | scope |
+
+**Writing** (rewrite from the outline): Sections 1 to 7 per the outline. Figures:
+the reactor's feasible regions (Figure 1); one frontier plot per instance (actual
+points per method, truth and clean panels); certified-level calibration. Tables:
+prescribed settings per instance (clean, truth, cost, time, share proved optimal);
+equal feasibility (from the plots). Theory: what is proved (Theorem 1 and
+corollaries) vs first order (radius (c) for networks, T8; FO-CP's guarantee) vs
+drafted and unchecked (T1, T3, T6, T7); the certified level (T6) carries Section
+6.2. Discussion: the wrapper paragraph (verify Campi and Garatti 2008, 2011 and
+Campi, Garatti and Ramponi 2018 before citing), a localized radius (sup over the
+decisions that cost no more than a known-safe design) as future work, bias,
+near-linear conservatism. Old pricing: one sentence.
+
 ## Decisions
 
 Since the meeting with DB (2026-11-16):
 
-- Exploratory: edit the outline and this plan, not `paper.tex`.
+- Finalizing (JS, 2026-12-03): remaining runs, then the paper rewritten from the
+  outline ("Finalization" above). Until then (DB, 2026-11-16): outline and plan only.
 - One paper, two methods. The RC covers models affine in their labels. FO-CP
   (cutting planes with first-order separation; DB's sketch is
   `c:\Users\jsitu\Downloads\robust-cl-cp.jpeg`) covers any model trained by a
@@ -121,7 +189,7 @@ and does not appear in the paper.
 | H1 | At its simulated radius for ε = 0.1, the RC reaches 0.9 ground-truth feasibility with no tuning, where the nominal decision does not | E1 | nominal already near 0.9, or the RC below it |
 | H2 | At equal ground-truth feasibility, the RC has the best objective among the constant margin, the wrapper and C-MICL | E1 | another method is cheaper at 0.9 |
 | H3 | With five learned toxicity constraints, the RC certifies a regimen at the target level for more cohorts than any baseline, gives every other cohort its best-certified regimen (or protects a fraction of the constraints), and names the cohorts no regimen can be certified for. SS2 first (P2), then real data (E2) | P2, E2 | a baseline certifies at least as well at the same level |
-| H4 | For a model trained end to end, FO-CP reaches the target feasibility against the clean-label model, where the last-layer RC under standard fitting does not (R3: 0.76), at a cost comparable to the baselines' | F2 | radius (c) cannot be computed, or ascent adds nothing beyond the linearized step (F1) |
+| H4 | For a network trained end to end, FO-CP at its prescribed radius reaches the target against the truth on every instance with no tuning (recast 2026-12-03 from "cheapest at equal feasibility": it is competitive there, and the oracle-tuned wrapper is cheaper on the reactor and pricing2) | F2 | radius (c) cannot be computed, or ascent adds nothing beyond the linearized step (F1) |
 
 How the margins differ:
 

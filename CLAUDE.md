@@ -10,7 +10,8 @@ labels is embedded as a constraint `f(x) <= b`, and the optimizer's decision vio
 the true constraint. The standing thesis plan (Papers A–C) is `notes/research_plan.md`.
 
 **Current work: Paper A** (target *Operations Research*, with DB = Dimitris Bertsimas).
-**Still exploratory: edit the outline and plan, not `paper.tex`** (DB, 2026-11-16).
+**Finalizing (JS, 2026-12-03):** remaining runs, then the paper rewritten from the
+outline (`paper_plan.md`, "Finalization"). Keep JS's uncommitted `.tex` edits unless JS says otherwise.
 
 ## Paper A files (`paper/`): read before working on the paper
 

@@ -1313,6 +1313,26 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-03: Finalization plan adopted; the grid's prescribed cost corrected
+
+**Decisions (JS).** The 2026-12-03 proposals are adopted: no bias fix (a stated
+limitation with the bias-test evidence); the certified level P(W > r̂(x*)) is the a
+posteriori statement at the decision, the fresh-retrain estimate a diagnostic; pricing2
+replaces pricing. The experiments' claim is recast: FO-CP at its prescribed radius
+reaches its target against the truth on every instance with no tuning, and is
+competitive, not cheapest, at equal feasibility (the oracle-tuned wrapper is cheaper on
+the reactor and pricing2 at 0.95). No more theory time on the wrapper. Next: a few
+remaining runs (frontier fill, one wrapper protocol everywhere, estimated σ on the grid
+and pricing2), then the paper rewritten from the outline (`paper_plan.md`,
+"Finalization").
+
+**Correction.** The grid's "1.00 at 6.7% as prescribed" was FO-CP at R_gap. At the
+decided plain radius (c) it is 1.00 / 1.00 (truth / clean) at 12.3%, and plain-R
+FO-CP's frontier stops at s = 0.5 (0.99 at 5.2%). Read as smaller-radius FO-CP points,
+the R_gap rows give FO-CP 4.0% at 0.9 against the truth (the wrapper 4.0%) and 4.5% at
+0.95 (the margin 4.9%). Grid FO-CP runs take 89 s median and always converge, so the
+1-hour budget does not bind there.
+
 ## 2026-12-03 (morning): Pricing2 at 100 redraws: every method costs 3 to 4% at equal feasibility; FO-CP's prescribed radius costs 8.9%, and the wrapper at a = 0 reaches full truth feasibility for 3.3%
 
 **Design (jobs: fit 31367058 + 31409736, FO-CP and margins 31367060 + 31409737,
