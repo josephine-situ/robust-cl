@@ -1,0 +1,43 @@
+\begin{tabular}{@{}llrrrrl@{}}
+\toprule
+Instance & Method & Limit (s) & Cores & Median (s) & Max (s) & Settings failing the rule \\
+\midrule
+Reactor, ODE truth & Nominal & 120 & 1 & 0 & 0 & -- \\
+ & FO-CP & 120 & 1 & 391 & 4400 & -- \\
+ & FO-CP, est. $\sigma$ & 120 & 6 & 42 & 1163 & -- \\
+ & Margin & 120 & 1 & 0 & 0 & -- \\
+ & Split conformal & 120 & 1 & 0 & 0 & -- \\
+ & C-MICL & 120 & 1 & 2 & 120 & -- \\
+ & Wrapper & 3600 & 1 & 59 & 3600 & $a=0.3$, $a=0.5$ \\
+\midrule
+Reactor, network truth & Nominal & 120 & 1 & 0 & 0 & -- \\
+ & FO-CP & 120 & 1 & 377 & 5277 & -- \\
+ & FO-CP, est. $\sigma$ & 120 & 6 & 32 & 1267 & -- \\
+ & Margin & 120 & 1 & 0 & 0 & -- \\
+ & Split conformal & 120 & 1 & 0 & 0 & -- \\
+ & C-MICL & 120 & 1 & 1 & 120 & -- \\
+ & Wrapper & 3600 & 1 & 52 & 3600 & $a=0.3$, $a=0.5$ \\
+\midrule
+WFP diet & Nominal & 120 & 1 & 0 & 0 & -- \\
+ & FO-CP & 120 & 1 & 51 & 4344 & -- \\
+ & FO-CP, est. $\sigma$ & 120 & 6 & 85 & 1365 & -- \\
+ & Margin & 120 & 1 & 0 & 0 & -- \\
+ & Split conformal & 120 & 1 & 0 & 0 & -- \\
+ & C-MICL & 120 & 1 & 1 & 120 & -- \\
+ & Wrapper & 3600 & 1 & 1 & 190 & -- \\
+\midrule
+Distribution grid & Nominal & 300 & 1 & 0 & 7 & -- \\
+ & FO-CP & 3600 & 1 & 63 & 1840 & -- \\
+ & Margin & 300 & 1 & 0 & 1 & -- \\
+ & Split conformal & 300 & 1 & 0 & 1 & -- \\
+ & C-MICL & 300 & 1 & 0 & 300 & 0.02, 0.05, 0.1, 0.2, 0.3, 0.5 \\
+ & Wrapper & 3600 & 1 & 15 & 3600 & $a=0.3$ \\
+\midrule
+Pricing & Nominal & 3600 & 6 & 1 & 7 & -- \\
+ & FO-CP & 3600 & 6 & 398 & 2856 & 1 \\
+ & Margin & 3600 & 6 & 1 & 7 & -- \\
+ & Split conformal & 3600 & 6 & 1 & 12 & -- \\
+ & C-MICL & 3600 & 6 & 48 & 906 & 0.02, 0.05 \\
+ & Wrapper & 3600 & 6 & 3600 & 3602 & $P=50$, $a=0.05$, $a=0.1$, $a=0.2$, $a=0.3$ \\
+\bottomrule
+\end{tabular}
