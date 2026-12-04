@@ -63,10 +63,10 @@ and a cone or finitely many directed cuts for a forest.
 
 \subsection{A guarantee at the optimizer's decision}\label{sec:theorem}
 
-The ellipsoid gives~\eqref{eq:rc} its form; it is not what the guarantee assumes.
-A ball containing the noise with probability $1-\epsilon$ has radius about
-$\sqrt{n}$, which would make~\eqref{eq:rc} useless. What matters is smaller: the
-largest normalized error that the noise induces at any decision. Let
+The ellipsoid gives~\eqref{eq:rc} its form, but the guarantee does not assume that the
+noise lies in it. A ball containing the noise with probability $1-\epsilon$ has radius
+about $\sqrt{n}$, which would make~\eqref{eq:rc} useless. The guarantee depends instead
+on the largest normalized error that the noise induces at any decision. Let
 \begin{equation}\label{eq:W}
   W_j = \sup_{x \in \mathcal{X},\; \|s_j(x)\|_{\Sigma_j} \neq 0}
         \frac{-s_j(x)^\top \varepsilon_j}{\|s_j(x)\|_{\Sigma_j}} .
@@ -125,7 +125,7 @@ $\mathbb{P}(f_j(x^\star;\theta_j^\star) > b_j) \le \epsilon$.
 \paragraph{The scenario radius.}
 The closed-form radii protect every direction $\Sigma_j^{1/2}s_j(x)$ that the model
 class could produce, whether or not a decision in $\mathcal{X}$ reaches it. The
-counterpart at radius $R$ in fact protects against every noise scenario in the
+counterpart at radius $R$ protects against every noise scenario in the
 effective uncertainty set
 $\{z : -(\Sigma_j^{1/2}s_j(x))^\top z \le R\|s_j(x)\|_{\Sigma_j}
 \text{ for all } x \in \mathcal{X}\}$, which contains the ball of radius $R$ and is

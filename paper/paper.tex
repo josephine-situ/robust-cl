@@ -49,8 +49,8 @@ In constraint learning, a constraint with no known form is replaced by a model f
 on data and embedded in a mixed-integer optimization problem. When the training labels
 are noisy, the optimizer selects the decision at which the fitted model errs in its
 favour, so the prescribed decision violates the true constraint far more often than the
-model's accuracy suggests: on four instances from the literature it meets the true
-constraint in 2\% to 33\% of runs. We protect a learned constraint by requiring it for
+model's accuracy suggests: on our four instances it meets the true constraint in 2\%
+to 33\% of runs. We protect a learned constraint by requiring it for
 every model retrained on labels in an ellipsoid around the observed ones. For models
 affine in their labels (ridge regression, trees with fixed splits, last-layer networks)
 the robust counterpart adds the margin $R\|s(x)\|_\Sigma$, where $s(x)$ is the
@@ -60,15 +60,16 @@ on noise-free labels is violated with probability at most $\epsilon$ when $R$ is
 from sampled noise scenarios. For networks trained end to end we give a cutting-plane
 method whose separation retrains the network and ascends on the labels by first-order
 methods, with a radius that is exact for affine models and first order otherwise, and a
-certified level that bounds the violation probability of any method's decision. On a
-membrane reactor, a diet problem, a distribution grid with four voltage limits and a
-pricing problem with four capacities, the method at its prescribed radius meets the
-true constraints in 96\% to 100\% of runs with no tuning, while split conformal and
+certified level that bounds the violation probability of any method's decision. The
+instances are a membrane reactor, judged against two different truths, a diet problem,
+a distribution grid with four voltage limits and a pricing problem with four
+capacities: five settings in all. At its prescribed radius the method meets the true
+constraints in 96\% to 100\% of runs with no tuning, while split conformal and
 conformal constraint learning miss the target on three of the five settings. At equal
-feasibility it is competitive rather than the cheapest: a constant margin or a bootstrap
-ensemble, with its setting read off the ground truth, is cheaper on four of the five
-settings, by 0.1 to 1.4 points of the objective. Protecting every decision costs little
-on curved, noisy constraints and more on nearly linear ones.
+feasibility a constant margin or a bootstrap ensemble, with its setting read off the
+ground truth, is cheaper than the method on four of the five settings, by 0.1 to 1.4
+points of the objective. Protecting every decision costs little on curved, noisy
+constraints and more on nearly linear ones.
 \end{abstract}
 
 % ===========================================================================
@@ -89,14 +90,14 @@ runs. On the diet problem of \citet{maragno2025mixed} it meets the palatability 
 in 18\%; on a distribution grid with four learned voltage limits and a pricing problem
 with four learned capacity constraints, in 2\%. \citet{cremer2019datadriven} report the
 same effect for a learned security rule that was 99.9\% accurate overall and 0\%
-accurate at the optimized operating points. It is the optimizer's curse
-\citep{smith2006optimizer} acting on feasibility rather than on the objective.
+accurate at the optimized operating points. This is the optimizer's curse
+\citep{smith2006optimizer}, here in the constraints instead of the objective.
 
 Existing safeguards address this only partly. A constant margin tightens the learned
 constraint by the same amount everywhere, and nothing says how large to make it. The
 bootstrap wrapper of \citet{maragno2025mixed} embeds several models fitted on
-resampled data and requires a fraction of them to hold; the fraction is a
-conservatism setting, not tied to a violation probability. Conformal mixed-integer
+resampled data and requires a fraction of them to hold; the fraction is not tied to
+a violation probability. Conformal mixed-integer
 constraint learning \citep[C-MICL,][]{ovalle2025cmicl} embeds a prediction interval
 whose width varies with the decision through a second, learned model. Its coverage
 guarantee holds at an exchangeable test point and reaches the optimizer's decision
@@ -109,7 +110,7 @@ each of these meets its stated level on some instances and misses it badly on ot
 We treat label noise as uncertainty in the data that the learned constraint was fitted
 on, and protect against it with a robust constraint: the constraint must hold for every
 model the same training procedure would return on labels in an ellipsoid around the
-observed ones. Two cases follow.
+observed ones. We impose it in two ways.
 \begin{itemize}
   \item For models \emph{affine in their labels}, such as ridge regression, trees and
     forests with fixed splits, and networks whose last layer is refit by ridge
@@ -145,8 +146,10 @@ violating decision is reported at that level, valid however the decision was sel
   \item A certified level for any decision that remains valid under the optimizer's
     selection, unlike a check by fresh retraining at the decision, which we show is
     fooled by it (Sections~\ref{sec:several} and~\ref{sec:check}).
-  \item Experiments on four instances, three from the constraint-learning literature
-    and two with several learned constraints, under one protocol: the same network in
+  \item Experiments on four instances under one protocol: the reactor and the diet
+    problem from the constraint-learning literature, and a distribution grid and a
+    pricing problem built on published models, each with four learned constraints.
+    The reactor is judged against two truths, so there are five settings. The protocol: the same network in
     every method, the same compute budget per decision, a rule that a setting counts
     only where at least 95\% of its runs are solved to proven optimality, and two
     comparisons, at each method's prescribed setting and at equal feasibility
@@ -155,17 +158,16 @@ violating decision is reported at that level, valid however the decision was sel
 
 \paragraph{What the experiments show.}
 FO-CP at its prescribed radius is the only method whose prescribed setting meets the
-true constraints in at least 95\% of runs on every instance (0.96 to 1.00), with no
-tuning and no ground truth. At equal feasibility, set with the ground truth, it is
-competitive but not the cheapest: with its setting read off the ground truth, the
-bootstrap wrapper is cheaper on the reactor and the constant margin on the grid and the
-pricing instance, by 0.1 to 1.4 points of the objective, and no procedure we know of
-supplies those settings without the ground truth. FO-CP is the cheapest on the diet
-problem. The price of protecting every
-decision is the radius's supremum over the decision set: small on the reactor and the
-diet problem, whose constraints are curved and noisy (4.3\% to 4.8\% of the objective
-at 0.96 feasibility), and larger on the nearly linear grid and pricing instances
-(12.3\% and 8.9\% at 1.00).
+true constraints in at least 95\% of runs in every setting (0.96 to 1.00), with no
+tuning and no ground truth. At equal feasibility FO-CP is not the cheapest. With their
+settings read off the ground truth, the bootstrap wrapper is cheaper on both reactor
+settings and the constant margin on the grid and the pricing instance, by 0.1 to 1.4
+points of the objective; we know of no procedure that supplies those settings without
+the ground truth. FO-CP is the cheapest on the diet problem. Because the radius is a
+supremum over the decision set, protecting every decision costs little on the reactor
+and the diet problem, whose constraints are curved and noisy (4.3\% to 4.8\% of the
+objective at 0.96 feasibility), and more on the nearly linear grid and pricing
+instances (12.3\% and 8.9\% at 1.00).
 
 % ---------------------------------------------------------------------------
 \subsection{Related work}\label{sec:related}
@@ -213,9 +215,10 @@ learning. Chance constraints on Gaussian-process surrogates
 probability or a tuned multiplier.
 
 \paragraph{The parts of FO-CP.}
-Every part of FO-CP has precedent; we did not find the combination. Its separation
-problem is bilevel label poisoning \citep{biggio2012poisoning, mei2015using}, here
-used defensively, and its first step is the influence of the training labels on a
+Each component of FO-CP has precedent, but we found no method that combines them.
+Its separation problem has the bilevel form of label poisoning
+\citep{biggio2012poisoning, mei2015using}, solved to protect a constraint instead of
+to attack a model, and its first step is the influence of the training labels on a
 prediction \citep{koh2017understanding}. Its loop is a cutting-set method with a
 local pessimizing oracle \citep{mutapcic2009cutting, bertsimas2010robust}, it
 discretizes the uncertainty set as in semi-infinite programming
@@ -455,7 +458,8 @@ What a practitioner runs, with no ground truth and no held-out calibration rows:
 
 Table~\ref{tab:instances} summarizes the four instances. Each has a truth that can be
 evaluated at any decision, so feasibility is judged exactly, and labels whose noise is
-redrawn for each of 100 runs.
+redrawn for each of 100 runs. The reactor is judged against two truths, so the results
+have five settings.
 
 \begin{table}[t]
 \centering\small
@@ -552,13 +556,13 @@ FO-CP, the margin and the wrapper fit on all rows; split conformal and C-MICL ho
 \paragraph{Two comparisons.}
 \emph{As prescribed}, each method runs at the setting its own procedure gives for a
 90\% target: FO-CP at radius (c) for $\epsilon = 0.1$, split conformal and C-MICL at
-$\alpha = 0.1$. The constant margin and the wrapper have no such setting, which is
-part of the result; the wrapper is shown at $a = 0$, its most conservative setting.
+$\alpha = 0.1$. The constant margin and the wrapper have no setting tied to a target;
+the wrapper is shown at $a = 0$, its most conservative setting.
 \emph{At equal feasibility}, each method's parameter is varied over its range, and
 costs are compared at the same feasibility against the truth, interpolating linearly
 between a method's adjacent settings. This uses the ground truth to place every method,
-ours included; it compares the shapes of the margins and is not a tuning procedure we
-propose. Split conformal is a constant margin on 80\% of the rows with a size that
+ours included. It compares the shapes of the margins; we do not propose it as a tuning
+procedure. Split conformal is a constant margin on 80\% of the rows with a size that
 varies from run to run, so at equal feasibility the constant margin stands for it.
 
 \paragraph{Budget and the time-limit rule.}
@@ -606,7 +610,7 @@ no decision is prescribed; the standardized width (ours) prescribes in 18 runs o
 \resizebox{\textwidth}{!}{\input{tables/prescribed}}
 \end{table}
 
-Table~\ref{tab:prescribed} shows the failure and the prescribed settings. The nominal
+Table~\ref{tab:prescribed} reports each method at its prescribed setting. The nominal
 decision meets the truth in 2\% to 33\% of runs. FO-CP at radius (c) meets it in 96\%
 to 100\% and the clean-label model in 98\% to 100\%, on every instance. With the noise
 level estimated out of fold, which runs 5\% to 22\% above the true level (median over
@@ -663,10 +667,11 @@ and 2.7\% and 2.9\% on pricing, against 3.0\% and 3.7\%. FO-CP is cheaper than t
 wrapper on the grid at both levels and on pricing at 0.9, and its prescribed point lies
 far to the right of its frontier on both (Section~\ref{sec:price}).
 
-So FO-CP is competitive at equal feasibility, not the cheapest. The comparison flatters
-the baselines, whose setting is read off the truth, and in particular the wrapper: no
-procedure we know of tells a practitioner which fraction $a$ reaches a target, and the
-one that reaches 0.9 differs by instance (Section~\ref{sec:prescribed}).
+FO-CP is therefore not the cheapest method at equal feasibility, but this comparison
+favours the baselines, whose settings are read off the truth. This matters most for the
+wrapper: we know of no procedure that tells a practitioner which fraction $a$ reaches a
+target, and the fraction that reaches 0.9 differs by instance
+(Section~\ref{sec:prescribed}).
 
 \subsection{The price of protecting every decision}\label{sec:price}
 
@@ -674,22 +679,22 @@ The radius is a supremum over the decision set, so FO-CP protects decisions the
 optimizer never visits, and its prescribed point overshoots where the error is
 uniform. Median radii are 4.4 and 4.2 noise standard deviations on the reactor's arms,
 6.9 on the diet problem, 5.1 on the grid and 5.7 on pricing. On the reactor and the
-diet problem the prescribed point lands near 0.96 against the truth, about where it
-should; on the grid and pricing it lands at 1.00, at 12.3\% and 8.9\% of the objective,
+diet problem the prescribed point lands at 0.96 to 0.97 against the truth; on the grid
+and pricing it lands at 1.00, at 12.3\% and 8.9\% of the objective,
 where half the radius already gives 0.99 and 0.91. Pricing's 8.9\% is about the revenue
 gain that price optimization delivers in practice \citep{ferreira2016analytics,
 ito2017optimization}. On these nearly linear instances the network's sensitivity varies
 little over the decision set, FO-CP's decision is that of a certified constant margin,
 and the margin is set by the worst point in the box.
 
-The obvious remedy, counting only the decisions where a draw's adverse change exceeds
-the nominal slack, does not work. This gap-aware radius is 0.6 times radius (c)
+A gap-aware radius, which counts only the decisions where a draw's adverse change
+exceeds the nominal slack, does not fix this. It is 0.6 times radius (c)
 (median 2.6, 2.5, 3.8, 3.3 and 3.3) and halves the grid's cost, but on the reactor and
 the diet problem FO-CP at that radius reaches only 0.63 to 0.74 against the truth and
 0.87 to 0.93 against the clean-label model: its cuts leave less slack than
 $R\|\tilde s(x^\star)\|_\Sigma$ at about a third of binding limits, so the first-order
-argument the gap-aware radius relies on fails there. A radius over a localized decision
-set is the natural next step (Section~\ref{sec:discussion}).
+argument the gap-aware radius relies on fails there. Section~\ref{sec:discussion}
+discusses a radius over a smaller decision set.
 
 \subsection{The check at the decision}\label{sec:check}
 
@@ -716,7 +721,8 @@ grid and 0.53 on pricing at FO-CP's prescribed decisions, where the observed vio
 rate is 0.00 to 0.02. The fresh-retrain estimate is not valid at the optimizer's
 decision: on the reactor and the diet problem it understates the violation rate by a
 factor of 2 to 30, and on pricing by about 2 at small values. The decision was selected
-where this draw's noise flatters the model, and fresh draws do not share that.
+where this draw's noise makes the model optimistic, and fresh noise draws do not share
+that error.
 
 \subsection{Limitations, with evidence}\label{sec:limits}
 
@@ -724,11 +730,11 @@ where this draw's noise flatters the model, and fresh draws do not share that.
 The guarantee is against the clean-label model, and on the reactor's ODE arm the gap to
 the truth is visible: FO-CP at its prescribed radius is 0.99 against the clean-label
 model and 0.96 against the ODE, while on the network arm, where the model can represent
-the truth, the two agree. Two fixes buy the last points against the ODE: a margin
-equal to the out-of-fold residual error beyond the known noise, or OptiCL's convex-hull
-trust region, each closes 0.96 to 1.00 or 0.98 at 1.7 to 1.8 points more. Neither pays:
-both cost as much on the network arm, which has no bias, and along the radius they are
-dominated, since FO-CP at a larger radius reaches 0.9 and 0.95 against the ODE at 4.2\%
+the truth, the two agree. Two additions raise feasibility against the ODE: a margin
+equal to the out-of-fold residual error beyond the known noise, and OptiCL's
+convex-hull trust region. Each raises it from 0.96 to 1.00 or 0.98, at 1.7 to 1.8 points
+more. Neither is worth the cost: both cost as much on the network arm, which has no
+bias, and they are dominated, since FO-CP at a larger radius reaches 0.9 and 0.95 against the ODE at 4.2\%
 and 4.7\%, where the radius-plus-margin combination needs 4.7\% and 5.4\%. We offer no
 fix; without an assumption on $h^\star$, none is available.
 
@@ -745,9 +751,8 @@ prescribes, its decisions meet the true limits in fewer than half the runs at ev
 level (0.39 at $\alpha = 0.1$, at most 0.49), so it never reaches the levels of
 Table~\ref{tab:equal}. On pricing it changes little: 0.95 feasibility at
 $\alpha = 0.1$ for 12.7\%, against 0.92 for 12.1\% as published, and it is dearer at
-equal feasibility (Table~\ref{tab:equal}). This is the failure the introduction
-describes, in its starkest form: the width is itself a learned model, and how it is
-fitted decides whether the method can prescribe at all.
+equal feasibility (Table~\ref{tab:equal}). The width is itself a learned model, and on
+the grid how it is fitted decides whether the method can prescribe at all.
 
 \paragraph{Compute.}
 FO-CP's loop retrains the network many times; its median time is 6 to 7 minutes on
@@ -763,14 +768,14 @@ pricing, and on the grid its standardized-width variant reaches the hour in 67 o
 \section{Discussion}\label{sec:discussion}
 
 \paragraph{The wrapper.}
-The bootstrap wrapper at $a = 0$ is the cheapest method on the reactor once its
-setting is read off the truth, and it is natural to ask whether a theory could supply
-that setting. Imposing a constraint for sampled realizations of an uncertain parameter
+The bootstrap wrapper is the cheapest method on the reactor once its setting is read
+off the truth. A theory that supplied that setting would make it usable without the
+truth. Imposing a constraint for sampled realizations of an uncertain parameter
 is scenario optimization \citep{calafiore2006scenario, campi2008exact}, and for
 nonconvex and mixed-integer decisions \citet{campi2018general} bound the violation
 probability a posteriori from the size of a support sub-sample; discarding a fraction
 of the scenarios trades feasibility for cost with a known level
-\citep{campi2011sampling}. Two things stand between this theory and the wrapper.
+\citep{campi2011sampling}. Two gaps separate this theory from the wrapper.
 Scenario theory bounds the probability that a fresh draw of the uncertain parameter
 violates, here a fresh bootstrap network, not the probability that the clean-label
 constraint does; relating the two needs a bootstrap pivot. And at $\epsilon = 0.1$ with
@@ -793,8 +798,8 @@ counterpart is exact, solves as a single cone or finitely many cuts, and carries
 guarantee of Section~\ref{sec:affine}. For a network trained end to end, FO-CP reaches
 its target in our experiments with no tuning, at a first-order radius. Where a
 ground-truth oracle is available to tune against, a constant margin or the wrapper may
-be cheaper. The certified level applies to every method's decision and is the
-statement to report.
+be cheaper. Whatever method produced a decision, its certified level can be reported
+with it.
 
 \paragraph{Classification and other noise.}
 With Bernoulli labels and a linear probability model or a classification forest, the
@@ -874,9 +879,8 @@ adds at most $K$ cuts, and the point it returns is optimal for the robust proble
 
 \paragraph{FO-CP's master.}
 Every cut network enters through the same ReLU embedding as the nominal network, with
-the same bounds on its inputs; a cut is a network, not a linearization. Linearized
-cuts of the cut networks were tried and are not valid where the network's activation
-pattern changes.
+the same bounds on its inputs. We also tried linearizing the cut networks; the
+linearized cuts are not valid where a network's activation pattern changes.
 
 \section{The robust counterpart on the reactor}\label{app:ridge}
 
