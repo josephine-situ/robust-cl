@@ -7,6 +7,25 @@ been run on the paper's design.
 
 ## Finalization (JS, 2026-12-03)
 
+**Decisions (JS, 2026-12-04).**
+- *Structure.* The paper leads with FO-CP. The affine case (the robust counterpart,
+  Theorem 1, the scenario radius, the certified level) is the analysis that sizes
+  FO-CP's radius, in a section "Sizing the radius" after FO-CP. The formulations
+  appendix (ridge cone, trees, forests) and the directed-cut proposition are dropped;
+  the reactor's affine-case numbers stay in a short appendix.
+- *Baselines' settings.* Split conformal and C-MICL do supply a setting from the
+  data; the claim is that their level holds at a random input and misses at the
+  optimizer's decision, not that no procedure exists. Only the wrapper's fraction has
+  no procedure.
+- *Missing experiments (approved).* Measured against the literature (C-MICL reports
+  alpha = 0.1 and 0.05; Hong et al. vary n; OptiCL and C-MICL use real data judged by an
+  oracle model; no paper varies the noise level or equalizes compute):
+  (i) compute matched: every solve that hit a limit below 1 hour / 6 cores is rerun
+  under the budget; (ii) a second target, epsilon = 0.05, with split conformal and
+  C-MICL at alpha = 0.05; (iii) a training-size sweep, n halved and doubled, on WFP
+  (curved) and the grid (nearly linear); (iv) real chemotherapy (R5) under OptiCL's
+  protocol, judged by the ground-truth ensemble, with the noise level estimated.
+
 **Mode.** Remaining runs, then the paper rewritten from the outline (likely from
 scratch). The outline stays the method reference; this section replaces the
 "Sequence" for what is left. JS adopted the 2026-12-03 proposals: no bias fix, the

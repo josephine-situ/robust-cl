@@ -97,16 +97,3 @@ equality at $x = x^t$. Every cut is therefore implied by~\eqref{eq:rc}, each mas
 problem is a relaxation of the robust problem tightened by $\tau$, and a decision at
 which separation finds no violation satisfies~\eqref{eq:rc}.
 \end{proof}
-
-\begin{proof}[Proof of Proposition~\ref{prop:cuts}]
-By the proof of Proposition~\ref{prop:focp-affine}, every directed cut is implied by
-the robust counterpart, so every master problem is a relaxation of the robust problem.
-If $\|s(x^k)\|_\Sigma = 0$, the counterpart at $x^k$ is the nominal constraint, which
-the master enforces, so cuts are added only at iterates with
-$\|s(x^k)\|_\Sigma \neq 0$. Such an iterate has a value of $s$ not seen at any earlier
-iterate: had $s(x^k) = s(x^i)$ for some $i < k$, cut $i$ would read
-$f(x^k;\hat\theta) + R\|s(x^k)\|_\Sigma \le b$ at $x^k$, which is the robust
-counterpart. So each cut is added at a new value of $s$, there are at most $K$, and
-the point returned satisfies the robust counterpart and is optimal for a relaxation of
-the robust problem, hence optimal for it.
-\end{proof}

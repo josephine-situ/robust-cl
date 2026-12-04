@@ -50,22 +50,25 @@ on data and embedded in a mixed-integer optimization problem. When the training 
 are noisy, the optimizer selects the decision at which the fitted model errs in its
 favour, so the prescribed decision violates the true constraint far more often than the
 model's accuracy suggests: on our four instances it meets the true constraint in 2\%
-to 33\% of runs. We protect a learned constraint by requiring it for
-every model retrained on labels in an ellipsoid around the observed ones. For models
-affine in their labels (ridge regression, trees with fixed splits, last-layer networks)
-the robust counterpart adds the margin $R\|s(x)\|_\Sigma$, where $s(x)$ is the
-sensitivity of the prediction at $x$ to the training labels, and we prove that at any
-decision satisfying it, including the optimizer's, the constraint of the model fitted
-on noise-free labels is violated with probability at most $\epsilon$ when $R$ is sized
-from sampled noise scenarios. For networks trained end to end we give a cutting-plane
-method whose separation retrains the network and ascends on the labels by first-order
-methods, with a radius that is exact for affine models and first order otherwise, and a
-certified level that bounds the violation probability of any method's decision. The
-instances are a membrane reactor, judged against two different truths, a diet problem,
-a distribution grid with four voltage limits and a pricing problem with four
-capacities: five settings in all. At its prescribed radius the method meets the true
-constraints in 96\% to 100\% of runs with no tuning, while split conformal and
-conformal constraint learning miss the target on three of the five settings. At equal
+to 33\% of runs. We protect a learned constraint by requiring it for every model
+retrained on labels in an ellipsoid around the observed ones. For neural networks
+trained end to end we impose this robust constraint by cutting planes: the separation
+problem retrains the network and ascends on the labels by first-order methods, and each
+violating retrained network becomes a cut. We size the ellipsoid from models affine in
+their labels, such as ridge regression and trees with fixed splits. For these the robust
+constraint adds the margin $R\|s(x)\|_\Sigma$, where $s(x)$ is the sensitivity of the
+prediction at $x$ to the training labels, and we prove that at any decision satisfying
+it, including the optimizer's, the constraint of the model fitted on noise-free labels
+is violated with probability at most $\epsilon$ when $R$ is sized from sampled noise
+scenarios. For networks the same sizing, by retraining, holds to first order. The
+argument also gives a certified level that bounds the violation probability of any
+method's decision. The instances are a membrane reactor, judged against two different
+truths, a diet problem, a distribution grid with four voltage limits and a pricing
+problem with four capacities: five settings in all. At its prescribed radius the method
+meets the true constraints in 96\% to 100\% of runs with no tuning. Split conformal and
+conformal constraint learning, whose levels hold at a random input rather than at the
+optimizer's decision, fall short of their target on three of the five settings, and
+conformal constraint learning cannot prescribe a decision on a fourth. At equal
 feasibility a constant margin or a bootstrap ensemble, with its setting read off the
 ground truth, is cheaper than the method on four of the five settings, by 0.1 to 1.4
 points of the objective. Protecting every decision costs little on curved, noisy
@@ -110,49 +113,48 @@ each of these meets its stated level on some instances and misses it badly on ot
 We treat label noise as uncertainty in the data that the learned constraint was fitted
 on, and protect against it with a robust constraint: the constraint must hold for every
 model the same training procedure would return on labels in an ellipsoid around the
-observed ones. We impose it in two ways.
-\begin{itemize}
-  \item For models \emph{affine in their labels}, such as ridge regression, trees and
-    forests with fixed splits, and networks whose last layer is refit by ridge
-    regression, the robust counterpart is exact and adds the margin
-    $R\|s(x)\|_\Sigma$, where $s(x)$ is the vector of weights that the training labels
-    carry in the prediction at $x$. The margin is large where few labels determine the
-    prediction, which is where the optimizer extrapolates. We prove that at any
-    decision satisfying the counterpart, however it was chosen, the constraint of the
-    model fitted on noise-free labels is violated with probability at most
-    $\mathbb{P}(W > R)$, where $W$ is the largest normalized error over the decision
-    set, and we size $R$ from sampled noise scenarios with no further sampling error.
-  \item For \emph{networks trained end to end}, which are not affine in their labels,
-    we give first-order cutting planes (FO-CP). The separation problem retrains the
-    network on perturbed labels and ascends on the perturbation by implicit
-    differentiation through training; each violated retrained network becomes a cut
-    in the master problem. The radius is a parametric-bootstrap version of the affine
-    case's scenario radius, exact for affine models and first order for networks.
-\end{itemize}
-In both cases the argument behind the guarantee also gives a certified level for any
-decision, whichever method produced it: an upper bound on the probability that a
-violating decision is reported at that level, valid however the decision was selected.
+observed ones. For networks trained end to end the robust constraint has no closed form.
+We impose it with first-order cutting planes (FO-CP): the separation problem retrains
+the network on perturbed labels and ascends on the perturbation by implicit
+differentiation through training, and each violating retrained network becomes a cut
+in the master problem.
+
+The radius of the ellipsoid comes from models that are affine in their labels, such as
+ridge regression, trees and forests with fixed splits, and networks whose last layer is
+refit by ridge regression. For these the robust constraint adds the margin
+$R\|s(x)\|_\Sigma$, where $s(x)$ is the vector of weights that the training labels
+carry in the prediction at $x$; the margin is large where few labels determine the
+prediction, which is where the optimizer extrapolates. We prove that at any decision
+satisfying it, however it was chosen, the constraint of the model fitted on noise-free
+labels is violated with probability at most $\mathbb{P}(W > R)$, where $W$ is the
+largest normalized error over the decision set, and we size $R$ from sampled noise
+scenarios with no further sampling error. FO-CP's radius is the same scenario radius
+computed by retraining the network: exact for affine models, on which FO-CP solves the
+robust counterpart, and first order for networks. The argument behind the guarantee
+also gives a certified level for any decision, whichever method produced it: an upper
+bound on the probability that a violating decision is reported at that level, valid
+however the decision was selected.
 
 \paragraph{Contributions.}
 \begin{enumerate}[label=(\arabic*)]
-  \item A robust counterpart for learned constraints under label noise, exact for every
-    model affine in its training labels once its structure is fixed, with a violation
-    guarantee at the optimizer's own decision and a radius sized from sampled noise
-    scenarios that is far smaller than the closed-form bounds
-    (Section~\ref{sec:affine}).
-  \item FO-CP, which carries the same robust constraint to networks trained end to end
-    by cutting planes with first-order separation through retraining, and reduces to
-    the counterpart's directed cuts on affine models (Section~\ref{sec:focp}).
+  \item FO-CP, which imposes the robust constraint on networks trained end to end by
+    cutting planes with first-order separation through retraining, and solves the robust
+    counterpart exactly on models affine in their labels (Section~\ref{sec:focp}).
+  \item A radius with a guarantee at the optimizer's decision. For models affine in
+    their labels, any decision satisfying the robust constraint violates the clean-label
+    constraint with probability at most $\epsilon$, with the radius sized from sampled
+    noise scenarios and far smaller than the closed-form bounds; for networks, the same
+    radius is computed by retraining and holds to first order (Section~\ref{sec:radius}).
   \item A certified level for any decision that remains valid under the optimizer's
     selection, unlike a check by fresh retraining at the decision, which we show is
     fooled by it (Sections~\ref{sec:several} and~\ref{sec:check}).
   \item Experiments on four instances under one protocol: the reactor and the diet
     problem from the constraint-learning literature, and a distribution grid and a
-    pricing problem built on published models, each with four learned constraints.
-    The reactor is judged against two truths, so there are five settings. The protocol: the same network in
-    every method, the same compute budget per decision, a rule that a setting counts
-    only where at least 95\% of its runs are solved to proven optimality, and two
-    comparisons, at each method's prescribed setting and at equal feasibility
+    pricing problem built on published models, each with four learned constraints; the
+    reactor is judged against two truths, giving five settings. The protocol uses the
+    same network in every method, the same compute budget per decision, a rule that a
+    setting counts only where at least 95\% of its runs are solved to proven optimality,
+    and two comparisons, at each method's prescribed setting and at equal feasibility
     (Sections~\ref{sec:design} and~\ref{sec:results}).
 \end{enumerate}
 
@@ -162,8 +164,10 @@ true constraints in at least 95\% of runs in every setting (0.96 to 1.00), with 
 tuning and no ground truth. At equal feasibility FO-CP is not the cheapest. With their
 settings read off the ground truth, the bootstrap wrapper is cheaper on both reactor
 settings and the constant margin on the grid and the pricing instance, by 0.1 to 1.4
-points of the objective; we know of no procedure that supplies those settings without
-the ground truth. FO-CP is the cheapest on the diet problem. Because the radius is a
+points of the objective. Split conformal supplies a margin size from the data, but its
+level holds at a random input: at the optimizer's decision it falls short on the curved
+instances and overshoots on the nearly linear ones. We know of no procedure that
+supplies the wrapper's setting. FO-CP is the cheapest on the diet problem. Because the radius is a
 supremum over the decision set, protecting every decision costs little on the reactor
 and the diet problem, whose constraints are curved and noisy (4.3\% to 4.8\% of the
 objective at 0.96 feasibility), and more on the nearly linear grid and pricing
@@ -236,8 +240,9 @@ The target is the clean-label model, so no bound on the norm of the true functio
 enters the radius, and the claim is correspondingly weaker
 (Section~\ref{sec:problem}). The decisions the protection must cover are a
 mixed-integer feasible set, so sizing the radius means solving each sampled scenario's
-worst-case decision problem. One form in label space covers ridge regression, last-layer
-networks and tree ensembles, and FO-CP extends it to networks trained end to end. The
+worst-case decision problem. FO-CP imposes the robust constraint on networks trained end
+to end; on models affine in their labels the same constraint has one closed form in
+label space for ridge regression, last-layer networks and tree ensembles. The
 protection is imposed as a robust constraint, so the optimizer's choice inherits it,
 and the same argument certifies any method's decision. We do not claim novelty for
 restricting a band to a region or simulating its width by optimization, for the
@@ -296,15 +301,9 @@ noise can do at the decisions in $\mathcal{X}$ rather than by where the noise li
 (Sections~\ref{sec:theorem} and~\ref{sec:radius-c}).
 
 % ===========================================================================
-\section{Models affine in their labels}\label{sec:affine}
+\section{First-order cutting planes}\label{sec:focp}
 
-\input{paper_a_guarantee}
-
-% ===========================================================================
-\section{Networks trained end to end: first-order cutting planes}\label{sec:focp}
-
-A network trained end to end is not affine in its labels, so~\eqref{eq:robust} has no
-closed form. FO-CP imposes it by cutting planes over the uncertainty set: the master
+For a network trained end to end,~\eqref{eq:robust} has no closed form. FO-CP imposes it by cutting planes over the uncertainty set: the master
 problem embeds the nominal network and every retrained network found so far, and
 separation searches the ellipsoid for labels whose retrained network violates the
 constraint at the current decision.
@@ -327,7 +326,9 @@ $\tau_j > 0$ a small tightening.
   \item \emph{Master.} Solve $\min g(x)$ over $x \in \mathcal{X}$ subject to
     $f_j(x;\hat\theta_j) \le b_j$ and $f_j(x;\theta) \le b_j - \tau_j$ for every
     $\theta \in \mathcal{C}_j$, all $j$. Each network enters through the standard
-    mixed-integer embedding of its ReLU layers.
+    mixed-integer embedding of its ReLU layers, with the same bounds on its inputs as
+    the nominal network. (Linearizing a cut network instead is not valid where its
+    activation pattern changes.)
   \item \emph{Separation.} At the master's solution $x^t$, for each $j$, approximately
     solve $\max_{\Delta \in \mathcal{U}_j(R)} f_j(x^t; T_j(\bar y_j + \Delta))$ by
     projected gradient ascent (below). If the best value found exceeds $b_j$, add the
@@ -359,18 +360,7 @@ six starts in parallel: zero, whose first step is the linearized (influence)
 direction; the relabeling of the tightest existing cut; and four random points on the
 sphere. Every iterate is a retrained network, so a cut needs no separate confirmation.
 
-\begin{proposition}[The affine case]\label{prop:focp-affine}
-\status{not checked}
-Under Assumption~\ref{ass:affine}, the first step from the zero start solves the
-separation problem exactly; the cut it produces is
-$f_j(x;\hat\theta_j) + R\,s_j(x)^\top\Sigma_j s_j(x^t)/\|s_j(x^t)\|_{\Sigma_j} \le b_j$,
-which is implied by the robust counterpart~\eqref{eq:rc} and tight at $x^t$; and a
-decision at which separation finds no violation satisfies~\eqref{eq:rc}.
-\end{proposition}
-
-So on affine models FO-CP is the directed-cut method for the robust counterpart
-(Proposition~\ref{prop:cuts}), and on a network its first step is the counterpart of
-the network linearized in its labels. For a network, separation is local: stopping
+For a network, separation is local: stopping
 certifies the decision against the relabelings the ascent found, not against the
 whole ellipsoid \citep{mutapcic2009cutting}. On the reactor, multistart ascent finds
 relabelings about 20\% worse than the linearized step, and a bank of 200 random
@@ -385,7 +375,32 @@ certified at any round (one at which no violating relabeling was found), with wh
 the master at that round was solved to proven optimality. The first round's master is
 the nominal problem, so a decision always exists once separation certifies one.
 
-\subsection{The radius}\label{sec:radius-c}
+% ===========================================================================
+\section{Sizing the radius}\label{sec:radius}
+
+FO-CP needs the radius $R$ of the ellipsoid. We size it from models affine in their
+labels, for which~\eqref{eq:robust} has a closed form and a guarantee at the
+optimizer's decision can be proved (Sections~\ref{sec:affine}
+to~\ref{sec:several}), and carry the same sizing to networks by retraining
+(Section~\ref{sec:radius-c}).
+
+\input{paper_a_guarantee}
+
+\subsection{FO-CP on affine models}
+
+\begin{proposition}[The affine case]\label{prop:focp-affine}
+\status{not checked}
+Under Assumption~\ref{ass:affine}, the first step from the zero start solves the
+separation problem exactly; the cut it produces is
+$f_j(x;\hat\theta_j) + R\,s_j(x)^\top\Sigma_j s_j(x^t)/\|s_j(x^t)\|_{\Sigma_j} \le b_j$,
+which is implied by the robust counterpart~\eqref{eq:rc} and tight at $x^t$; and a
+decision at which separation finds no violation satisfies~\eqref{eq:rc}.
+\end{proposition}
+
+So on affine models FO-CP solves the robust counterpart, and on a network its first
+step is the counterpart of the network linearized in its labels.
+
+\subsection{Radius (c) for networks}\label{sec:radius-c}
 
 Theorem~\ref{thm:selection} sizes $R$ by the largest normalized error over the
 decision set. For a network there is no $s_j(x)$, but there is its linearization: the
@@ -440,8 +455,7 @@ What a practitioner runs, with no ground truth and no held-out calibration rows:
     risk allocation across constraints.
   \item \emph{Drafted with proofs, not yet checked by hand:} the general $\Sigma$,
     Proposition~\ref{prop:scenario}, Corollary~\ref{cor:joint},
-    Proposition~\ref{prop:certified}, Proposition~\ref{prop:focp-affine} and
-    Proposition~\ref{prop:cuts}.
+    Proposition~\ref{prop:certified} and Proposition~\ref{prop:focp-affine}.
   \item \emph{First order:} radius (c) and the certified level for networks.
   \item \emph{Open:} a guarantee for FO-CP on networks. Two steps are missing: the
     separation is local, so the loop certifies the decision only against the
@@ -668,10 +682,12 @@ wrapper on the grid at both levels and on pricing at 0.9, and its prescribed poi
 far to the right of its frontier on both (Section~\ref{sec:price}).
 
 FO-CP is therefore not the cheapest method at equal feasibility, but this comparison
-favours the baselines, whose settings are read off the truth. This matters most for the
-wrapper: we know of no procedure that tells a practitioner which fraction $a$ reaches a
-target, and the fraction that reaches 0.9 differs by instance
-(Section~\ref{sec:prescribed}).
+favours the baselines, whose settings are read off the truth. The procedures that set
+them from data do not reach the target at the optimizer's decision: split conformal's
+margin reaches 0.76 and 0.64 at a 0.9 target on the reactor's ODE arm and the diet
+problem and 1.00 on the grid and pricing (Section~\ref{sec:prescribed}). We know of no
+procedure that tells a practitioner which wrapper fraction $a$ reaches a target, and
+the fraction that reaches 0.9 differs by instance.
 
 \subsection{The price of protecting every decision}\label{sec:price}
 
@@ -793,10 +809,10 @@ optimizer never goes. We leave this to future work, along with the question of w
 happens when the set is chosen from the same data.
 
 \paragraph{When to use which safeguard.}
-For a model affine in its labels with a known or bounded noise level, the robust
-counterpart is exact, solves as a single cone or finitely many cuts, and carries the
-guarantee of Section~\ref{sec:affine}. For a network trained end to end, FO-CP reaches
-its target in our experiments with no tuning, at a first-order radius. Where a
+For a network trained end to end, FO-CP reaches its target in our experiments with no
+tuning, at a first-order radius. For a model affine in its labels with a known noise
+level, the robust constraint has the closed form~\eqref{eq:rc}, FO-CP solves it
+exactly, and the guarantee of Section~\ref{sec:affine} holds. Where a
 ground-truth oracle is available to tune against, a constant margin or the wrapper may
 be cheaper. Whatever method produced a decision, its certified level can be reported
 with it.
@@ -830,8 +846,9 @@ rows fail the time rule narrowly (93\% and 94\% proved optimal).
 \textbf{Decided for JS to review} (JS delegated, 2026-12-03): (1) the estimated noise
 level is the out-of-fold estimate; the df-corrected in-sample estimate stays a
 recorded cross-check, not in the paper. (2) C-MICL's standardized-width variant is
-reported beside the published one, labeled as ours, in both tables. (3) The RC on
-affine models stays in Appendix~\ref{app:ridge}. (4) No Figure~1: on two-dimensional
+reported beside the published one, labeled as ours, in both tables. (3) The paper leads with FO-CP; the affine case is the analysis that sizes its radius
+(Section~\ref{sec:radius}); the formulations appendix and the directed-cut proposition
+are dropped (JS, 2026-12-04). (4) No Figure~1: on two-dimensional
 slices of the reactor the violations are a fraction of a benzene unit and the
 decisions sit on known constraints, so a slice does not show the failure.
 \end{internal}
@@ -845,47 +862,10 @@ decisions sit on known constraints, so a slice does not show the failure.
 \section{Proofs}\label{app:proofs}
 \input{paper_a_proofs}
 
-\section{Formulations}\label{app:formulations}
+\section{The affine case on the reactor}\label{app:ridge}
 
-\paragraph{Ridge regression and last-layer networks.}
-Let the model be ridge regression on features $\phi(x) \in \mathbb{R}^d$, fitted on the
-training matrix $Z$ with penalty $\Lambda$ such that $Z^\top Z + \Lambda$ is invertible.
-Then $s(x) = ZM\phi(x)$ with $M = (Z^\top Z + \Lambda)^{-1}$, and
-$\|s(x)\|_\Sigma = \|L^\top\phi(x)\|_2$ with $LL^\top = MZ^\top\Sigma ZM$, computed once.
-The counterpart is $f(x;\hat\theta) + R\,t \le b$, $\|L^\top\phi(x)\|_2 \le t$: one
-second-order cone added to whatever formulation the nominal problem uses for
-$\phi(x)$. For a last-layer network, $\phi(x)$ is the last hidden layer, which the
-standard ReLU embedding already represents with continuous variables.
-
-\paragraph{Trees and forests.}
-A tree's embedding assigns $x$ to one leaf through binaries $z_\ell$ with
-$\sum_\ell z_\ell = 1$ and predicts $\sum_\ell z_\ell\mu_\ell$. With $v_\ell$ the leaf's
-sensitivity vector, $\|s(x)\|_\Sigma = \sum_\ell z_\ell\|v_\ell\|_\Sigma$, so the
-counterpart raises each leaf value by its own margin,
-$\sum_\ell z_\ell(\mu_\ell + R\|v_\ell\|_\Sigma) \le b$, and adds no variable. For a
-forest, $s(x) = Vz$ for a fixed matrix $V$ and the leaf binaries $z$; the counterpart is
-either the cone $\|Q^\top z\|_2 \le t$ with $V^\top\Sigma V = QQ^\top$, or directed cuts:
-solve the nominal problem, and at an iterate $x^k$ that violates the counterpart add
-\[
-  f(x;\hat\theta) + R\,\frac{s(x^k)^\top\Sigma\,s(x)}{\|s(x^k)\|_\Sigma} \le b ,
-\]
-which is linear in $z$.
-
-\begin{proposition}\label{prop:cuts}
-\status{not checked}
-If $s(x)$ takes at most $K$ distinct values on $\mathcal{X}$, the directed-cut method
-adds at most $K$ cuts, and the point it returns is optimal for the robust problem.
-\end{proposition}
-
-\paragraph{FO-CP's master.}
-Every cut network enters through the same ReLU embedding as the nominal network, with
-the same bounds on its inputs. We also tried linearizing the cut networks; the
-linearized cuts are not valid where a network's activation pattern changes.
-
-\section{The robust counterpart on the reactor}\label{app:ridge}
-
-Before the main line moved to networks trained end to end, the counterpart was run on
-the reactor with models affine in their labels (100 cost vectors, noise redrawn per
+We ran the robust counterpart~\eqref{eq:rc} on the reactor with models affine in their
+labels (100 cost vectors, noise redrawn per
 run, $\sigma = 2$ known, $\epsilon = 0.1$; feasibility against the clean-label model /
 the ODE; cost in \% of the objective range; the scenario radius by enumeration over a
 domain sample plus $0.1\sigma$).

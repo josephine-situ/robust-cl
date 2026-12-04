@@ -28,6 +28,9 @@ only, `paper.tex` untouched.
   vacuous.
 - The abstract and contributions 1–4 still describe the RC alone. Rewrite
   them for two methods.
+- **Structure (JS, 2026-12-04):** the paper leads with FO-CP; the RC and its
+  guarantee are the analysis that sizes FO-CP's radius ("Sizing the radius", after
+  FO-CP); the formulations appendix is dropped. This settles the RC's place above.
 
 **What changed from v2 (in v3).**
 

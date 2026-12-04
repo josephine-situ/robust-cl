@@ -30,7 +30,7 @@ outline Section 6 is a result until a probe says so.
 
 ## Methods
 
-- **RC (the paper's method)**: `f(x; θ̂) + R‖s(x)‖₂ <= b` for models affine in the
+- **RC (sizes FO-CP's radius; the paper leads with FO-CP, JS 2026-12-04)**: `f(x; θ̂) + R‖s(x)‖₂ <= b` for models affine in the
   labels, `f(x; θ(y)) = s(x)ᵀy + c(x)` (ridge on a feature map, last-layer network,
   trees with fixed splits). Theorem 1 holds at any RC-feasible `x*`. The current
   implementation is `experiments/probe_rc_ridge.py`; there is no `src/methods/rc.py` yet.

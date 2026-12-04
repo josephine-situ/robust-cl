@@ -1,6 +1,6 @@
 % Paper A: the robust counterpart for models affine in their labels, and its
-% guarantee at the optimizer's decision. Included by paper.tex in Section 3
-% (\input{paper_a_guarantee}). Proofs other than Theorem 1's are in
+% guarantee at the optimizer's decision: the analysis that sizes FO-CP's radius.
+% Included by paper.tex in Section 4, "Sizing the radius" (\input{paper_a_guarantee}). Proofs other than Theorem 1's are in
 % paper_a_proofs.tex (appendix).
 %
 % Rewritten 2026-12-03 for the final paper (two methods, several constraints, the
@@ -9,7 +9,7 @@
 % followed them for Sigma = sigma^2 I (commit 40acea5). Everything else is drafted
 % and not checked by JS.
 
-\subsection{The robust counterpart}\label{sec:rc}
+\subsection{Models affine in their labels}\label{sec:affine}\label{sec:rc}
 
 \begin{assumption}[Label noise]\label{ass:noise}
 \status{checked for $\Sigma = \sigma^2 I$}
@@ -57,9 +57,8 @@ the ellipsoid on the labels is an ellipsoid on the coefficients, so
 \eqref{eq:rc} is the familiar counterpart of ellipsoidal parameter uncertainty
 \citep{goldfarb2003robust, bertsimas2022robust}; the label-space form carries the
 same constraint, unchanged, to trees, forests and last-layer networks.
-Appendix~\ref{app:formulations} gives the formulations: one second-order cone for
-ridge regression and last-layer networks, a shift of each leaf value for a tree,
-and a cone or finitely many directed cuts for a forest.
+For ridge regression and last-layer networks~\eqref{eq:rc} is one second-order cone;
+for a tree it raises each leaf value by its own margin.
 
 \subsection{A guarantee at the optimizer's decision}\label{sec:theorem}
 
@@ -225,4 +224,4 @@ the rows that set the leaf values or the last layer, as in honest forests
 \citep{wager2018estimation}. On the reactor, a network fitted in the standard way
 and refit in its last layer reached $0.76$ against the clean-label model at a $0.90$
 target (Appendix~\ref{app:ridge}). A network trained end to end is not affine in its
-labels at all; Section~\ref{sec:focp} treats it.
+labels at all; Section~\ref{sec:radius-c} carries the radius to it.
