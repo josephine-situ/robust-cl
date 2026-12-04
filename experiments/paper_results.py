@@ -205,13 +205,17 @@ def load_multi(inst):
                 st = x["master_statuses"][-1]
             ok = bool(x["prescribed"]) and bool(nom["prescribed"])
             budgeted = inst == "pricing2"     # the grid's single-problem baselines, C-MICL std. included (--mip-limit 300), ran at 300 s
+            lim = (3600 if (kind == "wrapper" or budgeted or kind.startswith("focp")) else 300)
+            thr = 6 if inst == "pricing2" else 1
+            if x.get("mip_limit") is not None:     # rows that record their limit (C-MICL; grid limit-hit solves rerun at 3600 s, 6 cores, job 31528557)
+                lim = int(x["mip_limit"])
+                thr = 6 if lim == 3600 else thr
             rows.append(dict(inst=inst, k=r["redraw"], method=kind, p=prm, presc=bool(x["prescribed"]),
                              truth=bool(x.get("truth_ok")), clean=bool(x.get("clean_ok")),
                              cost=(100 * (nom["true_obj"] - x["true_obj"]) / abs(nom["true_obj"]) if ok else np.nan),
                              status=st, time=x["time_s"], conv=x.get("converged", x.get("loop_converged")),
                              iters=x.get("iters"), R=x.get("R"), P=P,
-                             limit=(3600 if (kind == "wrapper" or budgeted or kind.startswith("focp")) else 300),
-                             threads=(6 if inst == "pricing2" else 1)))
+                             limit=lim, threads=thr))
     return rows
 
 
@@ -268,7 +272,7 @@ def settings(df):
                         clean=pr.clean.mean() if len(pr) else np.nan, clean_se=_se(pr, "clean") if len(pr) else np.nan,
                         cost=pr.cost.mean(), cost_se=_se(pr, "cost") if len(pr) else np.nan,
                         opt=float(np.isin(st, SOLVED).mean()), time_med=float(g.time.median()),
-                        time_max=float(g.time.max()), limit=g["limit"].iloc[0] if "limit" in g else np.nan,
+                        time_max=float(g.time.max()), limit=g["limit"].max() if "limit" in g else np.nan,
                         threads=g["threads"].max() if "threads" in g else np.nan,
                         conv=float(g.conv.dropna().astype(bool).mean()) if "conv" in g and g.conv.notna().any() else np.nan))
     S = pd.DataFrame(out)
@@ -332,7 +336,7 @@ PRESCRIBED = [("nominal", 0.0, "Nominal"),
               ("focp", 1.0, "FO-CP, radius (c), known $\\sigma$"),
               ("focp_sh", 1.0, "FO-CP, radius (c), estimated $\\sigma$"),
               ("conformal1", 0.1, "Split conformal, $\\alpha = 0.1$"),
-              ("margin_cal", 0.9, "Margin, simulation-calibrated, 90\\% target"),
+              # ("margin_cal", 0.9, "Margin, simulation-calibrated, 90\\% target"),  # held out of the paper until JS decides (2026-12-03)
               ("cmicl2", 0.1, "C-MICL, $\\alpha = 0.1$"),
               ("cmicl2s", 0.1, "C-MICL, standardized width, $\\alpha = 0.1$"),
               ("wrapper", 0.0, "Wrapper, $P = 20$, $a = 0$ (no rule)"),

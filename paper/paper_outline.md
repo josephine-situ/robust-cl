@@ -531,7 +531,8 @@ with their setting read off the truth; FO-CP is the cheapest on WFP and 0.1 to 1
 behind elsewhere (`paper_plan.md`, "Finalization"). C-MICL's published width net cannot
 prescribe on the grid (≤ 0 at calibration points); a standardized-width variant is
 reported beside it in both tables, labeled as ours, not in place of it (decided
-2026-12-03), and it does not repair the grid either. The RC on affine models stays in the
+2026-12-03), and it does not repair the grid either (feasibility below 0.5 at every
+level, with its limit-hit solves rerun under the hour, job 31528557). The RC on affine models stays in the
 appendix.
 
 **Compute budget (JS, 2026-12-02):** every method gets the same wall-clock

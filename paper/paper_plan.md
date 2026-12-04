@@ -103,10 +103,14 @@ Estimated σ (R3): σ̂/σ medians 1.05 (grid) and 1.11 (pricing2); FO-CP with �
 1.00 for 13.4% (grid) and 10.1% (pricing2). Both pricing2 FO-CP rows fail the time rule
 narrowly (94% and 93% proved optimal).
 C-MICL standardized width: it does not repair the grid. The quantile is still infinite
-in 574 of 1,200 solves (1,096 as published), and 308 more reach the grid's 300-s
-single-problem limit; at α = 0.1 it prescribes in 9 of 100 runs. On pricing2 it is no
-better than published. The grid's single-problem baselines ran at 300 s on one core
-(not the hour); this binds only for C-MICL and is stated in the paper.
+in 574 of 1,200 solves (1,096 as published): every run at α ≤ 0.05, 82 of 100 at
+α = 0.1. On pricing2 it is no better than published. The grid's single-problem
+baselines ran at 300 s on one core (not the hour); this bound only for C-MICL, and
+its 318 solves that reached 300 s (308 standardized, 10 published) were rerun under
+the hour on six cores (job 31528557, 2026-12-03): 251 close, 67 still reach the hour.
+The standardized width now prescribes in 18 of 100 runs at α = 0.1 (was 9) and passes
+the time rule only at α = 0.5 (two-sided); its true feasibility is below 0.5 at every
+level, so it never reaches 0.9 and no conclusion changes.
 
 **R4 done (job 31483849).** The ten reactor and diet FO-CP runs where the old
 protocol (one core, 120-s masters, 20 rounds) could have bound were rerun under the

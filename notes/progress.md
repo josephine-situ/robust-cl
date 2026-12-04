@@ -1313,6 +1313,91 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-03 (late): Choosing the margin without the truth; certified margins as a fast fallback; grid C-MICL under the hour
+
+Two new methods are tested and kept out of the paper until JS decides. The grid's
+C-MICL runs are redone under the hour; no conclusion changes.
+
+**Simulation-calibrated margin (method).** The constant margin is the cheapest method
+at equal feasibility on the grid and pricing2, but only with its size read off the
+truth. This test asks whether the size can be chosen from the data alone, using a
+parametric bootstrap.
+- Stand-in truth: g = f(·; θ0), the fitted model.
+- B = 50 simulated label sets y_b = g(X) + e_b at the known noise level. For
+  pricing2 this is the per-row Poisson sd, with labels boxed at 0.
+- Each simulated fit is retrained from θ0, θ_b = T(y_b).
+- The nominal problem is solved on each θ_b, at each margin on the grid.
+- A simulated decision counts as violating if the simulation's clean-label model T(g)
+  misses a limit. This mirrors judging the real decision against T(y*). Judging
+  against g itself found no violations (reactor r44): it compares a twice-shrunk fit
+  with a once-shrunk one.
+- m̂(ε) is the smallest margin whose violation rate is ≤ ε. The real decision is the
+  existing margin row at m̂.
+
+`experiments/probe_bootcal.py`, jobs 31529835–41, 100 redraws each.
+
+**Simulation-calibrated margin (results).** Each cell is truth / clean-label
+feasibility, then cost, at targets 0.9 / 0.95.
+
+| setting | truth | clean | cost |
+|---|---|---|---|
+| grid | 0.92 / 0.95 | 0.94 / 0.95 | 4.0 / 4.6% |
+| pricing2 | 0.82 / 0.93 | 0.85 / 0.97 | 2.5 / 3.0% |
+| reactor, ODE | 0.52 / 0.59 | 0.74 / 0.89 | 2.6 / 3.1% |
+| reactor, net | 0.66 / 0.72 | 0.85 / 0.89 | 2.4 / 3.0% |
+| WFP | 0.30 / 0.33 | 0.58 / 0.65 | 1.0 / 1.2% |
+
+- It meets its target on the near-linear instances: 0.92 at 4.0% on the grid,
+  against FO-CP's 1.00 at 12.3%.
+- It misses badly on the curved ones, even against the clean-label model.
+- The simulation cannot see approximation error, and its warm retrain understates
+  how far retraining moves a curved fit. So the size cannot be set without the truth
+  in general, which is the gap FO-CP's certificate closes.
+
+**Certified margins (method).** FO-CP's separation and certificate, but the master
+holds one uniform margin instead of cut networks: m ← max(m, h0 − h_worst + τ).
+Same stored θ0, radius (c), τ = 0.05σ, starts and 1-hour budget as FO-CP.
+- With exact separation, the decision is feasible for the robust problem, so it can
+  at best tie FO-CP.
+- It ties only when retraining shifts the constraint uniformly.
+
+`experiments/probe_cmargin.py`, jobs 31531397/99, 31531474, 100 redraws each.
+
+**Certified margins (results).**
+
+| setting | truth / clean | cost (FO-CP) | median time (max) | FO-CP median (max) |
+|---|---|---|---|---|
+| reactor, ODE | 0.98 / 1.00 | 8.2% (4.8%) | 86 s (462) | 943 s (3,670) |
+| reactor, net | 1.00 / 1.00 | 7.5% (4.7%) | 92 s (368) | 804 s (3,320) |
+| WFP | 0.96 / 0.96 | 7.3% (4.3%) | 28 s (134) | 161 s (1,380) |
+
+- 4 of the 100 WFP runs have no decision.
+- The median per-run gap to FO-CP is 1–2 points, with a tail to +20–35.
+- The earlier grid run tied FO-CP: 12.5% for both, 60 s against 89 s (20 redraws).
+- On the old pricing instance it found no decision in any of 20 redraws.
+- The cut networks are what make FO-CP cheap on curved constraints. Certified
+  margins are a 5–10× faster certified fallback.
+- Proposed to JS: an ablation in the FO-CP section plus an appendix table, and the
+  calibrated margin in the discussion. Neither is in the paper yet.
+
+**Grid C-MICL under the hour (job 31528557).**
+- The grid's single-problem baselines had run at probe_multi's 300-s default on one
+  core. That was an oversight: they ran before the 1-hour budget was set.
+- The 318 C-MICL solves that reached 300 s were rerun at 1 hour on 6 cores, with
+  `--redo-limit-hit`. Of these, 308 used the standardized width and 10 the published
+  one. The replaced rows are kept under `superseded`. Nothing else changed (checked
+  file by file).
+- 251 now close and 67 still reach the hour. With the standardized width:
+  - Every run at α ≤ 0.05 still has an infinite quantile, and 82 of 100 at α = 0.1.
+  - At α = 0.1 it now prescribes in 18 of 100 runs (was 9), with truth 0.39 at 14.7%.
+  - Truth feasibility is below 0.5 at every level, so it never reaches the
+    equal-feasibility levels.
+  - It passes the time rule only at α = 0.5.
+- The published width is unchanged: its quantile is infinite in 1,096 of 1,200 solves.
+- The paper's C-MICL paragraph, protocol note, compute paragraph, caption and the
+  appendix compute table are updated. `paper_results.py` now reads each row's own
+  limit.
+
 ## 2026-12-03 (night): All runs in: at equal feasibility the constant margin is cheapest on the grid and pricing; standardizing C-MICL's width does not rescue the grid
 
 **Method.** The last runs, all 100 redraws each:
