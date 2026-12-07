@@ -1313,6 +1313,75 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-07: One FO-CP protocol everywhere; a 95% target; more data does not fix the nominal; a robust objective makes the revenue promise honest; real chemotherapy has nothing to protect
+
+**Methodology changed.**
+- **One compute protocol for every FO-CP decision** (JS, 2026-12-04): every setting,
+  every radius scale, both targets and the estimated noise level. The protocol is
+  1 hour on 6 cores, 60-s intermediate masters, MIP start, no round cap, and the
+  certified-best fallback.
+  - Before this, the reactor, WFP and grid ran on 1 core with 120- or 300-s masters
+    and a 20-round cap.
+  - Baselines: every solve that hit a shorter limit or ran on 1 core was rerun under
+    the hour on 6 cores. That is 78 solves: 73 now close and 5 reactor wrapper solves
+    still use the hour.
+  - An FO-CP run whose master is proved infeasible (an abstention) counts as solved,
+    per the stated rule. JS to confirm.
+  - Jobs 31604443–55, 31605129/30, 31605957, 31603203, 31603202; commit 32dbe09.
+- **A second target, 95%:** FO-CP at radius (c) for epsilon = 0.05, read off the
+  stored draws, against split conformal and C-MICL at alpha = 0.05.
+
+**Results.**
+- **Protocol reruns:** most decisions move slightly, and feasibility and cost barely
+  change. The exception is WFP at radius (c): 0.96 → 0.94 against the truth (clean
+  0.99). So the claim is now "meets its 90% target in every setting (0.94 to 1.00)",
+  not "at least 95%".
+  - At equal feasibility the reactor gets 0.1–0.2 points cheaper. On WFP, FO-CP's
+    frontier ends at 0.94, so at 0.95 only the margin is placed.
+  - Pricing's FO-CP rows pass the time-limit rule (95% and 96%) under the abstention
+    counting.
+- **95% target:**
+  - FO-CP reaches 0.99–1.00 against the truth everywhere, at 0.4–1.9 points more than
+    at 0.1. On pricing only 92% of runs are solved, so it fails the rule there.
+  - Split conformal: 0.89 on the reactor ODE arm, 0.73 on WFP.
+  - C-MICL: 0.70–0.72 on the reactor and WFP; it cannot prescribe on the grid and
+    prescribes in 38% of pricing runs.
+- **Training-set size**, WFP n = 1,250 / 2,500 / 5,000 and the grid n = 150 / 300 /
+  600 (jobs 31603736/37, 31603801/02; commit 503c0ab):
+  - The nominal meets the truth in at most 18% (WFP) and 4% (grid) of runs at every n.
+  - FO-CP stays at 0.94–1.00 with no retuning, and its cost falls with n (WFP 5.0 →
+    3.2%, grid 15.1 → 11.2%). The radius is flat or rises slightly; the network's
+    sensitivity to the labels falls.
+  - Split conformal misses on WFP at every n (0.58–0.71).
+  - C-MICL improves with its calibration set (0.29 → 0.81) and cannot prescribe on the
+    grid at any n.
+- **Robust objective on pricing** (job 31614178; commit 365337d): it does not change
+  true revenue.
+  - Protecting revenue alone moves 1 decision of 100 and turns the predicted revenue
+    into a promise kept in 100% / 99% of runs (truth / clean). The nominal keeps its
+    promise in 50% / 19%, and constraints-only FO-CP in 24% / 31%.
+  - With the constraints protected too, it costs 0.55 ± 0.08 points more (9.27% vs
+    8.86%).
+  - Proposed framing: a certified lower bound on a learned objective, not a
+    feasibility.
+- **Real chemotherapy pilot, 10 cohorts** (jobs 31603764, 31604692, 31605147;
+  commit 27de031): no-go as designed.
+  - The ground-truth ensemble finds the nominal feasible on all 10 cohorts.
+  - FO-CP abstains on 10 of 10 at the union radius and 9 of 10 at the cohort radius.
+  - The networks explain 10–24% of the variance, and the binomial noise plug-in
+    understates the out-of-fold residuals by 2.2–6.5 times.
+
+**Open.**
+- Still from earlier protocols, being rerun: the gap-aware radius, the model-bias
+  additions and the calibration figure.
+- JS to decide:
+  - the abstention counting;
+  - whether the 95% table goes in the main text (it is in the appendix for now);
+  - the robust-objective paragraph;
+  - whether R5 is dropped or gets one limitation sentence.
+- The cohort-50 disagreement between the separation certificate and r-hat is
+  unexplained.
+
 ## 2026-12-03 (late): Choosing the margin without the truth; certified margins as a fast fallback; grid C-MICL under the hour
 
 Two new methods are tested and kept out of the paper until JS decides. The grid's

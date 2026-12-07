@@ -65,7 +65,8 @@ argument also gives a certified level that bounds the violation probability of a
 method's decision. The instances are a membrane reactor, judged against two different
 truths, a diet problem, a distribution grid with four voltage limits and a pricing
 problem with four capacities: five settings in all. At its prescribed radius the method
-meets the true constraints in 96\% to 100\% of runs with no tuning. Split conformal and
+meets the true constraints in 94\% to 100\% of runs with no tuning, against a 90\%
+target. Split conformal and
 conformal constraint learning, whose levels hold at a random input rather than at the
 optimizer's decision, fall short of their target on three of the five settings, and
 conformal constraint learning cannot prescribe a decision on a fourth. At equal
@@ -159,18 +160,18 @@ however the decision was selected.
 \end{enumerate}
 
 \paragraph{What the experiments show.}
-FO-CP at its prescribed radius is the only method whose prescribed setting meets the
-true constraints in at least 95\% of runs in every setting (0.96 to 1.00), with no
-tuning and no ground truth. At equal feasibility FO-CP is not the cheapest. With their
+FO-CP at its prescribed radius is the only method whose prescribed setting meets its
+90\% target against the truth in every setting (0.94 to 1.00), with no tuning and no
+ground truth; at a 95\% target it reaches 0.99 to 1.00. At equal feasibility FO-CP is not the cheapest. With their
 settings read off the ground truth, the bootstrap wrapper is cheaper on both reactor
 settings and the constant margin on the grid and the pricing instance, by 0.1 to 1.4
 points of the objective. Split conformal supplies a margin size from the data, but its
 level holds at a random input: at the optimizer's decision it falls short on the curved
 instances and overshoots on the nearly linear ones. We know of no procedure that
-supplies the wrapper's setting. FO-CP is the cheapest on the diet problem. Because the radius is a
+supplies the wrapper's setting. FO-CP is the cheapest on the diet problem at 0.9. Because the radius is a
 supremum over the decision set, protecting every decision costs little on the reactor
 and the diet problem, whose constraints are curved and noisy (4.3\% to 4.8\% of the
-objective at 0.96 feasibility), and more on the nearly linear grid and pricing
+objective at 0.94 to 0.98 feasibility), and more on the nearly linear grid and pricing
 instances (12.3\% and 8.9\% at 1.00).
 
 % ---------------------------------------------------------------------------
@@ -373,7 +374,9 @@ seconds, the separation starts run in parallel, and there is no cap on the numbe
 rounds. If the budget runs out, FO-CP reports the best decision that separation
 certified at any round (one at which no violating relabeling was found), with whether
 the master at that round was solved to proven optimality. The first round's master is
-the nominal problem, so a decision always exists once separation certifies one.
+the nominal problem, so a decision always exists once separation certifies one. The
+budget is checked before each round, so a loop can overrun it by one separation (by at
+most 178 seconds in our runs). A run whose master is proved infeasible abstains.
 
 % ===========================================================================
 \section{Sizing the radius}\label{sec:radius}
@@ -583,21 +586,20 @@ varies from run to run, so at equal feasibility the constant margin stands for i
 Every method gets one hour on six cores per decision: the wrapper's single solve, each
 single-problem baseline, and FO-CP's whole loop. A setting is reported only where at
 least 95\% of its runs are solved to proven optimality (or proved infeasible) within
-its limit; settings that fail are flagged in the tables and drawn hollow in the figures,
+its limit (an FO-CP run that abstains because its master is proved infeasible counts as
+solved); settings that fail are flagged in the tables and drawn hollow in the figures,
 and they do not enter the equal-feasibility comparison. Gurobi 13 solves every
-mixed-integer program with default parameters. The grid's single-problem baselines
-were run with a 300-second limit on one core before the budget was fixed; the limit
-binds only for C-MICL, and every C-MICL solve that reached it was rerun under the hour
-on six cores (Section~\ref{sec:limits}). Appendix Table~\ref{tab:compute} lists,
-per instance and method, the limit and cores each run used and its solve times.
-The reactor and diet FO-CP runs were made before the budget was fixed, on one core
-with 120-second master problems and a cap of 20 rounds. The ten runs where that protocol
-could have bound (a master problem reached its limit or the loop reached the cap) were
-rerun under the budget. Nine converge; the tenth, on the reactor, uses the hour and
-returns its fallback decision, which is feasible against the truth. No feasibility or
-mean cost in the tables moves at the precision reported; only the fraction of runs
-proved optimal rises. The other runs converged with every master proved optimal, well
-inside the hour, so the budget could not have changed them.
+mixed-integer program with default parameters. Every FO-CP decision, at every radius,
+target level and noise estimate, runs under the protocol of Section~\ref{sec:focp}.
+The single-problem baselines on the reactor, the diet problem and the grid were first
+run with a shorter limit (120 or 300 seconds), some on one core. A solve proved optimal
+under a shorter limit returns the same decision under the hour, so we reran under the
+hour on six cores every baseline solve that reached its limit: 78 solves on the
+reactor, the diet problem and the grid, of which 73 now close and 5 wrapper solves on
+the reactor still use the hour, and the grid's C-MICL solves
+(Section~\ref{sec:limits}). Every reported decision is therefore the one the
+one-hour, six-core budget gives. Appendix Table~\ref{tab:compute} lists, per instance
+and method, the limit and cores each run used and its solve times.
 
 \paragraph{Measures.}
 Feasibility is the fraction of the 100 runs whose decision meets every learned
@@ -625,13 +627,13 @@ no decision is prescribed; the standardized width (ours) prescribes in 18 runs o
 \end{table}
 
 Table~\ref{tab:prescribed} reports each method at its prescribed setting. The nominal
-decision meets the truth in 2\% to 33\% of runs. FO-CP at radius (c) meets it in 96\%
+decision meets the truth in 2\% to 33\% of runs. FO-CP at radius (c) meets it in 94\%
 to 100\% and the clean-label model in 98\% to 100\%, on every instance. With the noise
 level estimated out of fold, which runs 5\% to 22\% above the true level (median over
-runs), it reaches 98\% to 100\% at 0.3 to 1.2 points more cost. On pricing, both FO-CP
-rows narrowly fail the time-limit rule (93\% and 94\% of runs proved optimal): a master
-problem that embeds many revenue networks is hard to close within the hour, and those
-runs return their certified best decision.
+runs), it reaches 98\% to 100\% at 0.3 to 1.2 points more cost. On pricing, FO-CP's
+rows only just pass the time-limit rule (95\% and 96\% of runs solved): a master
+problem that embeds many revenue networks is hard to close within the hour, and the
+runs that do not close return their certified best decision.
 
 The conformal methods meet their level on some instances and not on others. Split
 conformal at $\alpha = 0.1$ reaches 0.76 against the reactor's ODE and 0.64 on the
@@ -641,6 +643,15 @@ fitted model is most optimistic. On the nearly linear grid and pricing instances
 same split-conformal margin overshoots, at 1.00 feasibility for 7.5\% and 6.9\% of the
 objective. The wrapper at $a = 0$ reaches 0.77 (diet) to 1.00 (pricing), so its level at
 a fixed setting depends on the instance.
+
+\paragraph{A 95\% target.}
+At $\epsilon = 0.05$, radius (c) is read off the same 200 draws per run. FO-CP meets the
+truth in 99\% to 100\% of runs on every instance, at 0.4 to 1.9 points more than at
+$\epsilon = 0.1$, although on pricing only 92\% of its runs are solved within the hour,
+short of the rule. At $\alpha = 0.05$ split conformal reaches 0.89 against the reactor's
+ODE and 0.73 on the diet problem, and C-MICL 0.70 to 0.72 on the reactor and the diet
+problem; on the grid C-MICL cannot prescribe, and on pricing it prescribes in 38\% of
+runs (Appendix Table~\ref{tab:prescribed95}).
 
 \subsection{At equal feasibility}\label{sec:equal}
 
@@ -668,14 +679,16 @@ in parentheses (Section~\ref{sec:limits}).}
 
 Figure~\ref{fig:frontiers} and Table~\ref{tab:equal} compare the methods at equal
 feasibility against the truth. FO-CP's curve lies below the constant margin's on the
-reactor and the diet problem; at 0.95 against the reactor's ODE it costs 4.7\%, where
+reactor and the diet problem; at 0.95 against the reactor's ODE it costs 4.6\%, where
 the margin needs 7.7\%. C-MICL reaches 0.9 only on the pricing instance, at 5.0\%. The
 wrapper with its setting read off the truth is cheaper than FO-CP on both reactor arms
-at both levels (at 0.95, 4.0\% against 4.7\% on the ODE arm, where it needs 50 networks
-to get there, and 3.0\% against 4.4\% on the network arm). On the diet problem, OptiCL's
+at both levels (at 0.95, 4.0\% against 4.6\% on the ODE arm, where it needs 50 networks
+to get there, and 3.0\% against 4.2\% on the network arm). On the diet problem, OptiCL's
 own instance, the wrapper never reaches 0.9 against the truth, even with 50 networks
-(0.89), and FO-CP is the cheapest method at both levels, narrowly ahead of the constant
-margin. On the nearly linear grid and pricing instances the constant margin is the
+(0.89). FO-CP is the cheapest method there at 0.9, narrowly ahead of the constant
+margin (3.8\% against 3.9\%); its frontier ends at 0.94 at radius (c), so at 0.95 only
+the margin is placed (4.3\%), while FO-CP's radius for a 95\% target reaches 0.99 at
+4.8\% (Appendix Table~\ref{tab:prescribed95}). On the nearly linear grid and pricing instances the constant margin is the
 cheapest: 3.6\% and 3.9\% on the grid at 0.9 and 0.95, against FO-CP's 3.7\% and 4.5\%,
 and 2.7\% and 2.9\% on pricing, against 3.0\% and 3.7\%. FO-CP is cheaper than the
 wrapper on the grid at both levels and on pricing at 0.9, and its prescribed point lies
@@ -695,7 +708,7 @@ The radius is a supremum over the decision set, so FO-CP protects decisions the
 optimizer never visits, and its prescribed point overshoots where the error is
 uniform. Median radii are 4.4 and 4.2 noise standard deviations on the reactor's arms,
 6.9 on the diet problem, 5.1 on the grid and 5.7 on pricing. On the reactor and the
-diet problem the prescribed point lands at 0.96 to 0.97 against the truth; on the grid
+diet problem the prescribed point lands at 0.94 to 0.98 against the truth; on the grid
 and pricing it lands at 1.00, at 12.3\% and 8.9\% of the objective,
 where half the radius already gives 0.99 and 0.91. Pricing's 8.9\% is about the revenue
 gain that price optimization delivers in practice \citep{ferreira2016analytics,
@@ -711,6 +724,36 @@ the diet problem FO-CP at that radius reaches only 0.63 to 0.74 against the trut
 $R\|\tilde s(x^\star)\|_\Sigma$ at about a third of binding limits, so the first-order
 argument the gap-aware radius relies on fails there. Section~\ref{sec:discussion}
 discusses a radius over a smaller decision set.
+
+\subsection{Training-set size}\label{sec:nsweep}
+
+\begin{table}[t]
+\centering\small
+\caption{The diet problem and the grid with the training set halved and doubled, 100
+runs each, every method under the same protocol; $^*$: the size used elsewhere. Truth,
+Clean: feasibility; Cost: as in Table~\ref{tab:instances}; Optimal: fraction of FO-CP
+runs solved; $R$: median radius (c) in noise standard deviations; split conformal and
+C-MICL at $\alpha = 0.1$ (``--'': C-MICL cannot prescribe). Cost at 0.9: interpolated
+at 0.9 feasibility against the truth, along radius scales 0.5, 0.75 and 1 for FO-CP
+(shared across $n$; on the grid the loosest already exceeds 0.9, so the entry is an
+upper bound, and Table~\ref{tab:equal}'s 3.7 uses smaller scales) and along the
+constant margin's sizes.}\label{tab:nsweep}
+
+\resizebox{\textwidth}{!}{\input{tables/nsweep}}
+\end{table}
+
+More data does not remove the failure (Table~\ref{tab:nsweep}). With the training set
+halved or doubled, the nominal decision meets the truth in at most 18\% of runs on the
+diet problem and 4\% on the grid. FO-CP's prescribed radius needs no retuning: its
+feasibility against the truth stays between 0.94 and 1.00 at every size, while its cost
+falls with $n$ (5.0\% to 3.2\% on the diet problem, 15.1\% to 11.2\% on the grid)
+because the trained network becomes less sensitive to its labels; the radius itself,
+in noise standard deviations, is flat on the grid and rises slightly on the diet
+problem (6.1 to 7.9). Split conformal's shortfall on the diet problem persists at every
+size (0.58 to 0.71). C-MICL approaches the target there only as its calibration set
+grows (0.29 to 0.81), and on the grid its published width cannot prescribe at any size.
+At 0.9 feasibility FO-CP stays cheaper than the constant margin on the diet problem at
+every size, and the margin stays cheaper on the grid.
 
 \subsection{The check at the decision}\label{sec:check}
 
@@ -743,10 +786,11 @@ that error.
 \subsection{Limitations, with evidence}\label{sec:limits}
 
 \paragraph{Approximation error.}
-The guarantee is against the clean-label model, and on the reactor's ODE arm the gap to
-the truth is visible: FO-CP at its prescribed radius is 0.99 against the clean-label
-model and 0.96 against the ODE, while on the network arm, where the model can represent
-the truth, the two agree. Two additions raise feasibility against the ODE: a margin
+The guarantee is against the clean-label model, and where the network cannot represent
+the truth the gap is visible: FO-CP at its prescribed radius is 0.99 against the
+clean-label model and 0.94 against the truth on the diet problem, and 0.99 and 0.98
+against the reactor's ODE, while on the reactor's network arm, where the model can
+represent the truth, the two agree. Two additions raise feasibility against the ODE: a margin
 equal to the out-of-fold residual error beyond the known noise, and OptiCL's
 convex-hull trust region. Each raises it from 0.96 to 1.00 or 0.98, at 1.7 to 1.8 points
 more. Neither is worth the cost: both cost as much on the network arm, which has no
@@ -771,10 +815,10 @@ equal feasibility (Table~\ref{tab:equal}). The width is itself a learned model, 
 the grid how it is fitted decides whether the method can prescribe at all.
 
 \paragraph{Compute.}
-FO-CP's loop retrains the network many times; its median time is 6 to 7 minutes on
-the reactor (mostly on one core), about one minute on the diet problem and the grid, and
-7 minutes on pricing on six cores. A single reactor run uses the whole hour (Appendix
-Table~\ref{tab:compute}). Each cut embeds another network, so the master problem grows
+FO-CP's loop retrains the network many times. At its prescribed radius, on six cores,
+its median time is about 3 minutes on the reactor, 80 seconds on the diet problem, 2
+minutes on the grid and 10 minutes on pricing. One reactor run per target level uses
+the whole hour and returns its fallback decision (Appendix Table~\ref{tab:compute}). Each cut embeds another network, so the master problem grows
 with the number of rounds. The single-problem baselines solve in seconds, except
 C-MICL, which embeds a second network per constraint: its median is about a minute on
 pricing, and on the grid its standardized-width variant reaches the hour in 67 of
@@ -840,8 +884,19 @@ single-problem baselines ran at 300 s on one core, not the hour; this bound only
 C-MICL (318 solves at the limit, 308 of them with the standardized width). Those 318
 were rerun under the hour on six cores (job 31528557): 251 now close, 67 still reach
 the limit, and the standardized width prescribes in 18 runs of 100 at $\alpha = 0.1$
-(was 9), with true feasibility below 0.5 at every level, so no conclusion changes. (d) On pricing both FO-CP
-rows fail the time rule narrowly (93\% and 94\% proved optimal).
+(was 9), with true feasibility below 0.5 at every level, so no conclusion changes. (d)
+One FO-CP protocol everywhere (JS, 2026-12-04; commit 32dbe09): every FO-CP decision,
+every scale, both targets and the estimated noise level rerun under the Budget
+paragraph's protocol (jobs 31604443--55, 31605129/30, 31605957). WFP at radius (c) falls
+from 0.96 to 0.94 against the truth (clean 0.99), so the old claim ``at least 95\% in
+every setting'' is now ``meets its 90\% target in every setting''; on WFP FO-CP no
+longer reaches 0.95 along its frontier. The reactor gets 0.1 to 0.2 points cheaper at
+equal feasibility. \textbf{For JS to confirm:} an FO-CP run that abstains (master proved
+infeasible) now counts as solved, per the stated rule; with it pricing's FO-CP rows pass
+the rule (95\% and 96\%; they were 93\% and 94\%). Compute matching (job 31603203): 78
+baseline solves rerun under the hour on six cores; 73 close, 5 reactor wrapper solves
+still reach the hour. Still from earlier protocols, being rerun: the gap-aware radius,
+the model-bias additions and the calibration figure.
 
 \textbf{Decided for JS to review} (JS delegated, 2026-12-03): (1) the estimated noise
 level is the out-of-fold estimate; the df-corrected in-sample estimate stays a
@@ -883,6 +938,17 @@ domain sample plus $0.1\sigma$).
     labels, the theorem's assumption fails and the scenario radius reaches 0.76 against
     the clean-label model.
 \end{itemize}
+
+\section{A 95\% target}\label{app:prescribed95}
+
+\begin{table}[h]
+\centering\small
+\caption{Each method at its prescribed setting for a 95\% target: FO-CP at radius (c)
+for $\epsilon = 0.05$, split conformal and C-MICL at $\alpha = 0.05$. Columns as in
+Table~\ref{tab:prescribed}. $^\dagger$: fails the time-limit rule.}\label{tab:prescribed95}
+
+\resizebox{\textwidth}{!}{\input{tables/prescribed95}}
+\end{table}
 
 \section{Compute}\label{app:compute}
 

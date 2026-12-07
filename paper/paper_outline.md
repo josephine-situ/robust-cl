@@ -514,6 +514,8 @@ Kept to about four pages. Proofs in the appendix.
 
 Three problems. Each subsection opens with its question.
 
+**Update (2026-12-07).** Every FO-CP decision now runs under one protocol (1 h on 6 cores, 60-s intermediate masters, MIP start, certified fallback); FO-CP at radius (c) meets its 90% target in every setting (0.94 to 1.00 against the truth; WFP 0.94); a 95% target (eps = 0.05) reaches 0.99 to 1.00 (appendix table); a training-set-size subsection (WFP and grid, n halved and doubled) shows the nominal's failure persists at every n and FO-CP's radius needs no retuning. Robust objective (pricing) and R5 (real chemotherapy, no-go) await JS (`paper_plan.md`).
+
 **The story (adopted by JS, 2026-12-03; numbers in `paper_plan.md`, "Finalization").**
 Four instances (reactor, WFP, grid, pricing2), CV-chosen networks. (1) FO-CP at its
 prescribed radius reaches its target against the truth on every instance, at the

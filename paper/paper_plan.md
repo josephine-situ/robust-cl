@@ -25,6 +25,50 @@ been run on the paper's design.
   C-MICL at alpha = 0.05; (iii) a training-size sweep, n halved and doubled, on WFP
   (curved) and the grid (nearly linear); (iv) real chemotherapy (R5) under OptiCL's
   protocol, judged by the ground-truth ensemble, with the noise level estimated.
+- *One FO-CP protocol everywhere.* Every FO-CP decision, in every setting and at both
+  target levels, runs under the protocol the paper's "Budget" paragraph states (pricing's
+  already): 1 hour on 6 cores, 60-s intermediate masters, MIP start, no round cap,
+  certified-best fallback. The reactor, WFP and grid rows at epsilon = 0.1 (120-s or
+  300-s masters, 20-round cap, 1 core) are rerun under it; the old rows stay only for a
+  comparison line. Baselines: after the limit-hit reruns every solve is proved optimal
+  or ran the full hour on 6 cores, which is the same footing.
+- *Real chemotherapy pilot (R5), 2026-12-07: no-go as designed* (jobs 31603764,
+  31604692, 31605147; commit 27de031). On 10 fixed test cohorts:
+  - the GT ensemble finds the nominal jointly feasible on all 10, so there is no
+    failure to protect against;
+  - FO-CP abstains on 10 of 10 at the union radius (6.12) and on 9 of 10 at the
+    per-cohort radius (4.5–5.1); every abstention is a master proved infeasible within
+    70 s;
+  - the networks explain 10–24% of the label variance;
+  - the binomial noise plug-in is too small (out-of-fold residuals are 2.2–6.5 times
+    it, from variation between trials), and correcting it only widens the set.
+  Open: on cohort 50 separation certified the decision at R = 4.68 while its
+  first-order r-hat is 0.38. A check of the [0,1] label box is pending before any
+  sentence uses it. Decision for JS: drop R5, or keep one limitation sentence (real
+  data with a feasible nominal and a tiny decision set leaves nothing to protect).
+- *Robust objective (JS, 2026-12-04: try it; framing open).* On pricing2, the one
+  learned objective: FO-CP with revenue as an epigraph output (t <= r(x; theta(y+Delta))),
+  joint radius over demands and revenue (shared Poisson noise), plus objective-only and a
+  scale frontier (`experiments/probe_robobj.py`). Proposed framing: not a feasibility but
+  the optimizer's curse on the objective. Report the true revenue, the promise gap
+  (promised t* minus true or clean revenue), and how often the promise is kept. Whether
+  it changes true revenue or only makes the promise honest decides where it goes in the
+  paper.
+  **Result (job 31614178, commit 365337d; 100 redraws):** it makes the promise honest
+  and leaves true revenue unchanged.
+  - Protecting revenue alone leaves the decision in place in 99 of 100 runs; the
+    promise drops by about 4% and is kept in 100% (truth) / 99% (clean).
+  - The nominal's promise is kept in 50% / 19% of runs.
+  - Constraints-only FO-CP promises about 1% too much and keeps it in only 24% / 31%.
+  - Protecting both, at s = 1: the promise is kept in 100% / 100%, at 9.27% revenue
+    lost against 8.86% for constraints only (+0.55 ± 0.08 paired).
+  - The frontier at 0.5 and 0.75 likewise costs 0.15 to 0.3 points more than
+    constraints-only.
+  - The joint radius is 1.2% above the constraints-only radius.
+  - Caveat: at s = 1 only 81% of runs are proved optimal, which fails the time-limit
+    rule.
+  Proposed for the paper: an optional certified lower bound on a learned objective,
+  nearly free on top of FO-CP; one paragraph on pricing, not a fifth feasibility.
 
 **Mode.** Remaining runs, then the paper rewritten from the outline (likely from
 scratch). The outline stays the method reference; this section replaces the
