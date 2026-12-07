@@ -71,7 +71,7 @@ conformal constraint learning, whose levels hold at a random input rather than a
 optimizer's decision, fall short of their target on three of the five settings, and
 conformal constraint learning cannot prescribe a decision on a fourth. At equal
 feasibility a constant margin or a bootstrap ensemble, with its setting read off the
-ground truth, is cheaper than the method on four of the five settings, by 0.1 to 1.4
+ground truth, is cheaper than the method on four of the five settings, by 0.1 to 1.2
 points of the objective. Protecting every decision costs little on curved, noisy
 constraints and more on nearly linear ones.
 \end{abstract}
@@ -164,7 +164,7 @@ FO-CP at its prescribed radius is the only method whose prescribed setting meets
 90\% target against the truth in every setting (0.94 to 1.00), with no tuning and no
 ground truth; at a 95\% target it reaches 0.99 to 1.00. At equal feasibility FO-CP is not the cheapest. With their
 settings read off the ground truth, the bootstrap wrapper is cheaper on both reactor
-settings and the constant margin on the grid and the pricing instance, by 0.1 to 1.4
+settings and the constant margin on the grid and the pricing instance, by 0.1 to 1.2
 points of the objective. Split conformal supplies a margin size from the data, but its
 level holds at a random input: at the optimizer's decision it falls short on the curved
 instances and overshoots on the nearly linear ones. We know of no procedure that
@@ -794,8 +794,8 @@ represent the truth, the two agree. Two additions raise feasibility against the 
 equal to the out-of-fold residual error beyond the known noise, and OptiCL's
 convex-hull trust region. Each raises it from 0.96 to 1.00 or 0.98, at 1.7 to 1.8 points
 more. Neither is worth the cost: both cost as much on the network arm, which has no
-bias, and they are dominated, since FO-CP at a larger radius reaches 0.9 and 0.95 against the ODE at 4.2\%
-and 4.7\%, where the radius-plus-margin combination needs 4.7\% and 5.4\%. We offer no
+bias, and they are dominated, since FO-CP at a larger radius reaches 0.9 and 0.95 against the ODE at 4.1\%
+and 4.6\%, where the radius-plus-margin combination needs 4.7\% and 5.4\%. We offer no
 fix; without an assumption on $h^\star$, none is available.
 
 \paragraph{C-MICL's learned width.}
