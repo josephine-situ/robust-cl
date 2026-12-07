@@ -431,14 +431,28 @@ def stage_focp(args):
     # --r-scale s (frontier): FO-CP at s x the stored radius (c) of the base run,
     # true sigma; FO-CP and the nominal only, tags _s<s>, on the stored theta0
     rs = getattr(args, "r_scale", None)
+    # --radius-eps e (2026-12-04, a second target level): radius (c) at e read off the
+    # base run's stored draws (no new draws); FO-CP and the nominal only, tags _e<e>
+    re_ = getattr(args, "radius_eps", None)
     gap = getattr(args, "radius", "plain") == "gap"     # the gap-aware radius (JS, 2026-12-02)
     if rs is not None and sh:
         raise SystemExit("--r-scale and --sigma-hat are separate runs")
     sig_m = (sigma_hat_for(sfx.strip("_") or "32x32", k, alpha, X, w.lb, w.ub_s, ybar, hidden=hidden, prefix="wfp_")
              if sh else SIGMA)
     vsfx = "_sh" if sh else (f"_s{rs:g}" if rs is not None else "")
+    if re_ is not None:
+        vsfx += f"_e{re_:g}"
     if gap:
         vsfx = "_gap" + vsfx
+    # --mip-start (JS, 2026-12-04): the uniform FO-CP protocol, probe_multi's focp() with
+    # --budget --inter-limit --mip-start; FO-CP and the nominal only, new files _sb<inter>,
+    # rows focpsb<inter> (last master) and focpsb<inter>c (the certified decision)
+    proto = bool(getattr(args, "mip_start", False))
+    vsfx_src = vsfx
+    if proto:
+        if not args.budget:
+            raise SystemExit("--mip-start is the budgeted protocol: pass --budget 3600")
+        vsfx += f"_sb{args.inter_limit:g}"
     vsfx += getattr(args, "suffix", "")       # R4 (2026-12-03): budget reruns write beside the originals
     st = Recorder(f"wfp_focp_r{k}{sfx}_a{alpha:g}" + vsfx,
                   dict(redraw=k, alpha=alpha, hidden=list(hidden), sigma=SIGMA, sigma_method=sig_m,
@@ -446,11 +460,30 @@ def stage_focp(args):
     rec = st.run(k)
     # fits, stored once (the cold fit is not reproducible across nodes)
     fpath = os.path.join(OUT_DIR, f"wfp_fits_r{k}{sfx}_a{alpha:g}.npz")
-    if (sh or rs is not None or gap) and not os.path.exists(fpath):
+    if (sh or rs is not None or gap or re_ is not None or proto) and not os.path.exists(fpath):
         raise SystemExit(f"{fpath} missing: --sigma-hat / --r-scale / --radius gap run on the stored theta0")
     if rs is not None and not gap and "radius" not in rec:      # reuse the base run's radius (c)
         base = json.load(open(os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}.json")))["runs"][str(k)]
         rec["radius"] = {"R": base["radius"]["R"], "from": "base run", "W": []}
+    if re_ is not None and "radius" not in rec:
+        rb = json.load(open(os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}.json")))["runs"][str(k)]["radius"]
+        Wb = np.sort(rb["W"])
+        kq = lambda e: min(int(np.ceil((len(Wb) + 1) * (1 - e))), len(Wb))
+        assert abs(Wb[kq(args.eps) - 1] - rb["R"]) < 1e-9, "stored draws do not reproduce the base run's R"
+        rec["radius"] = {"R": float(Wb[kq(re_) - 1]), "from": "base run draws", "eps": re_, "W": []}
+    if proto and not gap and "radius" not in rec:    # the protocol run reuses its original's radius, never redraws
+        src = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}{vsfx_src}.json")
+        rs_ = json.load(open(src))["runs"][str(k)].get("radius", {}) if os.path.exists(src) else {}
+        if "R" not in rs_:
+            raise SystemExit(f"{src}: no stored radius (the protocol run never redraws)")
+        rec["radius"] = dict(rs_, **{"from": os.path.basename(src), "W": []})
+    sfx_run = getattr(args, "suffix", "")
+    if sfx_run and "radius" not in rec:     # a rerun (_b) reuses its original's radius, never redraws
+        src = os.path.join(OUT_DIR, st.tag[:-len(sfx_run)] + ".json")
+        if os.path.exists(src):
+            rs_ = json.load(open(src))["runs"][str(k)].get("radius", {})
+            if "R" in rs_:
+                rec["radius"] = dict(rs_, **{"from": os.path.basename(src)})
     if os.path.exists(fpath):
         z = np.load(fpath)
         theta0, th_clean = z["theta0"], z["th_clean"]
@@ -529,18 +562,21 @@ def stage_focp(args):
                 "clean": float(model.predict(xx[None], th_clean)[0]), "truth": float(w.truth(xx)[0])}
     done, add = rows_adder(rec, st, judge, k)
 
-    def net_master(shift=0.0, cuts=(), limit=TIME_LIMIT):
+    def net_master(shift=0.0, cuts=(), limit=TIME_LIMIT, start=None):
         m, x = w.master()
         m.Params.TimeLimit = limit
         u = w.u_of(x)
         m.addConstr(model.gurobi_out(m, u, theta0) >= T_PAL + shift)
         for th in cuts:
             m.addConstr(model.gurobi_out(m, u, th) >= T_PAL + tau)
+        if start is not None:          # a partial MIP start on x (probe_multi's net_master)
+            for v_, val in zip(x, start):
+                v_.Start = float(val)
         return w.solve(m, x, cost)
 
     if ("nominal", 0.0) not in done:
         add("nominal", 0.0, net_master())
-    for mg in ([] if (sh or rs is not None or gap) else MARGINS):
+    for mg in ([] if (sh or rs is not None or gap or re_ is not None or proto) else MARGINS):
         if ("margin", mg) not in done:
             add("margin", mg, net_master(shift=mg))
 
@@ -550,7 +586,12 @@ def stage_focp(args):
         rec.pop("done", None)
         done.difference_update({d for d in list(done) if d[0] in ("cmicl", "conformal")})
         st.save()
-    if ("focp", 1.0) not in done:
+    pk = f"focpsb{args.inter_limit:g}" if proto else None
+    if proto and (pk + "c", 1.0) not in done:
+        _focp_protocol(args, rec, st, add, net_master, model, theta0, ybar, sig_m, R, tau, cost, n, k, pk,
+                       os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}{vsfx}_cuts.npz"),
+                       os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}.json"), re_)
+    if ("focp", 1.0) not in done and not proto:
         ck = os.path.join(OUT_DIR, f"wfp_focp_r{k}{sfx}_a{alpha:g}{vsfx}_cuts.npz")
         loop = rec.setdefault("loop", {"iters": []})
         cuts, zs = [], []
@@ -603,6 +644,7 @@ def stage_focp(args):
             a_worst = float(model.predict(x[None], att["theta"])[0])
             res = dict(res, time_s=time.time() - t_loop)
             add("focp", 1.0, res, R=R, iters=len(loop["iters"]), converged=conv, budget=args.budget,
+                grb_threads=int(os.environ.get("GRB_THREADS", "1") or 1), radius_eps=re_,
                 attack_worst=a_worst, attack_gap=(T_PAL - a_worst) / SIGMA)
         else:
             add("focp", 1.0, {"status": res["status"] if res else -1, "time_s": time.time() - t_loop,
@@ -611,7 +653,7 @@ def stage_focp(args):
     # C-MICL with the network as h (Ovalle et al.'s 2,300 / 200), split conformal
     pos = {r: i for i, r in enumerate(w.rest)}
     tr_i, cal_i = np.array([pos[r] for r in w.train]), np.array([pos[r] for r in w.cal])
-    if not (sh or rs is not None or gap) and not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
+    if not (sh or rs is not None or gap or re_ is not None or proto) and not {("cmicl", a) for a in CONF_ALPHAS} | {("conformal", 0.1)} <= done:
         # the same architecture as FO-CP's (one model per comparison); before
         # 2026-11-28 this used the default (32, 32) and an untagged fit file
         hm = MLPModel(X[tr_i], w.lb, w.ub_s, ybar[tr_i], alpha=alpha, hidden=hidden)
@@ -650,6 +692,117 @@ def stage_focp(args):
     rec["done"] = True
     st.save()
     _report(st.tag, k, rec)
+
+
+def _focp_protocol(args, rec, st, add, net_master, model, theta0, ybar, sig_m, R, tau, cost, n, k, kind, ck,
+                   base_path, re_):
+    """The uniform FO-CP protocol (JS, 2026-12-04) on WFP: probe_multi's focp() with
+    --budget --inter-limit --mip-start. One wall-clock budget per decision (masters
+    and separation), no round cap; masters before convergence stop at --inter-limit
+    seconds with their incumbent (one with no incumbent gets the rest of the
+    budget); a certified master that was not proved optimal is solved again with
+    the rest of the budget; MIP start: the cheapest decision in hand (the redraw's
+    margin decisions and every earlier master's) that meets the nominal constraint
+    and every cut. Rows <kind> (the last master's decision) and <kind>c (the
+    cheapest decision separation certified at any round, with its master's
+    status). Checkpointed per round."""
+    from probe_focp import ascend
+    from gurobipy import GRB as _GRB
+    budget, inter = float(args.budget), float(args.inter_limit)
+    loop = rec.setdefault("loop", {"iters": []})
+    cuts, zs = [], []
+    if os.path.exists(ck) and loop["iters"]:
+        z_ = np.load(ck)
+        cuts, zs = list(z_["cuts"]), list(z_["zs"])
+    rng = np.random.default_rng([args.seed, k, 13, len(loop["iters"])])
+    cands = []
+    if os.path.exists(base_path):
+        cands = [np.array(r["x"]) for r in json.load(open(base_path))["runs"][str(k)]["rows"]
+                 if r["kind"] == "margin" and r.get("x") is not None]
+    statuses = [i["status"] for i in loop["iters"] if "status" in i]
+    n_started, n_masters = 0, 0
+    used0 = loop["iters"][-1].get("wall", 0.0) if loop["iters"] else 0.0     # budget used before a preemption
+    t_loop, conv, res, final = time.time(), False, None, False
+
+    def used():
+        return used0 + time.time() - t_loop
+
+    def best_start():
+        best, bv = None, np.inf
+        for xx in cands:
+            ok = float(model.predict(xx[None], theta0)[0]) >= T_PAL
+            ok = ok and all(float(model.predict(xx[None], th)[0]) >= T_PAL + tau for th in cuts)
+            if ok and float(cost @ xx) < bv:
+                best, bv = xx, float(cost @ xx)
+        return best
+    while used() < budget:
+        stx = best_start()
+        n_started += stx is not None
+        lim = max(1.0, budget - used()) if final else min(inter, budget - used())
+        res = net_master(cuts=cuts, limit=lim, start=stx)
+        n_masters += 1
+        statuses.append(res["status"])
+        if res["x"] is None:
+            if not final and res["status"] == _GRB.TIME_LIMIT and used() < budget - 1:
+                final = True                                  # no incumbent in `inter`: give it the rest
+                continue
+            break
+        x = res["x"]
+        cands.append(x)
+        starts = [("zero", np.zeros(n))]
+        if cuts:
+            hs = [float(model.predict(x[None], th)[0]) for th in cuts]
+            starts.append(("warm", zs[int(np.argmin(hs))]))
+        for j in range(4):
+            g = rng.standard_normal(n)
+            starts.append((f"random{j}", R * g / np.linalg.norm(g)))
+        t1 = time.time()
+        best = ascend(model, x, ybar, sig_m, R, theta0, starts, args.lam_rel, max_steps=20)
+        worst = float(model.predict(x[None], best["theta"])[0])
+        it = {"obj": float(cost @ x), "worst": worst, "master_s": res["time_s"], "sep_s": time.time() - t1,
+              "status": res["status"], "n_cuts": len(cuts), "starts": best["starts"], "final": final,
+              "n_masters": n_masters, "mip_start": stx is not None}
+        loop["iters"].append(it)
+        print(f"{kind} r{k} iter {len(loop['iters'])}: obj {cost @ x:.3f} h {model.predict(x[None], theta0)[0]:.4f} "
+              f"worst {worst:.4f} (master {res['time_s']:.0f}s st {res['status']}{' final' if final else ''}, "
+              f"sep {time.time() - t1:.0f}s)", flush=True)
+        if worst >= T_PAL:
+            it["cert_x"] = x.tolist()        # separation certifies this decision
+            it["wall"] = used()
+            st.save()
+            if res["status"] != _GRB.OPTIMAL and not final and used() < budget - 1:
+                final = True                 # certified incumbent: now solve this master properly
+                continue
+            conv = True
+            break
+        final = False
+        cuts.append(best["theta"])
+        zs.append(best["z"])
+        it["wall"] = used()
+        np.savez(ck, cuts=np.array(cuts), zs=np.array(zs))
+        st.save()
+    thr = int(os.environ.get("GRB_THREADS", "1") or 1)
+    common = dict(R=R, budget=budget, inter=inter, grb_threads=thr, radius_eps=re_, mip_start=True)
+    if res is not None and res["x"] is not None:
+        add(kind, 1.0, dict(res, time_s=used()), iters=len(loop["iters"]), converged=conv,
+            master_statuses=statuses, n_masters=n_masters, n_started=n_started, **common)
+    else:
+        add(kind, 1.0, {"status": res["status"] if res else -1, "time_s": used(), "x": None},
+            iters=len(loop["iters"]), converged=False, master_statuses=statuses, **common)
+    cert = [i for i in loop["iters"] if "cert_x" in i]
+    if cert:
+        b = min(cert, key=lambda i: i["obj"])
+        xc = np.array(b["cert_x"])
+        starts = [("zero", np.zeros(n))] + [
+            (f"random{j}", R * g / np.linalg.norm(g)) for j, g in enumerate(rng.standard_normal((args.attack_starts, n)))]
+        att = ascend(model, xc, ybar, sig_m, R, theta0, starts, args.lam_rel, max_steps=args.attack_steps, halvings=8)
+        a_worst = float(model.predict(xc[None], att["theta"])[0])
+        add(kind + "c", 1.0, {"status": b["status"], "time_s": used(), "x": xc, "mip_gap": None},
+            converged=True, from_round=loop["iters"].index(b) + 1, loop_converged=conv,
+            attack_worst=a_worst, attack_gap=(T_PAL - a_worst) / SIGMA, **common)
+    else:
+        add(kind + "c", 1.0, {"status": -1, "time_s": used(), "x": None}, converged=False,
+            loop_converged=conv, **common)
 
 
 def stage_wrapper(args):
@@ -838,12 +991,25 @@ def stage_conf1(args):
     def judge(xx):
         return {"x": xx.tolist(), "obj": float(cost @ xx), "h": float(model.predict(xx[None], theta0)[0]),
                 "clean": float(model.predict(xx[None], th_clean)[0]), "truth": float(w.truth(xx)[0])}
+    # compute matching (2026-12-04): rerun the solves that stopped at the 120-s, 1-core
+    # limit under --mip-limit on GRB_THREADS cores (probe_focp.redo_limit_hit)
+    redo = {}
+    if getattr(args, "redo_limit_hit", ""):
+        from probe_focp import redo_limit_hit
+        redo = redo_limit_hit(rec, set(args.redo_limit_hit.split(",")), TIME_LIMIT, 120.0, 1)
+        if redo:
+            rec.pop("done", None)
     done, add = rows_adder(rec, st, judge, k)
     for a in CONF_ALPHAS:
         for kind in ("conformal1", "cmicl1", "conformal2", "cmicl2"):
             if (kind, a) in done:
                 continue
             q = conformal_quantile(scores[kind], a)
+            if (kind, a) in redo:
+                # the width net is refit here (it was not stored): the rerun is paired
+                # only if it gives the superseded row's quantile
+                assert abs(float(q) - float(redo[(kind, a)]["q"])) < 1e-8, \
+                    f"redo {kind} {a}: q {q} vs superseded {redo[(kind, a)]['q']}"
             if not np.isfinite(q):
                 add(kind, a, {"status": -1, "time_s": 0.0, "x": None}, q=q)
                 continue
@@ -856,7 +1022,9 @@ def stage_conf1(args):
                 ue = um.gurobi_out(m, uu, th_u)
                 m.addConstr(he - q * ue >= T_PAL)
                 m.addConstr(ue >= 0.0)
-            add(kind, a, w.solve(m, x, cost), q=q)
+            extra = ({"mip_limit": float(TIME_LIMIT), "threads": int(os.environ.get("GRB_THREADS", "1") or 1),
+                      "rerun_of_limit_hit": True} if (kind, a) in redo else {})
+            add(kind, a, w.solve(m, x, cost), q=q, **extra)
     rec["done"] = True
     st.save()
     print(f"wfp conf1 r{k}: pairing {rec['pairing_check']}", flush=True)
@@ -865,7 +1033,7 @@ def stage_conf1(args):
 def _report(tag, k, rec):
     rows = {(r["kind"], r["param"]): r for r in rec["rows"]}
     nom = rows.get(("nominal", 0.0), {})
-    main = rows.get(("focp", 1.0)) or rows.get(("rc", 1.0)) or {}
+    main = rows.get(("focp", 1.0)) or rows.get(("rc", 1.0)) or rows.get(("focpsb60c", 1.0)) or {}
     to = rec.get("true_opt", {})
     print(f"{tag} redraw {k}: true opt {to.get('obj', float('nan')):.2f}; nominal obj "
           f"{nom.get('obj', float('nan')):.2f} truth {nom.get('truth', float('nan')):.3f}; "
@@ -917,6 +1085,18 @@ if __name__ == "__main__":
     ap.add_argument("--net", choices=["fixed", "cv"], default="fixed",
                     help="focp: fixed = (32, 32) at the wfp_cv_a* alpha; cv = screen + CV choice (wfp_net_*)")
     ap.add_argument("--arch", default="32x32", help="net_screen, net_cv: hidden sizes, e.g. 64x64x64")
+    ap.add_argument("--redo-limit-hit", default="",
+                    help="conf1: comma-separated kinds whose solves stopped at the 120-s, 1-core limit; "
+                         "rerun at --mip-limit on GRB_THREADS cores (compute matching)")
+    ap.add_argument("--mip-limit", type=float, default=None, help="Gurobi limit for single solves (default 120 s)")
+    ap.add_argument("--radius-eps", type=float, default=None,
+                    help="focp: radius (c) at this eps from the base run's stored draws (tags _e<eps>)")
+    ap.add_argument("--mip-start", action="store_true",
+                    help="focp, with --budget: the uniform FO-CP protocol (probe_multi's focp with --mip-start "
+                         "--inter-limit); rows focpsb<inter>, focpsb<inter>c in new files _sb<inter>")
+    ap.add_argument("--inter-limit", type=float, default=60.0, help="focp, with --mip-start: intermediate master limit")
     args = ap.parse_args()
+    if args.mip_limit is not None:
+        TIME_LIMIT = args.mip_limit
     {"trees": stage_trees, "tree_screen": stage_tree_screen, "tree_cv": stage_tree_cv, "cv": stage_cv, "net_screen": stage_net_screen, "net_cv": stage_net_cv,
      "focp": stage_focp, "wrapper": stage_wrapper, "wrapfix": stage_wrapfix, "conf1": stage_conf1}[args.stage](args)

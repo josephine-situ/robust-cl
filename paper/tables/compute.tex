@@ -3,41 +3,46 @@
 Instance & Method & Limit (s) & Cores & Median (s) & Max (s) & Settings failing the rule \\
 \midrule
 Reactor, ODE truth & Nominal & 120 & 1 & 0 & 0 & -- \\
- & FO-CP & 120/3600 & 1/6 & 391 & 3667 & -- \\
- & FO-CP, est. $\sigma$ & 120 & 6 & 42 & 1163 & -- \\
+ & FO-CP & 3600 & 6 & 100 & 3648 & -- \\
+ & FO-CP, est. $\sigma$ & 3600 & 6 & 239 & 3634 & -- \\
+ & FO-CP, $\epsilon = 0.05$ & 3600 & 6 & 229 & 3664 & -- \\
  & Margin & 120 & 1 & 0 & 0 & -- \\
  & Split conformal & 120 & 1 & 0 & 0 & -- \\
- & C-MICL & 120 & 1 & 2 & 120 & -- \\
- & Wrapper & 3600 & 1/6 & 44 & 3600 & $a=0.3$, $a=0.5$ \\
+ & C-MICL & 120/3600 & 1/6 & 2 & 99 & -- \\
+ & Wrapper & 3600 & 1/6 & 44 & 3600 & -- \\
 \midrule
 Reactor, network truth & Nominal & 120 & 1 & 0 & 0 & -- \\
- & FO-CP & 120/3600 & 1/6 & 373 & 3324 & -- \\
- & FO-CP, est. $\sigma$ & 120 & 6 & 32 & 1267 & -- \\
+ & FO-CP & 3600 & 6 & 112 & 1557 & -- \\
+ & FO-CP, est. $\sigma$ & 3600 & 6 & 172 & 2049 & -- \\
+ & FO-CP, $\epsilon = 0.05$ & 3600 & 6 & 192 & 3227 & -- \\
  & Margin & 120 & 1 & 0 & 0 & -- \\
  & Split conformal & 120 & 1 & 0 & 0 & -- \\
- & C-MICL & 120 & 1 & 1 & 120 & -- \\
- & Wrapper & 3600 & 1/6 & 39 & 3600 & $a=0.3$, $a=0.5$ \\
+ & C-MICL & 120/3600 & 1/6 & 1 & 112 & -- \\
+ & Wrapper & 3600 & 1/6 & 39 & 3562 & -- \\
 \midrule
 WFP diet & Nominal & 120 & 1 & 0 & 0 & -- \\
- & FO-CP & 120/3600 & 1/6 & 51 & 1382 & -- \\
- & FO-CP, est. $\sigma$ & 120 & 6 & 85 & 1365 & -- \\
+ & FO-CP & 3600 & 6 & 50 & 1258 & -- \\
+ & FO-CP, est. $\sigma$ & 3600 & 6 & 94 & 3333 & -- \\
+ & FO-CP, $\epsilon = 0.05$ & 3600 & 6 & 97 & 1556 & -- \\
  & Margin & 120 & 1 & 0 & 0 & -- \\
  & Split conformal & 120 & 1 & 0 & 0 & -- \\
- & C-MICL & 120 & 1 & 1 & 120 & -- \\
+ & C-MICL & 120/3600 & 1/6 & 1 & 89 & -- \\
  & Wrapper & 3600 & 1 & 1 & 190 & -- \\
 \midrule
 Distribution grid & Nominal & 300 & 1 & 0 & 7 & -- \\
- & FO-CP & 3600 & 1 & 40 & 1840 & -- \\
- & FO-CP, est. $\sigma$ & 3600 & 1 & 124 & 590 & -- \\
+ & FO-CP & 3600 & 6 & 56 & 772 & -- \\
+ & FO-CP, est. $\sigma$ & 3600 & 6 & 135 & 1131 & -- \\
+ & FO-CP, $\epsilon = 0.05$ & 3600 & 6 & 134 & 1402 & -- \\
  & Margin & 300 & 1 & 0 & 1 & -- \\
  & Split conformal & 300 & 1 & 0 & 1 & -- \\
  & C-MICL & 300/3600 & 1/6 & 0 & 559 & $\alpha=0.02$, $\alpha=0.05$, $\alpha=0.1$, $\alpha=0.2$, $\alpha=0.3$, $\alpha=0.5$ \\
  & C-MICL, std. & 300/3600 & 1/6 & 11 & 3600 & $\alpha=0.02$, $\alpha=0.05$, $\alpha=0.1$, $\alpha=0.2$, $\alpha=0.3$ \\
- & Wrapper & 3600 & 1 & 15 & 3600 & $a=0.3$ \\
+ & Wrapper & 3600 & 1/6 & 15 & 3520 & -- \\
 \midrule
 Pricing & Nominal & 3600 & 6 & 1 & 7 & -- \\
- & FO-CP & 3600 & 6 & 396 & 2856 & $s=1$ \\
- & FO-CP, est. $\sigma$ & 3600 & 6 & 803 & 2556 & $s=1$ \\
+ & FO-CP & 3600 & 6 & 396 & 2856 & -- \\
+ & FO-CP, est. $\sigma$ & 3600 & 6 & 803 & 2556 & -- \\
+ & FO-CP, $\epsilon = 0.05$ & 3600 & 6 & 739 & 3778 & $s=1$ \\
  & Margin & 3600 & 6 & 1 & 7 & -- \\
  & Split conformal & 3600 & 6 & 1 & 12 & -- \\
  & C-MICL & 3600 & 6 & 48 & 906 & $\alpha=0.02$, $\alpha=0.05$ \\

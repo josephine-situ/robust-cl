@@ -1,0 +1,82 @@
+[
+ {
+  "inst": "reactor_ode",
+  "method": "focp_sh",
+  "k": 13,
+  "param": 1.0,
+  "src": "f2_ode_r13_a1_sh_gpu.json",
+  "why": "master at limit, 20-round cap"
+ },
+ {
+  "inst": "reactor_ode",
+  "method": "focp_sh",
+  "k": 44,
+  "param": 1.0,
+  "src": "f2_ode_r44_a1_sh_gpu.json",
+  "why": "master at limit"
+ },
+ {
+  "inst": "reactor_ode",
+  "method": "focp_sh",
+  "k": 54,
+  "param": 1.0,
+  "src": "f2_ode_r54_a1_sh_gpu.json",
+  "why": "master at limit"
+ },
+ {
+  "inst": "reactor_ode",
+  "method": "focp_sh",
+  "k": 6,
+  "param": 1.0,
+  "src": "f2_ode_r6_a1_sh_gpu.json",
+  "why": "master at limit, 20-round cap"
+ },
+ {
+  "inst": "reactor_ode",
+  "method": "focp_sh",
+  "k": 86,
+  "param": 1.0,
+  "src": "f2_ode_r86_a1_sh_gpu.json",
+  "why": "master at limit"
+ },
+ {
+  "inst": "reactor_net",
+  "method": "focp_sh",
+  "k": 18,
+  "param": 1.0,
+  "src": "f2_net_r18_a1_sh_gpu.json",
+  "why": "master at limit"
+ },
+ {
+  "inst": "reactor_net",
+  "method": "focp_sh",
+  "k": 86,
+  "param": 1.0,
+  "src": "f2_net_r86_a1_sh_gpu.json",
+  "why": "master at limit, 20-round cap"
+ },
+ {
+  "inst": "wfp",
+  "method": "focp_sh",
+  "k": 50,
+  "param": 1.0,
+  "src": "wfp_focp_r50_10x5_a3_sh.json",
+  "why": "20-round cap"
+ },
+ {
+  "inst": "wfp",
+  "method": "focp_sh",
+  "k": 78,
+  "param": 1.0,
+  "src": "wfp_focp_r78_10x5_a3_sh.json",
+  "why": "20-round cap"
+ },
+ {
+  "inst": "wfp",
+  "method": "focp_sh",
+  "k": 86,
+  "param": 1.0,
+  "src": "wfp_focp_r86_10x5_a3_sh.json",
+  "why": "20-round cap"
+ }
+]

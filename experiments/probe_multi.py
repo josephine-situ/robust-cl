@@ -505,8 +505,16 @@ def stage_run(args):
         # rerun at this limit carry mip_limit and are kept, so a requeued task does not
         # redo them. The replaced rows are kept under "superseded".
         kinds = set(args.redo_limit_hit.split(","))
+        thr = int(os.environ.get("GRB_THREADS", "1") or 1)
+
+        def under_budget(r_):
+            # (2026-12-04) the wrapper ran at --time-limit 3600 s but on one core: a
+            # wrapper row is redone when it ran on fewer threads than GRB_THREADS
+            if r_["kind"].startswith("wrapper"):
+                return r_.get("grb_threads", 1) < thr
+            return r_.get("mip_limit") != args.mip_limit
         old = [r_ for r_ in rec["rows"] if r_["kind"] in kinds and r_.get("status") == GRB.TIME_LIMIT
-               and r_.get("mip_limit") != args.mip_limit]
+               and under_budget(r_)]
         if old:
             rec.setdefault("superseded", []).extend(old)
             rec["rows"] = [r_ for r_ in rec["rows"] if not any(r_ is o_ for o_ in old)]
@@ -520,6 +528,15 @@ def stage_run(args):
         sig = sigma_hat_vectors(S, sh, models, th0, X)
         tau = {o: 0.05 * S.sd[o] * sh["ratio_hat"][o] for o in S.outputs}
         meta = dict(meta, R=sh["R_sh"])
+    if args.radius_eps is not None:
+        # a second target level (2026-12-04): radius (c) at radius_eps, read off the
+        # stored joint draws (*_W.npz, max over outputs per draw; no new draws),
+        # checked against the stored R at the fit's eps; rows <kind>_e<eps>
+        zW = np.load(P["W"])
+        Wj = np.sort(np.max([zW[o] for o in S.outputs], axis=0))
+        kq = lambda e: min(int(np.ceil((len(Wj) + 1) * (1 - e))), len(Wj))
+        assert abs(Wj[kq(meta.get("eps", 0.1)) - 1] - meta["R"]) < 1e-9, "stored draws do not reproduce R"
+        meta = dict(meta, R=float(Wj[kq(args.radius_eps) - 1]))
 
     def save():
         _save(os.path.basename(path), rec)
@@ -898,7 +915,7 @@ def stage_run(args):
     # Plain radius under the budget (2026-12-02: plain radius (c) is FO-CP's prescribed
     # radius): rows focp<s><b..> and focp<s><b..>c; without --budget/--mip-start, the old rows focp.
     pk = ("focp" + ("s" if args.mip_start else "") + (f"b{args.inter_limit:g}" if args.budget else "")
-          + ("_sh" if args.sigma_hat else ""))
+          + ("_sh" if args.sigma_hat else "") + (f"_e{args.radius_eps:g}" if args.radius_eps is not None else ""))
     for sc in args.scales:
         if (pk, sc) not in done:
             if pk == "focp":
@@ -973,7 +990,8 @@ def stage_run(args):
                 cb, log = _incumbent_log(m)
                 res = S.solve(m, x, cb)
                 add(key[0], a, res, need=need, P=Pn, time_limit=args.time_limit, incumbents=log,
-                    bound=float(m.ObjBound) if m.SolCount > 0 else None)
+                    bound=float(m.ObjBound) if m.SolCount > 0 else None,
+                    grb_threads=int(os.environ.get("GRB_THREADS", "1") or 1))
     if args.cmicl_scaled:
         # C-MICL with standardized residuals (2026-12-03). As published, the width net u
         # is fitted on the raw absolute residuals (sklearn, no target scaling). On the
@@ -1335,6 +1353,9 @@ if __name__ == "__main__":
     ap.add_argument("--redo-limit-hit", default="",
                     help="run: comma-separated row kinds (e.g. cmicl2,cmicl1,cmicl2s,cmicl1s) whose solves hit "
                          "the time limit at a different --mip-limit; rerun them at --mip-limit")
+    ap.add_argument("--radius-eps", type=float, default=None,
+                    help="run: FO-CP at radius (c) for this eps from the stored draws (rows <kind>_e<eps>); "
+                         "with --skip-baselines --gap-scales (no values)")
     ap.add_argument("--rule", choices=["argmin", "1se"], default="argmin", help="model choice rule")
     args = ap.parse_args()
     RULE = args.rule

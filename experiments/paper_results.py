@@ -37,9 +37,24 @@ LABEL = {"reactor_ode": "Reactor, ODE truth", "reactor_net": "Reactor, network t
 COST_UNIT = {"reactor_ode": "% of objective range", "reactor_net": "% of objective range",
              "wfp": "% of nominal cost", "grid": "% of nominal objective", "pricing2": "% of nominal revenue"}
 # loosest -> strictest: True = ascending parameter
-ASC = {"focp": True, "focp_sh": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
+ASC = {"focp": True, "focp_sh": True, "focp_e05": True, "focp_old": True, "focp_sh_old": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
        "cmicl2": False, "cmicl1s": False, "cmicl2s": False, "wrapper": False}
 USE_BUDGET_RERUNS = True       # R4: replace the 10 runs where the old protocol could bind by their _b reruns
+# Compute matching (2026-12-04, job 31602xxx): single solves that stopped at a lower
+# limit or on fewer cores were rerun at 3,600 s on 6 cores; a rerun row records its
+# mip_limit and threads (wrapper rows: grb_threads), which override the defaults below.
+# FO-CP at eps = 0.05 (radius (c) at the 191st of the 200 stored draws): method focp_e05.
+# One FO-CP protocol (JS, 2026-12-04): every prescribed FO-CP decision (eps = 0.1, known
+# and estimated sigma; eps = 0.05) is the certified row of probe_multi's budgeted loop
+# (--budget 3600 --inter-limit 60 --mip-start; files _sb60, rows focpsb60*c). The old
+# rows (every scale s) stay as focp_old / focp_sh_old, for the comparison line only; the
+# frontier and the equal-feasibility interpolation use protocol rows only (reactor and WFP
+# _s<s>_sb60 files; grid and pricing focpsb60c at each s). conv = the loop converged within the hour; fallback =
+# the budget ran out and the cheapest certified decision was reported.
+
+
+def _lim_thr(x, limit, threads):
+    return (int(x.get("mip_limit", limit)), int(x.get("threads", x.get("grb_threads", threads))))
 
 
 def J(p):
@@ -63,6 +78,8 @@ def load_reactor(arm):
 
         def add(method, param, x, status, time_s, **kw):
             ok = x is not None and x.get("obj") == x.get("obj") and x.get("obj") is not None
+            if x is not None and "limit" in kw:
+                kw["limit"], kw["threads"] = _lim_thr(x, kw["limit"], kw["threads"])
             rows.append(dict(inst=inst, k=k, method=method, p=float(param), presc=ok,
                              truth=bool(ok and x["truth"] >= 50.0), clean=bool(ok and x["clean"] >= 50.0 - 1e-6),
                              cost=100 * (x["obj"] - nom) / rng_ if ok else np.nan, status=status, time=time_s, **kw))
@@ -84,39 +101,56 @@ def load_reactor(arm):
             w = J(q)
             for x in w["rows"]:
                 add("wrapper", -1.0, x, x["status"], x["time_s"], limit=3600, threads=w.get("grb_threads", 6), P=50)
-        for s in ("0.5", "0.75", "1"):
-            q = f"{D}/f2_{arm}_r{k}_a1_s{s}.json"
-            qb = f"{D}/f2_{arm}_r{k}_a1_s{s}_b.json"
+        def focp_file(method, p_, q, qb, budgeted=False, **kw):
             rerun = USE_BUDGET_RERUNS and os.path.exists(qb) and J(qb)["variants"].get("multi", {}).get("done")
             if rerun:
                 q = qb
             if not os.path.exists(q):
-                continue
+                return
             g = J(q)
-            v = g["variants"]["multi"]
-            if "final" not in v:
-                continue
+            v = g["variants"].get("multi", {})
+            if "final" not in v or (budgeted and not v.get("done")):
+                return
             f = v["final"]
             loop = sum(i.get("master_s", 0) + i.get("sep_s", 0) for i in v["iters"])
             st = v["iters"][-1].get("master_status", -1)
             ok = f["obj"] == f["obj"]
-            rows.append(dict(inst=inst, k=k, method="focp", p=float(s), presc=ok, truth=f["truth"] >= 50.0,
+            b = bool(rerun or budgeted)
+            rows.append(dict(inst=inst, k=k, method=method, p=float(p_), presc=ok, truth=f["truth"] >= 50.0,
                              clean=f["clean"] >= 50.0 - 1e-6, cost=100 * (f["obj"] - g["nominal"]["obj"]) / g["obj_range"],
                              status=st, time=loop, conv=bool(v["converged"]), iters=len(v["iters"]),
-                             limit=3600 if rerun else 120, threads=6 if rerun else 1, rerun=bool(rerun), R=g["R"]))
-        q = f"{D}/f2_{arm}_r{k}_a1_sh_gpu.json"
-        if os.path.exists(q):
+                             limit=3600 if b else 120, threads=int(g.get("grb_threads") or (6 if b else 1)),
+                             rerun=bool(rerun), R=g["R"], **kw))
+        for s in ("0.5", "0.75", "1"):
+            focp_file("focp_old", s, f"{D}/f2_{arm}_r{k}_a1_s{s}.json", f"{D}/f2_{arm}_r{k}_a1_s{s}_b.json")
+        # estimated sigma, old protocol (120-s masters, 20 rounds, GPU derivatives, one Gurobi thread)
+        g0 = f"{D}/f2_{arm}_r{k}_a1_sh_gpu.json"
+        if os.path.exists(g0):
+            focp_file("focp_sh_old", 1.0, g0, "", sigma_hat=J(g0).get("sigma_method"))
+
+        def proto_file(method, q, p_=1.0):
+            if not os.path.exists(q):
+                return
             g = J(q)
             v = g["variants"].get("multi", {})
-            if "final" in v:
-                f = v["final"]
-                rows.append(dict(inst=inst, k=k, method="focp_sh", p=1.0, presc=True, truth=f["truth"] >= 50.0,
-                                 clean=f["clean"] >= 50.0 - 1e-6,
-                                 cost=100 * (f["obj"] - g["nominal"]["obj"]) / g["obj_range"],
-                                 status=v["iters"][-1].get("master_status", -1),
-                                 time=sum(i.get("master_s", 0) + i.get("sep_s", 0) for i in v["iters"]),
-                                 conv=bool(v["converged"]), limit=120, threads=6, sigma_hat=g.get("sigma_method"),
-                                 R=g["R"]))
+            if not v.get("done"):
+                return
+            c = v.get("cert")
+            ok = c is not None
+            rows.append(dict(inst=inst, k=k, method=method, p=float(p_), presc=ok,
+                             truth=bool(ok and c["truth"] >= 50.0), clean=bool(ok and c["clean"] >= 50.0 - 1e-6),
+                             cost=100 * (c["obj"] - g["nominal"]["obj"]) / g["obj_range"] if ok else np.nan,
+                             # no certified decision: the loop's last master (proved infeasible: FO-CP abstains)
+                             status=c["master_status"] if ok else int(v["iters"][-1].get("master_status",
+                                                                     v["iters"][-1].get("status", -1))),
+                             time=v.get("time_s"),
+                             conv=bool(v.get("converged")), fallback=bool(ok and not v.get("converged")),
+                             iters=len(v["iters"]), limit=3600, threads=int(g.get("grb_threads") or 6), R=g["R"]))
+        proto_file("focp", f"{D}/f2_{arm}_r{k}_a1_sb60.json")
+        for s in (0.5, 0.75):
+            proto_file("focp", f"{D}/f2_{arm}_r{k}_a1_s{s:g}_sb60.json", s)
+        proto_file("focp_sh", f"{D}/f2_{arm}_r{k}_a1_sh_sb60.json")
+        proto_file("focp_e05", f"{D}/f2_{arm}_r{k}_a1_e0.05_sb60.json")
     return rows
 
 
@@ -141,6 +175,20 @@ def load_wfp():
         for (kind, prm), x in rr.items():
             if kind in ("nominal", "margin"):
                 add(kind, prm, x, limit=120, threads=1)
+        for method, vs, p_ in (("focp", "", 1.0), ("focp_sh", "_sh", 1.0), ("focp_e05", "_e0.05", 1.0),
+                               ("focp", "_s0.5", 0.5), ("focp", "_s0.75", 0.75)):    # the protocol
+            q = f"{D}/wfp_focp_r{k}_{TAG}{vs}_sb60.json"
+            if not os.path.exists(q):
+                continue
+            g = {(x["kind"], x["param"]): x for x in J(q)["runs"][str(k)]["rows"]}
+            if ("focpsb60c", 1.0) in g:
+                x = g[("focpsb60c", 1.0)]
+                ok = x.get("obj") == x.get("obj") and x.get("obj") is not None
+                if not ok and ("focpsb60", 1.0) in g:    # abstained: the last master's status
+                    x = dict(x, status=g[("focpsb60", 1.0)]["status"])
+                add(method, p_, x, conv=bool(x.get("loop_converged")), fallback=bool(ok and not x.get("loop_converged")),
+                    iters=g[("focpsb60", 1.0)].get("iters") if ("focpsb60", 1.0) in g else None, R=x.get("R"),
+                    limit=3600, threads=int(x.get("grb_threads") or 6))
         for s in (0.5, 0.75, 1.0):
             q = f"{D}/wfp_focp_r{k}_{TAG}_s{s:g}.json" if s < 1 else p
             qb = f"{D}/wfp_focp_r{k}_{TAG}_s{s:g}_b.json"
@@ -153,18 +201,19 @@ def load_wfp():
             g = {(x["kind"], x["param"]): x for x in J(q)["runs"][str(k)]["rows"]}
             if ("focp", 1.0) in g:
                 x = g[("focp", 1.0)]
-                add("focp", s, x, conv=bool(x.get("converged")), iters=x.get("iters"), R=x.get("R"),
-                    limit=3600 if rerun else 120, threads=6 if rerun else 1, rerun=bool(rerun))
-        q = f"{D}/wfp_focp_r{k}_{TAG}_sh.json"
+                add("focp_old", s, x, conv=bool(x.get("converged")), iters=x.get("iters"),
+                    R=x.get("R"), limit=3600 if rerun else 120, threads=6 if rerun else 1, rerun=bool(rerun))
+        q = f"{D}/wfp_focp_r{k}_{TAG}_sh.json"           # estimated sigma, old protocol
         if os.path.exists(q):
             g = {(x["kind"], x["param"]): x for x in J(q)["runs"][str(k)]["rows"]}
             if ("focp", 1.0) in g:
                 x = g[("focp", 1.0)]
-                add("focp_sh", 1.0, x, conv=bool(x.get("converged")), R=x.get("R"), limit=120, threads=6)
+                add("focp_sh_old", 1.0, x, conv=bool(x.get("converged")), R=x.get("R"), limit=120, threads=1)
         q = f"{D}/wfp_conf1_r{k}_{TAG}.json"
         if os.path.exists(q):
             for x in J(q)["runs"][str(k)]["rows"]:
-                add(x["kind"], x["param"], x, limit=120, threads=1)
+                lim, thr = _lim_thr(x, 120, 1)
+                add(x["kind"], x["param"], x, limit=lim, threads=thr)
         q = f"{D}/wfp_wrap_r{k}_{TAG}_tl3600.json"
         if os.path.exists(q):
             for x in J(q)["runs"][str(k)]["rows"]:
@@ -176,8 +225,9 @@ def load_wfp():
     return rows
 
 
-MULTI_KIND = {"grid": {"focp": "focp", "focp_sh": "focp_sh"},
-              "pricing2": {"focpsb60c": "focp", "focpsb60_shc": "focp_sh"}}
+MULTI_KIND = {"grid": {"focp": "focp_old", "focp_sh": "focp_sh_old", "focpsb60c": "focp", "focpsb60_shc": "focp_sh",
+                       "focpsb60_e0.05c": "focp_e05"},
+              "pricing2": {"focpsb60c": "focp", "focpsb60_shc": "focp_sh", "focpsb60_e0.05c": "focp_e05"}}
 
 
 def load_multi(inst):
@@ -188,8 +238,10 @@ def load_multi(inst):
         if not nomr:
             continue
         nom = nomr[0]
+        byk = {(x["kind"], float(x["param"])): x for x in r["rows"]}
         for x in r["rows"]:
             kind, prm = x["kind"], float(x["param"])
+            raw = kind
             if kind == "wrapper_P50":
                 kind, prm, P = "wrapper", -1.0, 50
             else:
@@ -210,10 +262,22 @@ def load_multi(inst):
             if x.get("mip_limit") is not None:     # rows that record their limit (C-MICL; grid limit-hit solves rerun at 3600 s, 6 cores, job 31528557)
                 lim = int(x["mip_limit"])
                 thr = 6 if lim == 3600 else thr
+            # rows that record their Gurobi threads (wrapper reruns; budgeted FO-CP, whose
+            # certified row ..c takes them from its loop's row)
+            src = byk.get((raw[:-1], prm), x) if raw.startswith("focp") and raw.endswith("c") else x
+            if src is not x and not x["prescribed"]:
+                st = src["status"]           # nothing certified: the loop's last master (infeasible: abstains)
+            if src.get("grb_threads") is not None:
+                thr = int(src["grb_threads"])
+            if raw.startswith("focpsb"):
+                lim = 3600
             rows.append(dict(inst=inst, k=r["redraw"], method=kind, p=prm, presc=bool(x["prescribed"]),
                              truth=bool(x.get("truth_ok")), clean=bool(x.get("clean_ok")),
                              cost=(100 * (nom["true_obj"] - x["true_obj"]) / abs(nom["true_obj"]) if ok else np.nan),
-                             status=st, time=x["time_s"], conv=x.get("converged", x.get("loop_converged")),
+                             status=st, time=x["time_s"],
+                             conv=(x.get("loop_converged") if raw.startswith("focpsb") else x.get("converged")),
+                             fallback=(bool(x["prescribed"]) and not x.get("loop_converged")
+                                       if raw.startswith("focpsb") and raw.endswith("c") else None),
                              iters=x.get("iters"), R=x.get("R"), P=P,
                              limit=lim, threads=thr))
     return rows
@@ -274,7 +338,9 @@ def settings(df):
                         opt=float(np.isin(st, SOLVED).mean()), time_med=float(g.time.median()),
                         time_max=float(g.time.max()), limit=g["limit"].max() if "limit" in g else np.nan,
                         threads=g["threads"].max() if "threads" in g else np.nan,
-                        conv=float(g.conv.dropna().astype(bool).mean()) if "conv" in g and g.conv.notna().any() else np.nan))
+                        conv=float(g.conv.dropna().astype(bool).mean()) if "conv" in g and g.conv.notna().any() else np.nan,
+                        fallback=(float(g.fallback.dropna().astype(bool).sum())
+                                  if "fallback" in g and g.fallback.notna().any() else np.nan)))
     S = pd.DataFrame(out)
     S["passes"] = S.opt >= PASS
     return S
@@ -343,12 +409,20 @@ PRESCRIBED = [("nominal", 0.0, "Nominal"),
               ("wrapper", -1.0, "Wrapper, $P = 50$, $a = 0$ (no rule)")]
 
 
-def table_prescribed(S, path):
+# the second target level (2026-12-04): every method set for 95%
+PRESCRIBED95 = [("nominal", 0.0, "Nominal"),
+                ("focp_e05", 1.0, "FO-CP, radius (c) at $\\epsilon = 0.05$, known $\\sigma$"),
+                ("conformal1", 0.05, "Split conformal, $\\alpha = 0.05$"),
+                ("cmicl2", 0.05, "C-MICL, $\\alpha = 0.05$"),
+                ("cmicl2s", 0.05, "C-MICL, standardized width, $\\alpha = 0.05$")]
+
+
+def table_prescribed(S, path, spec=PRESCRIBED):
     L = ["\\begin{tabular}{@{}llccccc@{}}", "\\toprule",
          "Instance & Method & Truth & Clean & Cost & Prescribed & Optimal \\\\", "\\midrule"]
     for j, inst in enumerate(INSTS):
         first = True
-        for m, p, lab in PRESCRIBED:
+        for m, p, lab in spec:
             t = S[(S.inst == inst) & (S.method == m) & (np.isclose(S.p, p))]
             if t.empty:
                 continue
@@ -404,19 +478,20 @@ def table_equal(E, path):
 
 def table_compute(S, df, path):
     """R4: the protocol behind every reported setting."""
-    names = {"nominal": "Nominal", "focp": "FO-CP", "focp_sh": "FO-CP, est. $\\sigma$", "margin": "Margin",
+    names = {"nominal": "Nominal", "focp": "FO-CP", "focp_sh": "FO-CP, est. $\\sigma$",
+             "focp_e05": "FO-CP, $\\epsilon = 0.05$", "margin": "Margin",
              "conformal1": "Split conformal", "conformal2": "Split conformal (two-sided)", "cmicl1": "C-MICL (one-sided)",
              "cmicl2": "C-MICL", "cmicl1s": "C-MICL, std. (one-sided)", "cmicl2s": "C-MICL, std.", "wrapper": "Wrapper"}
     L = ["\\begin{tabular}{@{}llrrrrl@{}}", "\\toprule",
          "Instance & Method & Limit (s) & Cores & Median (s) & Max (s) & Settings failing the rule \\\\", "\\midrule"]
     for j, inst in enumerate(INSTS):
         first = True
-        for m in ["nominal", "focp", "focp_sh", "margin", "conformal1", "cmicl2", "cmicl2s", "wrapper"]:
+        for m in ["nominal", "focp", "focp_sh", "focp_e05", "margin", "conformal1", "cmicl2", "cmicl2s", "wrapper"]:
             g = df[(df.inst == inst) & (df.method == m)]
             if g.empty:
                 continue
             s = S[(S.inst == inst) & (S.method == m)]
-            sym = {"focp": "s", "focp_sh": "s", "margin": "m"}.get(m, r"\alpha")
+            sym = {"focp": "s", "focp_sh": "s", "focp_e05": "s", "margin": "m"}.get(m, r"\alpha")
             fails = ", ".join((f"$a={x.p:g}$" if x.p >= 0 else "$P=50$") if m == "wrapper" else f"${sym}={x.p:g}$"
                               for x in s[~s.passes].itertuples())
             lim = sorted(set(int(v) for v in g["limit"].dropna()))
@@ -428,6 +503,44 @@ def table_compute(S, df, path):
             L.append("\\midrule")
     L += ["\\bottomrule", "\\end{tabular}"]
     open(path, "w").write("\n".join(L) + "\n")
+
+
+def protocol_summary(S, df):
+    """One FO-CP protocol (2026-12-04): per setting and target level, the prescribed
+    FO-CP rows' feasibility, cost, converged / proved optimal shares, fallbacks and
+    wall time; and, against the old rows (focp_old, focp_sh_old), how many decisions
+    moved (cost changed) and the feasibility and mean cost before and after."""
+    out, cmp_ = [], []
+    for inst in INSTS:
+        for m in ("focp", "focp_e05", "focp_sh"):
+            g = df[(df.inst == inst) & (df.method == m) & np.isclose(df.p, 1.0)]
+            t = S[(S.inst == inst) & (S.method == m) & np.isclose(S.p, 1.0)]
+            if g.empty:
+                continue
+            x = t.iloc[0]
+            out.append(dict(inst=inst, method=m, n=len(g), presc=x.presc, truth=x.truth, clean=x.clean, cost=x.cost,
+                            conv=x.conv, opt=x.opt, fallback=x.fallback, time_med=float(g.time.median()),
+                            time_max=float(g.time.max())))
+        pairs = [("focp", "focp_old", p_) for p_ in sorted(set(df[(df.inst == inst) & (df.method == "focp_old")].p))]
+        for m, mo, p_ in pairs + [("focp_sh", "focp_sh_old", 1.0)]:
+            a = df[(df.inst == inst) & (df.method == mo) & np.isclose(df.p, p_)].set_index("k")
+            b = df[(df.inst == inst) & (df.method == m) & np.isclose(df.p, p_)].set_index("k")
+            ks = a.index.intersection(b.index)
+            if not len(ks):
+                continue
+            a, b = a.loc[ks], b.loc[ks]
+            moved = int((~np.isclose(a.cost.astype(float), b.cost.astype(float), rtol=0, atol=1e-6)
+                         | (a.presc != b.presc)).sum())
+            cmp_.append(dict(inst=inst, method=m, s=p_, n=len(ks), moved=moved,
+                             truth_old=float(a[a.presc].truth.mean()), truth_new=float(b[b.presc].truth.mean()),
+                             clean_old=float(a[a.presc].clean.mean()), clean_new=float(b[b.presc].clean.mean()),
+                             cost_old=float(a.cost.mean()), cost_new=float(b.cost.mean()),
+                             opt_old=float(np.isin(a.status.fillna(-1).astype(int), SOLVED).mean()),
+                             opt_new=float(np.isin(b.status.fillna(-1).astype(int), SOLVED).mean())))
+    P, C = pd.DataFrame(out), pd.DataFrame(cmp_)
+    print(P.to_string(index=False, float_format=lambda v: f"{v:.3g}"))
+    print(C.to_string(index=False, float_format=lambda v: f"{v:.3g}"))
+    return P.to_dict(orient="records"), C.to_dict(orient="records")
 
 
 # --------------------------------------------------------------------------
@@ -544,7 +657,16 @@ def fig_frontiers(S, path):
                 if m == "focp":
                     x1 = t_all[np.isclose(t_all.p, 1.0)]
                     ax.scatter(x1[ref], x1.cost, s=70, marker="o", facecolor="none", edgecolor=INK, linewidth=1.0,
-                               zorder=4, label="FO-CP as prescribed" if (i == 0 and j == 0) else None)
+                               zorder=4, label="FO-CP as prescribed, $\\epsilon = 0.1$" if (i == 0 and j == 0) else None)
+                    # the second target level: radius (c) at eps = 0.05 (2026-12-04); hollow if it fails the rule
+                    e5 = S[(S.inst == inst) & (S.method == "focp_e05") & np.isclose(S.p, 1.0)]
+                    e5 = e5[e5[ref].notna()]
+                    if len(e5):
+                        ok5 = bool(e5.passes.iloc[0])
+                        ax.scatter(e5[ref], e5.cost, s=34, marker="*", color=COL[m] if ok5 else "white",
+                                   edgecolor=INK if ok5 else COL[m], linewidth=0.6, zorder=5,
+                                   label="FO-CP as prescribed, $\\epsilon = 0.05$" if (i == 0 and j == 0) else None)
+                        ymax = max(ymax, float(e5.cost.iloc[0]))
             ax.set_xlim(0.5, 1.01)
             # y range: 1.6x FO-CP's prescribed cost, so the low-cost region is readable; a curve
             # that leaves the top is the method paying more than that for the last few points
@@ -604,6 +726,7 @@ def main():
     print(E.pivot_table(index=["inst", "ref", "lvl"], columns="method", values="cost").to_string(
         float_format=lambda v: f"{v:.2f}"))
     table_prescribed(S, f"{OUT_T}/prescribed.tex")
+    table_prescribed(S, f"{OUT_T}/prescribed95.tex", PRESCRIBED95)
     table_equal(E, f"{OUT_T}/equal.tex")
     table_compute(S, df, f"{OUT_T}/compute.tex")
     Rd = radii()
@@ -621,6 +744,7 @@ def main():
             "calibration": C.to_dict(orient="records"), "level_at_focp": lev.to_dict(orient="records"),
             "budget_reruns": df[df.get("rerun", pd.Series(False, index=df.index)).fillna(False).astype(bool)][
                 ["inst", "k", "method", "p", "truth", "clean", "cost", "time", "conv"]].to_dict(orient="records")}
+    nums["protocol"], nums["protocol_vs_old"] = protocol_summary(S, df)
     json.dump(nums, open("paper/numbers.json", "w"), indent=1, default=float)
     print(json.dumps(nums["radii"], indent=1))
     if not args.no_figures:
