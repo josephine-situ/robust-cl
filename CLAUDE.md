@@ -78,11 +78,12 @@ uv run python experiments/verify_embedding.py [--problem reactor]   # MIP vs skl
   fixed `balanced` cost is legacy. **Never quote a C-MICL reactor feasibility without
   naming the cost distribution.** Before calling a `cmicl` number theirs, read the
   DIFFERENCES section of `src/methods/cmicl.py`. Facts: `notes/ops/reactor-and-cmicl.md`.
-- **Chemotherapy**: 416 real arms, six outcomes, Maragno et al.'s protocol (96
-  held-out arms, full-cohort ensemble judge). SS2 (semi-synthetic) was dropped
-  (JS, 2026-12-01); the multi-constraint examples are the grid and pricing
+- **Chemotherapy: not in Paper A.** SS2 (semi-synthetic) was dropped (JS, 2026-12-01).
+  The real-data pilot (`experiments/probe_chemo_real.py`, 10 cohorts) was a no-go:
+  the GT ensemble finds the nominal feasible everywhere, and FO-CP abstains. JS dropped
+  it on 2026-12-09. The multi-constraint examples are the grid and pricing
   (`experiments/probe_multi.py`).
-- **WFP diet**: not in the repo.
+- **WFP diet**: `experiments/probe_wfp.py`; truth is OptiCL's closed-form palatability.
 - The analytic synthetic instance is dropped.
 
 ## Code conventions that still bind

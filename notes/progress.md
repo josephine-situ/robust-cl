@@ -1313,6 +1313,17 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-09 (later): JS's decisions on scope
+
+- Abstentions (master proved infeasible) count as solved, per the stated time-limit rule.
+- Real chemotherapy (R5) is dropped from Paper A.
+- The robust objective goes in as a short Results subsection on pricing. Framing: it
+  turns the revenue a method reports into a worst-case revenue that the decision
+  attains (100% of runs against the truth, 99% clean). It is not a feasibility, and it
+  leaves true revenue unchanged.
+- The simulation-calibrated and certified margins stay out.
+- The 95% target stays in the appendix.
+
 ## 2026-12-09: The last FO-CP numbers under the one protocol; the hull no longer helps
 
 **Methodology.** The gap-aware radius, the reactor's model-bias additions and the

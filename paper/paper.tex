@@ -756,6 +756,35 @@ grows (0.29 to 0.81), and on the grid its published width cannot prescribe at an
 At 0.9 feasibility FO-CP stays cheaper than the constant margin on the diet problem at
 every size, and the margin stays cheaper on the grid.
 
+\subsection{A learned objective}\label{sec:objective}
+
+On pricing the revenue is learned too, and the revenue a method reports for its decision
+is subject to the same selection as its constraints: the optimizer picks prices where
+the fitted revenue is optimistic. Writing the objective in epigraph form, $\max t$
+subject to $t \le r(x; \theta(\bar y + \Delta))$ for every $\Delta$ in the ellipsoid,
+makes the revenue network one more learned output for FO-CP, with radius (c) taken
+jointly over the four demands and the revenue (the revenue labels are built from the
+same Poisson sales, so the draws are shared). The optimal $t$ is then a worst-case
+revenue: with probability at least $1-\epsilon$, jointly with the constraints, the
+clean-label model's revenue at the decision is at least $t$. Shifting the objective by a
+constant changes no decision, so this protection acts only through how the revenue's
+sensitivity to the labels varies with the prices. We compare the revenue each method
+reports (the fitted revenue for the nominal and for FO-CP on the constraints only, $t$
+when the objective is protected) with the true and the clean-label revenue at its
+decision.
+
+Protecting the revenue alone leaves the decision unchanged in 99 of 100 runs and lowers
+the reported revenue by about 4\%, to a value the decision attains in 100\% of runs
+against the truth and 99\% against the clean-label model; the nominal's fitted revenue
+is attained in 50\% and 19\%. FO-CP on the constraints only reports about 1\% more
+revenue than its decision earns, attained in 24\% and 31\% of runs. With the
+constraints and the revenue both protected, the reported revenue is attained in every
+run, at 9.3\% of revenue lost against the nominal instead of 8.9\% (0.55 points more,
+paired by run); at half and three quarters of the radius the difference is 0.15 to 0.3
+points. On this instance, then, protecting a learned objective does not change what the
+decision earns; it makes the revenue reported with it one the decision attains. At the
+full radius 81\% of these runs are solved within the hour, short of the time-limit rule.
+
 \subsection{The check at the decision}\label{sec:check}
 
 \begin{figure}[t]
@@ -870,13 +899,16 @@ With Bernoulli labels and a linear probability model or a classification forest,
 model is affine in the $0/1$ labels and the noise is bounded, so the counterpart and the
 guarantee apply with $\sigma = 1/2$. Logistic and softmax models are not affine in their
 labels; FO-CP applies to them, with the same caveats as for networks. Noise in the
-features, model selection for embedding and a robust objective are further directions.
+features and model selection for embedding are further directions.
 
 % ===========================================================================
 \begin{internal}
 \textbf{All runs in} (R1--R4 and C-MICL with the standardized width, jobs
 31483841--49, 31484295/96; the grid's C-MICL solves that reached 300 s rerun under
-the hour on six cores, job 31528557). Real chemotherapy (R5) is out unless JS decides otherwise.
+the hour on six cores, job 31528557). Real chemotherapy (R5) is dropped (JS, 2026-12-09).
+JS decided (2026-12-09): abstentions count as solved; the 95\% target stays in the
+appendix; the robust objective gets the pricing subsection (Section~\ref{sec:objective});
+the simulation-calibrated and certified margins stay out.
 
 \textbf{What the last runs changed, for JS.} (a) The frontier fill added the constant
 margin at $m = 0.75$ (noise standard deviations) on the grid and pricing, and with it the margin is the
@@ -895,8 +927,8 @@ paragraph's protocol (jobs 31604443--55, 31605129/30, 31605957). WFP at radius (
 from 0.96 to 0.94 against the truth (clean 0.99), so the old claim ``at least 95\% in
 every setting'' is now ``meets its 90\% target in every setting''; on WFP FO-CP no
 longer reaches 0.95 along its frontier. The reactor gets 0.1 to 0.2 points cheaper at
-equal feasibility. \textbf{For JS to confirm:} an FO-CP run that abstains (master proved
-infeasible) now counts as solved, per the stated rule; with it pricing's FO-CP rows pass
+equal feasibility. An FO-CP run that abstains (master proved infeasible) counts as solved, per the
+stated rule (JS, 2026-12-09); with it pricing's FO-CP rows pass
 the rule (95\% and 96\%; they were 93\% and 94\%). Compute matching (job 31603203): 78
 baseline solves rerun under the hour on six cores; 73 close, 5 reactor wrapper solves
 still reach the hour. The gap-aware radius, the model-bias additions and the
