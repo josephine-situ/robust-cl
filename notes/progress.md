@@ -1313,6 +1313,27 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-09: The last FO-CP numbers under the one protocol; the hull no longer helps
+
+**Methodology.** The gap-aware radius, the reactor's model-bias additions and the
+calibration check were rerun on the protocol decisions (jobs 32133135-45, 32133277;
+commit eb1bb02). Every FO-CP number in the paper now comes from one protocol (paper
+commit 9433e6b).
+
+**Results.**
+- **Gap-aware radius:** still fails off the grid, at 0.63-0.78 against the truth and
+  0.86-0.92 against the clean-label model. The slack check (cuts short at 37% of
+  binding limits) was only ever made on the grid, and the paper now says so.
+- **Model bias, reactor ODE arm:** the out-of-fold margin raises feasibility from 0.98
+  to 1.00 at +1.7 points. The convex-hull trust region no longer helps (0.97 at +1.8).
+  Both are still dominated by a larger radius (4.6 / 5.3% against FO-CP's
+  4.1 / 4.6%).
+- **Calibration:** the certified level is still never below the clean-label rate in
+  any bin. The fresh-retrain estimate understates by a factor of 2-12, and by far more
+  below 0.01; the paper's "2 to 30" did not reproduce.
+
+**Open.** Unchanged since 2026-12-07: five decisions for JS.
+
 ## 2026-12-07: One FO-CP protocol everywhere; a 95% target; more data does not fix the nominal; a robust objective makes the revenue promise honest; real chemotherapy has nothing to protect
 
 **Methodology changed.**
