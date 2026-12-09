@@ -373,9 +373,8 @@ on six cores. For FO-CP this covers the whole loop: intermediate masters stop at
 seconds, the separation starts run in parallel, and there is no cap on the number of
 rounds. If the budget runs out, FO-CP reports the best decision that separation
 certified at any round (one at which no violating relabeling was found), with whether
-the master at that round was solved to proven optimality. The first round's master is
-the nominal problem, so a decision always exists once separation certifies one. The
-budget is checked before each round, so a loop can overrun it by one separation (by at
+the master at that round was solved to proven optimality; if no round was certified,
+it abstains. The budget is checked before each round, so a loop can overrun it by one separation (by at
 most 178 seconds in our runs). A run whose master is proved infeasible abstains.
 
 % ===========================================================================
@@ -765,8 +764,9 @@ subject to $t \le r(x; \theta(\bar y + \Delta))$ for every $\Delta$ in the ellip
 makes the revenue network one more learned output for FO-CP, with radius (c) taken
 jointly over the four demands and the revenue (the revenue labels are built from the
 same Poisson sales, so the draws are shared). The optimal $t$ is then a worst-case
-revenue: with probability at least $1-\epsilon$, jointly with the constraints, the
-clean-label model's revenue at the decision is at least $t$. Shifting the objective by a
+revenue: to first order, as for the constraints, with probability at least
+$1-\epsilon$ jointly with them, the clean-label model's revenue at the decision is at
+least $t$. Shifting the objective by a
 constant changes no decision, so this protection acts only through how the revenue's
 sensitivity to the labels varies with the prices. We compare the revenue each method
 reports (the fitted revenue for the nominal and for FO-CP on the constraints only, $t$
