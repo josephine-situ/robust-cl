@@ -1083,7 +1083,7 @@ def stage_firstorder(args):
                             "snorm": sn, "g": g, "adv": adv, "g_ratio": g / (row["R"] * sn),
                             "adv_ratio": adv / (row["R"] * sn), "truth_ok": row["per"][o]["truth_ok"]})
         print(f"firstorder {args.inst} k{k}: {len(out)} rows so far", flush=True)
-    _save(f"multi_{_tag(args.inst)}_firstorder.json", out)
+    _save(f"multi_{_tag(args.inst)}_firstorder{args.fo_suffix}.json", out)
 
 
 def stage_lincheck(args):
@@ -1310,6 +1310,7 @@ if __name__ == "__main__":
     ap.add_argument("--stage", choices=["screen", "cv", "fit", "run", "summary", "firstorder", "lincheck", "sigmahat"],
                     required=True)
     ap.add_argument("--first", type=int, default=0, help="firstorder: first redraw")
+    ap.add_argument("--fo-suffix", default="", help="firstorder: output suffix (e.g. _proto, the single protocol's rows)")
     ap.add_argument("--n", type=int, default=100, help="firstorder: number of redraws")
     ap.add_argument("--arch", default="16x16")
     ap.add_argument("--output", default=None, help="cv: one output only")

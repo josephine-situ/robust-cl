@@ -1,0 +1,259 @@
+{
+ "inst": "reactor",
+ "arm": "ode",
+ "redraw": 35,
+ "n_draws": 200,
+ "seed_tag": 31,
+ "W_source": "radius_c_ode_r35_a1_gap.json",
+ "rows": [
+  {
+   "kind": "nominal",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "focp_e05",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "nominal_bias",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "focp_bias",
+   "param": 0.5,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 0.5,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "focp_bias",
+   "param": 0.75,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 0.75,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "focp_bias",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "focp_gap",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "nominal_hull",
+   "param": 0.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 4.1282845692947765,
+   "v": 0.605,
+   "v_ub": 0.6628981854366005,
+   "v_retrain": 0.395,
+   "rhat": 0.0,
+   "level": 1.0,
+   "per": {
+    "F": {
+     "v": 0.605,
+     "slack": 0.0,
+     "sd_d": 0.8432177557917359
+    }
+   }
+  },
+  {
+   "kind": "focp_hull",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 4.210613199580248,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 5.25365471264771,
+   "level": 0.055,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 3.8837452843031812,
+     "sd_d": 0.814128431879387
+    }
+   }
+  },
+  {
+   "kind": "focp",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  },
+  {
+   "kind": "focp_sh",
+   "param": 1.0,
+   "clean_ok": true,
+   "truth_ok": true,
+   "cost": 0.0,
+   "v": 0.0,
+   "v_ub": 0.014867039231272054,
+   "v_retrain": 0.0,
+   "rhat": 9.676388591068248,
+   "level": 0.0,
+   "per": {
+    "F": {
+     "v": 0.0,
+     "slack": 7.439374426896947,
+     "sd_d": 1.064673546804502
+    }
+   }
+  }
+ ],
+ "time_s": 5.692526817321777,
+ "job": "32165884"
+}

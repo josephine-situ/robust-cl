@@ -78,6 +78,48 @@ def load_reactor(arm, k, seed=0):
     return outs, dec
 
 
+PROTO_RE = r"_a1(?:_s([0-9.]+))?(_e0\.05)?(_sh)?((?:_gap|_bias|_hull)*)_sb60\.json$"
+
+
+def load_reactor_proto(arm, k, seed=0):
+    """--protocol (2026-12-07): FO-CP's decisions under the single protocol (files
+    f2_<arm>_r<k>_a1[_s<s>][_e0.05][_sh][_gap|_bias|_hull]_sb60.json, the certified
+    decision v["cert"]); the nominal and the bias / hull nominal fixes from the same files."""
+    outs, _ = _reactor_model(arm, k, seed)
+    dec = []
+    for p in sorted(glob.glob(os.path.join(OUT_DIR, f"f2_{arm}_r{k}_a1*_sb60.json"))):
+        mt = re.search(PROTO_RE, p)
+        if not mt:
+            continue
+        g = json.load(open(p))
+        v = g["variants"].get("multi", {})
+        if not v.get("done"):
+            continue
+        fx = mt.group(4)
+        if g["nominal"].get("x") is not None and not any(d["kind"] == "nominal" for d in dec):
+            dec.append(_dec_reactor("nominal", 0.0, g["nominal"], g))
+        if fx and "nominal_fix" in g and g["nominal_fix"].get("x") is not None \
+                and not any(d["kind"] == "nominal" + fx for d in dec):
+            dec.append(_dec_reactor("nominal" + fx, 0.0, g["nominal_fix"], g))
+        if v.get("cert") is not None:
+            kind = "focp" + ("_e05" if mt.group(2) else "") + ("_sh" if mt.group(3) else "") + fx
+            dec.append(_dec_reactor(kind, float(mt.group(1) or 1.0), v["cert"], g))
+    return outs, dec
+
+
+def _reactor_model(arm, k, seed=0):
+    from probe_focp import MLPModel, arm_truth, chosen_alpha, fits_for
+    from probe_rc_ridge import setup
+    from src.data.dma_mr import PRODUCT_FLOOR
+    inst, md, sigma = setup()
+    alpha = chosen_alpha()
+    ystar, _ = arm_truth(arm, inst, md)
+    ybar = ystar + sigma * np.random.default_rng([seed, k]).standard_normal(len(ystar))
+    model = MLPModel(md.X_train, inst.variable_lb, inst.variable_ub, ybar, alpha=alpha)
+    theta0, _, _ = fits_for(model, arm, k, ybar, ystar)       # stored; never refit
+    return {"F": (model, theta0, ybar, np.full(len(ybar), sigma), None, 1.0, PRODUCT_FLOOR)}, None
+
+
 def _dec_reactor(kind, param, f, g):
     return {"kind": kind, "param": param, "x": f["x"], "clean_ok": bool(f["clean"] >= 50.0 - 1e-6),
             "truth_ok": bool(f["truth"] >= 50.0),
@@ -121,7 +163,36 @@ def load_wfp(k, seed=0):
     return outs, dec
 
 
-def load_multi(name, k, seed=0):
+def load_wfp_proto(k, seed=0):
+    """--protocol: the base run's non-FO-CP decisions (nominal, margins, C-MICL,
+    conformal), and FO-CP's certified decisions under the single protocol
+    (wfp_focp_r<k>_..._<variant>_sb60.json, row focpsb60c)."""
+    from probe_focp import arch_tag, chosen_net
+    from probe_wfp import T_PAL
+    outs, dec = load_wfp(k, seed)
+    dec = [d for d in dec if not d["kind"].startswith("focp")]
+    hidden, alpha, _ = chosen_net("wfp_net")
+    base = f"wfp_focp_r{k}_{arch_tag(hidden)}_a{alpha:g}"
+    nom = json.load(open(os.path.join(OUT_DIR, base + ".json")))["runs"][str(k)]
+    nom = next(r for r in nom["rows"] if r["kind"] == "nominal")
+    for vs, kind, prm in (("", "focp", 1.0), ("_s0.5", "focp", 0.5), ("_s0.75", "focp", 0.75),
+                          ("_e0.05", "focp_e05", 1.0), ("_sh", "focp_sh", 1.0), ("_gap_s1", "focp_gap", 1.0)):
+        p = os.path.join(OUT_DIR, f"{base}{vs}_sb60.json")
+        if not os.path.exists(p):
+            continue
+        r = next((r for r in json.load(open(p))["runs"][str(k)]["rows"] if r["kind"] == "focpsb60c"), None)
+        if r is None or r.get("x") is None or r.get("clean") is None:
+            continue
+        dec.append({"kind": kind, "param": prm, "x": r["x"], "clean_ok": bool(r["clean"] >= T_PAL - 1e-9),
+                    "truth_ok": bool(r["truth"] >= T_PAL), "cost": 100 * (r["obj"] - nom["obj"]) / nom["obj"]})
+    return outs, dec
+
+
+PROTO_MULTI = {"focpsb60c": "focp", "focpsb60_e0.05c": "focp_e05", "focpsb60_shc": "focp_sh",
+               "focp_gapsb60c": "focp_gap"}
+
+
+def load_multi(name, k, seed=0, protocol=False):
     from probe_multi import Multi, _load, _paths
     S = Multi(name)
     meta, ch, X, ys, clean, models, th0, thc, obj_fit = _load(S, k)
@@ -132,6 +203,14 @@ def load_multi(name, k, seed=0):
             "truth_ok": bool(r["truth_ok"]),
             "cost": 100 * (nom["true_obj"] - r["true_obj"]) / abs(nom["true_obj"])}
            for r in rec["rows"] if r.get("prescribed") and r.get("x") is not None]
+    if protocol:      # FO-CP: only the single protocol's certified rows, renamed
+        out = []
+        for d in dec:
+            if d["kind"] in PROTO_MULTI:
+                out.append(dict(d, kind=PROTO_MULTI[d["kind"]]))
+            elif not d["kind"].startswith("focp"):
+                out.append(d)
+        dec = out
     return outs, dec
 
 
@@ -169,17 +248,21 @@ def stage_check(args):
     import torch
     torch.set_num_threads(1)
     if args.inst == "reactor":
-        outs, dec = load_reactor(args.arm, args.redraw, args.seed)
+        outs, dec = (load_reactor_proto if args.protocol else load_reactor)(args.arm, args.redraw, args.seed)
         tag = f"posterior_reactor_{args.arm}_r{args.redraw}"
     elif args.inst == "wfp":
-        outs, dec = load_wfp(args.redraw, args.seed)
+        outs, dec = (load_wfp_proto if args.protocol else load_wfp)(args.redraw, args.seed)
         tag = f"posterior_wfp_r{args.redraw}"
     else:
-        outs, dec = load_multi(args.inst, args.redraw, args.seed)
+        outs, dec = load_multi(args.inst, args.redraw, args.seed, protocol=args.protocol)
         tag = f"posterior_{args.inst}_r{args.redraw}"
     if not dec:
         raise SystemExit(f"{tag}: no stored decisions")
+    # the retrains live in the redraw's npz, shared by both versions (no new retrains);
+    # --protocol writes its scores beside the old ones, <tag>_proto.json
     path = os.path.join(OUT_DIR, tag + ".npz")
+    if args.protocol:
+        tag += "_proto"
     Xd = np.array([d["x"] for d in dec], dtype=float)
     # retrains, resumable: D[o] is (N, n_decisions) of h_o(x; theta_i); stored with the
     # decisions they were evaluated at, so a later run with more decisions re-evaluates
@@ -277,6 +360,8 @@ if __name__ == "__main__":
     ap.add_argument("--redraw", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-draws", type=int, default=200)
+    ap.add_argument("--protocol", action="store_true",
+                    help="score FO-CP's decisions under the single protocol (*_sb60, focpsb60*c); writes <tag>_proto.json")
     args = ap.parse_args()
     if args.inst in ("grid", "pricing", "pricing2"):
         import probe_multi

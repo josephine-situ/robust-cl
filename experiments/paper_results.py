@@ -37,7 +37,7 @@ LABEL = {"reactor_ode": "Reactor, ODE truth", "reactor_net": "Reactor, network t
 COST_UNIT = {"reactor_ode": "% of objective range", "reactor_net": "% of objective range",
              "wfp": "% of nominal cost", "grid": "% of nominal objective", "pricing2": "% of nominal revenue"}
 # loosest -> strictest: True = ascending parameter
-ASC = {"focp": True, "focp_sh": True, "focp_e05": True, "focp_old": True, "focp_sh_old": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
+ASC = {"focp": True, "focp_sh": True, "focp_e05": True, "focp_gap": True, "focp_bias": True, "focp_hull": True, "focp_old": True, "focp_sh_old": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
        "cmicl2": False, "cmicl1s": False, "cmicl2s": False, "wrapper": False}
 USE_BUDGET_RERUNS = True       # R4: replace the 10 runs where the old protocol could bind by their _b reruns
 # Compute matching (2026-12-04, job 31602xxx): single solves that stopped at a lower
@@ -151,6 +151,11 @@ def load_reactor(arm):
             proto_file("focp", f"{D}/f2_{arm}_r{k}_a1_s{s:g}_sb60.json", s)
         proto_file("focp_sh", f"{D}/f2_{arm}_r{k}_a1_sh_sb60.json")
         proto_file("focp_e05", f"{D}/f2_{arm}_r{k}_a1_e0.05_sb60.json")
+        # gap-aware radius and the model-bias additions, under the protocol (jobs 32133135-36, 32133139-40)
+        proto_file("focp_gap", f"{D}/f2_{arm}_r{k}_a1_s1_gap_sb60.json")
+        for s in (0.5, 0.75, 1.0):
+            proto_file("focp_bias", f"{D}/f2_{arm}_r{k}_a1_s{s:g}_bias_sb60.json", s)
+        proto_file("focp_hull", f"{D}/f2_{arm}_r{k}_a1_s1_hull_sb60.json")
     return rows
 
 
@@ -176,7 +181,8 @@ def load_wfp():
             if kind in ("nominal", "margin"):
                 add(kind, prm, x, limit=120, threads=1)
         for method, vs, p_ in (("focp", "", 1.0), ("focp_sh", "_sh", 1.0), ("focp_e05", "_e0.05", 1.0),
-                               ("focp", "_s0.5", 0.5), ("focp", "_s0.75", 0.75)):    # the protocol
+                               ("focp", "_s0.5", 0.5), ("focp", "_s0.75", 0.75),
+                               ("focp_gap", "_gap_s1", 1.0)):    # the protocol (gap-aware: job 32133137)
             q = f"{D}/wfp_focp_r{k}_{TAG}{vs}_sb60.json"
             if not os.path.exists(q):
                 continue
@@ -226,7 +232,7 @@ def load_wfp():
 
 
 MULTI_KIND = {"grid": {"focp": "focp_old", "focp_sh": "focp_sh_old", "focpsb60c": "focp", "focpsb60_shc": "focp_sh",
-                       "focpsb60_e0.05c": "focp_e05"},
+                       "focpsb60_e0.05c": "focp_e05", "focp_gapsb60c": "focp_gap"},
               "pricing2": {"focpsb60c": "focp", "focpsb60_shc": "focp_sh", "focpsb60_e0.05c": "focp_e05"}}
 
 
@@ -543,6 +549,35 @@ def protocol_summary(S, df):
     return P.to_dict(orient="records"), C.to_dict(orient="records")
 
 
+def gap_bias_summary(S, df):
+    """The gap-aware radius (s = 1) and the reactor's model-bias additions (out-of-fold
+    margin at s = 0.5, 0.75, 1; hull at s = 1), all under the protocol, against FO-CP at
+    s = 1 on the same redraws; and the cost of the radius-plus-margin curve at 0.9 and
+    0.95 feasibility against the truth, beside FO-CP's own frontier."""
+    out = {"settings": [], "interp": []}
+    for inst in INSTS:
+        base = df[(df.inst == inst) & (df.method == "focp") & np.isclose(df.p, 1.0)].set_index("k")
+        for m in ("focp_gap", "focp_bias", "focp_hull"):
+            for p_ in sorted(set(df[(df.inst == inst) & (df.method == m)].p)):
+                g = df[(df.inst == inst) & (df.method == m) & np.isclose(df.p, p_)].set_index("k")
+                t = S[(S.inst == inst) & (S.method == m) & np.isclose(S.p, p_)].iloc[0]
+                ks = g.index.intersection(base.index)
+                d = (g.loc[ks].cost - base.loc[ks].cost).astype(float)
+                out["settings"].append(dict(inst=inst, method=m, s=p_, n=len(g), presc=t.presc, truth=t.truth,
+                                            clean=t.clean, cost=t.cost, opt=t.opt, fallback=t.fallback,
+                                            time_med=t.time_med, d_cost_vs_focp=float(d.mean()),
+                                            R_med=float(g.R.astype(float).median()) if "R" in g else None))
+        for m in ("focp", "focp_bias"):
+            t = ordered(S, inst, m)
+            if t.empty:
+                continue
+            for lvl in (0.9, 0.95):
+                out["interp"].append(dict(inst=inst, method=m, lvl=lvl, cost=interp(t, "truth", lvl)))
+    print(pd.DataFrame(out["settings"]).to_string(index=False, float_format=lambda v: f"{v:.3g}"))
+    print(pd.DataFrame(out["interp"]).to_string(index=False, float_format=lambda v: f"{v:.3g}"))
+    return out
+
+
 # --------------------------------------------------------------------------
 # Radii, sigma-hat, certified level
 # --------------------------------------------------------------------------
@@ -579,8 +614,9 @@ def radii():
 def posterior():
     rows = []
     for inst in INSTS:
-        pat = (f"posterior_reactor_{inst.split('_')[1]}_r*.json" if inst.startswith("reactor")
-               else f"posterior_{inst}_r*.json")
+        # protocol decisions only (probe_posterior --protocol, jobs 32133141-32133145)
+        pat = (f"posterior_reactor_{inst.split('_')[1]}_r*_proto.json" if inst.startswith("reactor")
+               else f"posterior_{inst}_r*_proto.json")
         for p in glob.glob(f"{D}/{pat}"):
             r = J(p)
             for x in r["rows"]:
@@ -734,9 +770,10 @@ def main():
     C = calib(Pd)
     print(C.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     # certified level at FO-CP's prescribed decisions
-    fo = Pd[Pd.kind.isin(["focp", "focpsb60c"]) & np.isclose(Pd.p.astype(float), 1.0)]
-    lev = fo.groupby("inst").agg(level=("level", "mean"), v=("v", "mean"),
-                                 obs_clean=("clean_ok", lambda s: 1 - s.mean())).reset_index()
+    fo = Pd[Pd.kind.isin(["focp", "focp_e05"]) & np.isclose(Pd.p.astype(float), 1.0)]
+    lev = fo.groupby(["inst", "kind"]).agg(n=("level", "size"), level=("level", "mean"), v=("v", "mean"),
+                                           obs_clean=("clean_ok", lambda s: 1 - s.mean()),
+                                           obs_truth=("truth_ok", lambda s: 1 - s.mean())).reset_index()
     print(lev.to_string(index=False))
     nums = {"settings": S.to_dict(orient="records"), "equal": E.to_dict(orient="records"),
             "radii": {k: {kk: (dict(median=float(np.median(v)), lo=float(np.min(v)), hi=float(np.max(v)), n=len(v))
@@ -745,6 +782,7 @@ def main():
             "budget_reruns": df[df.get("rerun", pd.Series(False, index=df.index)).fillna(False).astype(bool)][
                 ["inst", "k", "method", "p", "truth", "clean", "cost", "time", "conv"]].to_dict(orient="records")}
     nums["protocol"], nums["protocol_vs_old"] = protocol_summary(S, df)
+    nums["gap_bias"] = gap_bias_summary(S, df)
     json.dump(nums, open("paper/numbers.json", "w"), indent=1, default=float)
     print(json.dumps(nums["radii"], indent=1))
     if not args.no_figures:
