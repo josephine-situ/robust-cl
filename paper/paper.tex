@@ -719,10 +719,11 @@ and the margin is set by the worst point in the box.
 A gap-aware radius, which counts only the decisions where a draw's adverse change
 exceeds the nominal slack, does not fix this. It is 0.6 times radius (c)
 (median 2.6, 2.5, 3.8, 3.3 and 3.3) and halves the grid's cost, but on the reactor and
-the diet problem FO-CP at that radius reaches only 0.63 to 0.74 against the truth and
-0.87 to 0.93 against the clean-label model: its cuts leave less slack than
-$R\|\tilde s(x^\star)\|_\Sigma$ at about a third of binding limits, so the first-order
-argument the gap-aware radius relies on fails there. Section~\ref{sec:discussion}
+the diet problem FO-CP at that radius reaches only 0.63 to 0.78 against the truth and
+0.86 to 0.92 against the clean-label model. The gap-aware radius relies on the
+first-order argument holding at the decision, and it need not: on the grid, where we
+checked, FO-CP's cuts leave less slack than $R\|\tilde s(x^\star)\|_\Sigma$ at about a
+third of binding limits. Section~\ref{sec:discussion}
 discusses a radius over a smaller decision set.
 
 \subsection{Training-set size}\label{sec:nsweep}
@@ -775,11 +776,12 @@ violate at the decision, the bootstrap reading of the clean-label model.
 Figure~\ref{fig:calibration} scores both against the observed violation rate over every
 method's decisions. The certified level is never below the observed rate in any bin, on
 any instance, as Proposition~\ref{prop:certified} says it should not be; it is loose,
-with mean 0.36 and 0.35 on the reactor's arms, 0.05 on the diet problem, 0.24 on the
+with mean 0.35 and 0.36 on the reactor's arms, 0.05 on the diet problem, 0.25 on the
 grid and 0.53 on pricing at FO-CP's prescribed decisions, where the observed violation
 rate is 0.00 to 0.02. The fresh-retrain estimate is not valid at the optimizer's
 decision: on the reactor and the diet problem it understates the violation rate by a
-factor of 2 to 30, and on pricing by about 2 at small values. The decision was selected
+factor of 2 to 12, and by far more below 0.01, and on pricing by about 2 at small
+values. The decision was selected
 where this draw's noise makes the model optimistic, and fresh noise draws do not share
 that error.
 
@@ -790,12 +792,14 @@ The guarantee is against the clean-label model, and where the network cannot rep
 the truth the gap is visible: FO-CP at its prescribed radius is 0.99 against the
 clean-label model and 0.94 against the truth on the diet problem, and 0.99 and 0.98
 against the reactor's ODE, while on the reactor's network arm, where the model can
-represent the truth, the two agree. Two additions raise feasibility against the ODE: a margin
-equal to the out-of-fold residual error beyond the known noise, and OptiCL's
-convex-hull trust region. Each raises it from 0.96 to 1.00 or 0.98, at 1.7 to 1.8 points
-more. Neither is worth the cost: both cost as much on the network arm, which has no
-bias, and they are dominated, since FO-CP at a larger radius reaches 0.9 and 0.95 against the ODE at 4.1\%
-and 4.6\%, where the radius-plus-margin combination needs 4.7\% and 5.4\%. We offer no
+represent the truth, the two agree. We tried two additions on the reactor. A margin
+equal to the out-of-fold residual error beyond the known noise raises feasibility
+against the ODE from 0.98 to 1.00 at 1.7 points more; OptiCL's convex-hull trust region
+does not raise it (0.97) and costs 1.8 points. Neither is worth the cost: both cost
+about as much on the network arm, which has no bias (1.4 and 1.8 points), and the
+margin is dominated, since FO-CP at a larger radius reaches 0.9 and 0.95 against the
+ODE at 4.1\% and 4.6\%, where the radius-plus-margin combination needs 4.6\% and
+5.3\%. We offer no
 fix; without an assumption on $h^\star$, none is available.
 
 \paragraph{C-MICL's learned width.}
@@ -895,8 +899,10 @@ equal feasibility. \textbf{For JS to confirm:} an FO-CP run that abstains (maste
 infeasible) now counts as solved, per the stated rule; with it pricing's FO-CP rows pass
 the rule (95\% and 96\%; they were 93\% and 94\%). Compute matching (job 31603203): 78
 baseline solves rerun under the hour on six cores; 73 close, 5 reactor wrapper solves
-still reach the hour. Still from earlier protocols, being rerun: the gap-aware radius,
-the model-bias additions and the calibration figure.
+still reach the hour. The gap-aware radius, the model-bias additions and the
+calibration figure are rerun under the protocol too (commit eb1bb02); the hull no longer
+raises the ODE arm's feasibility, and the slack check was only ever made on the grid,
+so the text now says so.
 
 \textbf{Decided for JS to review} (JS delegated, 2026-12-03): (1) the estimated noise
 level is the out-of-fold estimate; the df-corrected in-sample estimate stays a
