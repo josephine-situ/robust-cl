@@ -74,8 +74,9 @@ conformal constraint learning cannot prescribe a decision on a fourth. At equal
 feasibility a constant margin or a bootstrap ensemble, with its setting read off the
 ground truth, has a lower mean cost than the method on four of the five settings, by
 0.1 to 1.2 points of the objective; paired by run, the difference exceeds sampling
-error on the two reactor settings and on pricing. Protecting every decision costs little on curved, noisy
-constraints and more on nearly linear ones.
+error on the two reactor settings and on pricing. Protecting every decision costs 4.3\% to 4.8\% of the
+objective on the reactor and the diet problem, and 8.9\% to 12.3\% on the grid and pricing, where half the
+radius already meets the target.
 \end{abstract}
 
 % ===========================================================================
@@ -173,13 +174,13 @@ settings read off the ground truth, the bootstrap wrapper is cheaper on both rea
 settings and the constant margin on the grid and the pricing instance, by 0.1 to 1.2
 points of the objective, although on the grid the difference is within sampling
 error. Split conformal supplies a margin size from the data, but its
-level holds at a random input: at the optimizer's decision it falls short on the curved
-instances and overshoots on the nearly linear ones. We know of no procedure that
+level holds at a random input: at the optimizer's decision it falls short on the reactor
+and the diet problem and overshoots on the grid and pricing. We know of no procedure that
 supplies the wrapper's setting. FO-CP is the cheapest on the diet problem at 0.9. Because the radius is a
 supremum over the decision set, protecting every decision costs little on the reactor
-and the diet problem, whose constraints are curved and noisy (4.3\% to 4.8\% of the
-objective at 0.94 to 0.98 feasibility), and more on the nearly linear grid and pricing
-instances (12.3\% and 8.9\% at 1.00).
+and the diet problem (4.3\% to 4.8\% of the objective at 0.94 to 0.98 feasibility),
+and more on the grid and pricing instances (12.3\% and 8.9\% at 1.00), where half the
+radius already meets the target.
 
 % ---------------------------------------------------------------------------
 \subsection{Related work}\label{sec:related}
@@ -692,7 +693,7 @@ The conformal methods meet their level on some instances and not on others. Spli
 conformal at $\alpha = 0.1$ reaches 0.76 against the reactor's ODE and 0.64 on the
 diet problem; C-MICL reaches 0.66 to 0.72 on the reactor and the diet problem. Their
 $1-\alpha$ is coverage at a random input, and the optimizer selects the input where the
-fitted model is most optimistic. On the nearly linear grid and pricing instances the
+fitted model is most optimistic. On the grid and pricing instances the
 same split-conformal margin overshoots, at 1.00 feasibility for 7.5\% and 6.9\% of the
 objective, although there its $\alpha$ is per constraint and FO-CP's target is joint
 (Section~\ref{sec:design}). The wrapper at $a = 0$ reaches 0.77 (diet) to 1.00 (pricing), so its level at
@@ -742,7 +743,7 @@ own instance, the wrapper never reaches 0.9 against the truth, even with 50 netw
 (0.89). FO-CP is the cheapest method there at 0.9, narrowly ahead of the constant
 margin (3.8\% against 3.9\%); its frontier ends at 0.94 at radius (c), so at 0.95 only
 the margin is placed (4.3\%), while FO-CP's radius for a 95\% target reaches 0.99 at
-4.8\% (Appendix Table~\ref{tab:prescribed95}). On the nearly linear grid and pricing instances the constant margin is the
+4.8\% (Appendix Table~\ref{tab:prescribed95}). On the grid and pricing instances the constant margin is the
 cheapest: 3.6\% and 3.9\% on the grid at 0.9 and 0.95, against FO-CP's 3.7\% and 4.5\%,
 and 2.7\% and 2.9\% on pricing, against 3.0\% and 3.7\%. FO-CP is cheaper than the
 wrapper on the grid at both levels and on pricing at 0.9, and its prescribed point lies
@@ -767,16 +768,22 @@ the fraction that reaches 0.9 differs by instance.
 \subsection{The price of protecting every decision}\label{sec:price}
 
 The radius is a supremum over the decision set, so FO-CP protects decisions the
-optimizer never visits, and its prescribed point overshoots where the error is
-uniform. Median radii are 4.4 and 4.2 noise standard deviations on the reactor's arms,
+optimizer never visits, and its prescribed point overshoots where the radius has
+slack. Median radii are 4.4 and 4.2 noise standard deviations on the reactor's arms,
 6.9 on the diet problem, 5.1 on the grid and 5.7 on pricing. On the reactor and the
 diet problem the prescribed point lands at 0.94 to 0.98 against the truth; on the grid
 and pricing it lands at 1.00, at 12.3\% and 8.9\% of the objective,
 where half the radius already gives 0.99 and 0.91. Pricing's 8.9\% is about the revenue
 gain that price optimization delivers in practice \citep{ferreira2016analytics,
-ito2017optimization}. On these nearly linear instances the network's sensitivity varies
-little over the decision set, FO-CP's decision is that of a certified constant margin,
-and the margin is set by the worst point in the box.
+ito2017optimization}. The grid is the one nearly linear instance: an affine fit
+explains at least 0.997 of each constraint network's variation over the decision set
+(held-out $R^2$, against 0.80 to 0.95 on the other settings), the network's sensitivity
+varies little over that set (its 95th percentile is about twice its 5th), FO-CP's
+decision is that of a certified constant margin, and the margin is set by the worst
+point in the box. Pricing is not nearly linear ($R^2$ 0.89 to 0.91, sensitivity
+percentile ratio 5 to 6, against 2.7 on the reactor), and there a constant margin as
+large as the adverse changes separation finds leaves no feasible price; its slack
+comes from the radius, not from linearity.
 
 A gap-aware radius, which counts only the decisions where a draw's adverse change
 exceeds the nominal slack, does not fix this. It is 0.6 times radius (c)
@@ -889,7 +896,7 @@ reactor it is about twice the threshold at $\alpha = 0.01$ (0.018 and 0.021). Re
 it understates the violation rate on the reactor and the diet problem by a factor of 2
 to 12, and by far more below 0.01. The decision was selected where this draw's noise
 makes the model optimistic, and fresh noise draws do not share that error. On the
-nearly linear grid and pricing instances its joint rate stays below the diagonal at
+grid and pricing instances its joint rate stays below the diagonal at
 every positive threshold.
 
 \subsection{Limitations, with evidence}\label{sec:limits}
@@ -955,7 +962,7 @@ embeds every sample: on the order of 80 to 950 networks, depending on the suppor
 against the 20 to 50 the wrapper embeds.
 
 \paragraph{A localized radius.}
-The radius protects every decision in $\mathcal{X}$, and on nearly linear instances
+The radius protects every decision in $\mathcal{X}$, and on the grid and pricing
 this is what makes FO-CP conservative. The theorem's argument needs only a set that
 is fixed independently of the noise and contains every decision the procedure can
 return. A set of decisions that cost no more than a design known to be safe is one such
@@ -991,8 +998,11 @@ counterexample and the $b - \tau$ bound in the text. (c) Figure~\ref{fig:calibra
 now plots the joint rate that Proposition~\ref{prop:certified} bounds, with the rank
 form of the level. (d) The prescribed tables have exact intervals and a Feasible/runs
 column; the paired-difference table and the ``Risk targets'' paragraph are new. (e) The
-frontier figure is capped at 0.8 of the text height. Not done: the paired one-step against
-multistart FO-CP experiment (needs cluster time).
+frontier figure is capped at 0.8 of the text height. (f) ``Nearly linear'' now names the
+grid only, as measured (\texttt{probe\_linearity.py}, jobs 33353809 and 33355152);
+pricing's conservatism is put down to radius slack. Done but not yet in the text: the
+paired one-step against multistart FO-CP experiment (jobs 33348036--33348092; progress
+log, 2026-12-16).
 
 \textbf{All runs in} (R1--R4 and C-MICL with the standardized width, jobs
 31483841--49, 31484295/96; the grid's C-MICL solves that reached 300 s rerun under

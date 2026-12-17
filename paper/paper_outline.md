@@ -419,7 +419,7 @@ Kept to about four pages. Proofs in the appendix.
   a posteriori check at x* (retrain on fresh draws, estimate the violation
   rate there) was built and run (2026-12-02): 200 retrains from θ₀ on
   `ȳ + σe′`, scoring every stored decision. **It is not valid at the
-  optimizer's decision**: close on the near-linear grid, low by about 2x at
+  optimizer's decision**: close on the grid, low by about 2x at
   small values on pricing2, and on the reactor and WFP it understates the violation rate 2 to 30 fold,
   because x* is selected where this draw's noise flatters the model and fresh
   draws do not share that. **Decided (JS, 2026-12-03): report instead the certified
@@ -534,9 +534,11 @@ and WFP, and the wrapper's level at a fixed a depends on the instance. (2) At eq
 feasibility FO-CP is competitive, not the cheapest: the wrapper with an oracle-read a
 is cheaper on the reactor and pricing2 at 0.95, and no theory supplies that a. (3) The
 price of no tuning is the radius's sup over the domain: small on the reactor and WFP
-(0.95 to 0.96 against the truth at 4.2 to 4.8%), large on the near-linear grid and
-pricing2 (1.00 at 12.3% and 8.9%). (4) The certified level is the a posteriori
-statement at x*. (5) Limitations: bias, near-linear conservatism. Frontiers are shown
+(0.95 to 0.96 against the truth at 4.2 to 4.8%), large on the grid and
+pricing2 (1.00 at 12.3% and 8.9%), where the radius has slack (half of it gives 0.99
+and 0.91). Measured (`probe_linearity.py`, 2026-12-16), only the grid is nearly linear;
+pricing2 is as nonlinear as the reactor. (4) The certified level is the a posteriori
+statement at x*. (5) Limitations: bias, conservatism where the radius has slack (grid, pricing2). Frontiers are shown
 as plotted points per method, not single interpolated numbers.
 **Written (2026-12-03):** `paper.tex` follows this story; the equal-feasibility
 comparison uses only settings that pass the time-limit rule and only plain-R FO-CP rows
@@ -559,8 +561,8 @@ wrapper), 1 thread, and a 20-round FO-CP cap. **FO-CP under the budget
 (JS, 2026-12-02):** intermediate masters stop at 60 s, and FO-CP reports the
 best decision separation certified at any round, with whether the master's
 optimum was proved (`probe_multi.py --budget 3600 --inter-limit 60`, row
-`<kind>c`). On near-linear models FO-CP reduces to a certified margin (the
-grid: identical decisions); one remark in the paper.
+`<kind>c`). On the nearly linear grid FO-CP reduces to a certified margin
+(identical decisions; on pricing2 certified margins are infeasible); one remark in the paper.
 **Appendix kept lean (JS, 2026-12-02):** engineering dead ends (linearized
 cuts, in-out stabilization, full masters under the budget) get at most a
 sentence.

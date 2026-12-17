@@ -108,13 +108,14 @@ below. No further theory time on the wrapper (experiments on it are fine).
    the oracle is cheaper on the reactor and on pricing2 at 0.95; no theory supplies
    that a (discussion paragraph: scenario theory plus a bootstrap pivot would need
    about 80 to 950 networks in the MIP).
-3. *The price of no tuning* is the radius's sup over the domain: small on curved,
-   noisy instances (reactor, WFP), large on near-linear ones (grid, pricing2).
+3. *The price of no tuning* is the radius's sup over the domain: small on the reactor
+   and WFP, large on the grid and pricing2, where the radius has slack. Only the grid
+   is nearly linear (measured, `probe_linearity.py`, 2026-12-16).
 4. *The check at x*:* the certified level P(W > r̂(x*)) is valid under selection
    (never below the observed rate in any bin, on any instance) but loose; the
    fresh-retrain estimate is not valid under selection.
 5. *Limitations, with evidence:* bias (the bias margin and the hull do not pay;
-   a larger radius is cheaper), and conservatism on near-linear instances.
+   a larger radius is cheaper), and conservatism where the radius has slack.
 
 **Numbers behind it** (truth feasibility, cost as each instance reports it;
 FO-CP at s = 1 × plain R; equal feasibility interpolated along each method's own
@@ -228,7 +229,7 @@ drafted and unchecked (T1, T3, T6, T7); the certified level (T6) carries Section
 6.2. Discussion: the wrapper paragraph (verify Campi and Garatti 2008, 2011 and
 Campi, Garatti and Ramponi 2018 before citing), a localized radius (sup over the
 decisions that cost no more than a known-safe design) as future work, bias,
-near-linear conservatism. The first pricing instance is dropped from the paper entirely
+conservatism where the radius has slack. The first pricing instance is dropped from the paper entirely
 (JS, 2026-12-03). The rewrite's structure is the writer's call; the list above is a guide.
 
 ## Decisions
