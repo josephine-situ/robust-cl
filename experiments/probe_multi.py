@@ -677,15 +677,16 @@ def stage_run(args):
             for o in S.outputs:
                 sgn = -S.sense[o]                     # the adversary lowers a floor, raises a cap
                 starts = [("zero", np.zeros(n))]
-                if cuts[o]:
+                one = args.sep == "one"             # review 2026-12-16: the linearized step alone
+                if cuts[o] and not one:
                     hs = [sgn * float(models[o].predict(x[None], th)[0]) for th in cuts[o]]
                     starts.append(("warm", zs[o][int(np.argmax(hs))]))
-                for j in range(4):
+                for j in range(0 if one else 4):
                     g = rng.standard_normal(n)
                     starts.append((f"random{j}", R * g / np.linalg.norm(g)))
                 t1 = time.time()
-                best = ascend(models[o], x, ys[o], sig[o], R, th0[o], starts, None, sign=sgn, max_steps=20,
-                              box=S.box)
+                best = ascend(models[o], x, ys[o], sig[o], R, th0[o], starts, None, sign=sgn,
+                              max_steps=1 if one else 20, box=S.box)
                 worst = float(models[o].predict(x[None], best["theta"])[0])
                 it["worst"][o], it["sep_s"][o] = worst, time.time() - t1
                 if S.sense[o] * (worst - S.limit[o]) < 0:
@@ -915,7 +916,8 @@ def stage_run(args):
     # Plain radius under the budget (2026-12-02: plain radius (c) is FO-CP's prescribed
     # radius): rows focp<s><b..> and focp<s><b..>c; without --budget/--mip-start, the old rows focp.
     pk = ("focp" + ("s" if args.mip_start else "") + (f"b{args.inter_limit:g}" if args.budget else "")
-          + ("_sh" if args.sigma_hat else "") + (f"_e{args.radius_eps:g}" if args.radius_eps is not None else ""))
+          + ("_sh" if args.sigma_hat else "") + (f"_e{args.radius_eps:g}" if args.radius_eps is not None else "")
+          + ("_one" if args.sep == "one" else ""))
     for sc in args.scales:
         if (pk, sc) not in done:
             if pk == "focp":
@@ -1316,6 +1318,9 @@ if __name__ == "__main__":
     ap.add_argument("--output", default=None, help="cv: one output only")
     ap.add_argument("--redraw", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--sep", choices=["multi", "one"], default="multi",
+                    help="run: FO-CP separation by multistart ascent (the method) or the linearized step "
+                         "alone (review ablation, 2026-12-16; rows <kind>_one, own cuts files)")
     ap.add_argument("--n-draws", type=int, default=200)
     ap.add_argument("--n-sample", type=int, default=5000)
     ap.add_argument("--eps", type=float, default=0.1)

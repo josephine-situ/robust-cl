@@ -750,14 +750,15 @@ def _focp_protocol(args, rec, st, add, net_master, model, theta0, ybar, sig_m, R
         x = res["x"]
         cands.append(x)
         starts = [("zero", np.zeros(n))]
-        if cuts:
+        one = getattr(args, "sep", "multi") == "one"    # review 2026-12-16: the linearized step alone
+        if cuts and not one:
             hs = [float(model.predict(x[None], th)[0]) for th in cuts]
             starts.append(("warm", zs[int(np.argmin(hs))]))
-        for j in range(4):
+        for j in range(0 if one else 4):
             g = rng.standard_normal(n)
             starts.append((f"random{j}", R * g / np.linalg.norm(g)))
         t1 = time.time()
-        best = ascend(model, x, ybar, sig_m, R, theta0, starts, args.lam_rel, max_steps=20)
+        best = ascend(model, x, ybar, sig_m, R, theta0, starts, args.lam_rel, max_steps=1 if one else 20)
         worst = float(model.predict(x[None], best["theta"])[0])
         it = {"obj": float(cost @ x), "worst": worst, "master_s": res["time_s"], "sep_s": time.time() - t1,
               "status": res["status"], "n_cuts": len(cuts), "starts": best["starts"], "final": final,
@@ -1095,6 +1096,9 @@ if __name__ == "__main__":
                     help="focp, with --budget: the uniform FO-CP protocol (probe_multi's focp with --mip-start "
                          "--inter-limit); rows focpsb<inter>, focpsb<inter>c in new files _sb<inter>")
     ap.add_argument("--inter-limit", type=float, default=60.0, help="focp, with --mip-start: intermediate master limit")
+    ap.add_argument("--sep", choices=["multi", "one"], default="multi",
+                    help="focp, with --mip-start: separation by multistart ascent (the method) or the "
+                         "linearized step alone (review ablation, 2026-12-16; pair with --suffix _one)")
     args = ap.parse_args()
     if args.mip_limit is not None:
         TIME_LIMIT = args.mip_limit
