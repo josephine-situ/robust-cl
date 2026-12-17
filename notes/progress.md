@@ -1313,6 +1313,52 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-16: Review response: network claims are empirical; the calibration check tests the joint rate
+
+**Methodology.** An external review of the draft found three claims stronger than
+the analysis supports. Each is corrected in `paper.tex` (for JS to confirm).
+- *Networks.* Prop. 2 (scenario radius) needs a fixed `s` and upper bounds on each
+  scenario's supremum. Radius (c) for networks has neither: it uses a fitted `s̃` and
+  maxima over sampled decisions, which are lower bounds. Separation is also local.
+  The abstract, contributions, Section 4 and the learned-objective subsection now call
+  the network radius, the certified level and the protected revenue *empirical,
+  first-order motivated*. They no longer say "holds to first order".
+- *FO-CP on affine models* returns an RC-feasible decision, not the RC optimum. Cuts at
+  `b − τ` can move the optimum: with `f = (1−x)y`, `ȳ = 0`, R = 1 and b = 0.5, the RC
+  optimum is 0.5, but the first cut needs `x ≥ 0.5 + τ`. The cost lies between the RC
+  optima at `b` and at `b − τ`.
+- *Calibration.* Prop. 3 bounds the joint rate P(violation and level ≤ α), not the
+  violation rate within bins of the level. The figure now plots the joint rate against
+  α, with a band from resampling the 100 redraws. The level is in rank form,
+  `(1 + #{W ≥ r̂})/201`.
+
+**Findings (from the 31,200 stored records; no new runs).**
+- The certified level passes the joint test with room to spare: its joint rate is
+  ≤ 0.002 on every instance for α ≤ 0.2. The fresh-retrain estimate fails it on WFP,
+  at 0.08 when α = 0.01, and on the reactor, at about 2α when α = 0.01. On the grid
+  and pricing it stays under the diagonal.
+- Exact 95% intervals: FO-CP's lowest rate, WFP 94/100, has the interval 0.87 to 0.98,
+  so the 90% target is met in the point estimate only. Counting abstentions as
+  failures, FO-CP returns a feasible decision in 99/100 runs on pricing (known σ) and
+  97/100 (estimated σ).
+- Paired by run (FO-CP minus baseline at equal truth feasibility, 95% interval):
+  - The wrapper is cheaper on both reactor arms beyond sampling error: +0.6 to +1.2
+    points, with every interval excluding 0.
+  - FO-CP is cheaper than the margin on the ODE arm: −2.1 and −3.2.
+  - The margin is cheaper on pricing at 0.9: +0.3 [+0.2, +0.8].
+  - On WFP and the grid, FO-CP and the margin are within sampling error: grid +0.1
+    [−0.3, +0.5], WFP −0.0 [−0.7, +0.6].
+  So "cheaper on four of five settings" holds in the means, but on the grid the gap
+  is within sampling error.
+- On the grid and pricing, split conformal and C-MICL are calibrated at α per
+  constraint, while FO-CP's target is joint over four. The new "Risk targets"
+  paragraph says so.
+
+**Open.** The reviewer's suggested experiment: one-step separation against full
+multistart FO-CP at the same radius on the same redraws. F1 compared separation
+values only, so it is not known whether multistart changes the returned decisions.
+It needs cluster time (not submitted).
+
 ## 2026-12-09 (later): JS's decisions on scope
 
 - Abstentions (master proved infeasible) count as solved, per the stated time-limit rule.

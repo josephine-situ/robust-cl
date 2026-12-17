@@ -369,7 +369,11 @@ Kept to about four pages. Proofs in the appendix.
     `P(W > r̂)`.
 
   The statement is joint, not conditional on reaching `r̂`; the wording must
-  say so. This is the principled form of the feasibility rollback in the
+  say so. **Its empirical check plots the joint rate P(violation and level ≤ α)
+  against α, never the violation rate within bins of the level (review,
+  2026-12-16).** With N sampled scenarios the level is
+  `(1 + #{W̄ᵢ ≥ r̂})/(N+1)` from upper bounds `W̄ᵢ`; for networks (sampled lower
+  bounds, fitted `s̃`) it is an empirical score. This is the principled form of the feasibility rollback in the
   earlier cutting planes, which gave up robustness with no stated level.
 - **Estimated σ.** Guarantee with an upper confidence bound. **[to prove]**
 - **When the structure is learned from the labels.** For ridge with its
@@ -394,7 +398,11 @@ Kept to about four pages. Proofs in the appendix.
   loop; it depends on the fitted network, so with redrawn noise it is
   computed per dataset or, if F2's pilot finds it stable, reused at its
   largest value. Exact for affine models, where it is the
-  simulated radius; first order for networks. Separation is local, so stopping certifies nothing for
+  simulated radius; for networks motivated by the first-order expansion, with
+  no probability claim (review, 2026-12-16: Prop. 2 needs upper bounds and a fixed
+  `s`; the network radius has sampled lower bounds and a fitted `s̃`). On affine
+  models FO-CP returns an RC-feasible decision whose cost lies between the RC
+  optima at `b` and `b − τ`; it does not solve the RC exactly. Separation is local, so stopping certifies nothing for
   a nonlinear model; the final decision gets an a posteriori attack.
   **Gap-aware version (adopted, JS 2026-12-02):** count only points where the
   draw's adverse change exceeds the nominal slack g(x) = sense (h0 − b) ≥ 0,

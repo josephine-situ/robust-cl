@@ -7,6 +7,27 @@ been run on the paper's design.
 
 ## Finalization (JS, 2026-12-03)
 
+**Review response (2026-12-16, drafted by Claude from an external review; for JS to
+confirm).** (1) Claims for networks are empirical: radius (c), the certified level and
+the protected revenue are exact for affine models and *motivated* by the first-order
+expansion for networks. The abstract no longer says "holds to first order", because
+Prop. 2 needs upper bounds on the scenario suprema and a fixed `s`, and the network
+radius uses sampled lower bounds and a fitted `s̃`. (2) Prop. `focp-affine` gives
+feasibility, not optimality: with tightening τ the cost lies between the optima of
+the RC at `b` and at `b − τ`. Counterexample in the text: `f = (1−x)y`, `ȳ = 0`,
+R = 1, b = 0.5. (3) The calibration figure now plots what Prop. 3 bounds, the joint
+rate P(violation and level ≤ α) against α, with a 95% band from resampling redraws.
+The certified level uses the rank form `(1 + #{W ≥ r̂})/(N+1)`. Binned conditional
+rates stay in `numbers.json` ("calibration") and in the prose for the fresh-retrain
+estimate only. (4) Prescribed tables: exact (Clopper–Pearson) 95% intervals replace
+the standard errors, plus a Feasible/runs column that counts abstentions as failures.
+New appendix table `tab:paired`: FO-CP minus each baseline at equal feasibility,
+paired by run (2,000 resamples). (5) A "Risk targets" paragraph: on the grid and
+pricing, split conformal and C-MICL use α per constraint, while FO-CP's target is
+joint. (6) Proposed, not run: one-step separation against full multistart FO-CP at the
+same radius on the same redraws (F1 in "Probes" measured only the
+separation values).
+
 **Decisions (JS, 2026-12-09).** (1) An FO-CP run that abstains (master proved infeasible) counts as solved, per the stated rule. (2) Real chemotherapy (R5) is dropped. (3) The robust objective is in, as a short Results subsection on pricing (Section "A learned objective"), framed as a worst-case revenue the decision attains, not a feasibility. (4) Keep it simple: the simulation-calibrated and certified margins stay out of the paper. (5) The 95% target stays in the appendix with a paragraph in the results.
 
 **Decisions (JS, 2026-12-04).**

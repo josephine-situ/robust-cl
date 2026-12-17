@@ -338,6 +338,7 @@ def settings(df):
         pr = g[g.presc]
         st = g.status.fillna(-1).astype(int)
         out.append(dict(inst=inst, method=m, p=p, n=len(g), presc=g.presc.mean(),
+                        n_presc=int(len(pr)), truth_k=int(pr.truth.sum()), clean_k=int(pr.clean.sum()),
                         truth=pr.truth.mean() if len(pr) else np.nan, truth_se=_se(pr, "truth") if len(pr) else np.nan,
                         clean=pr.clean.mean() if len(pr) else np.nan, clean_se=_se(pr, "clean") if len(pr) else np.nan,
                         cost=pr.cost.mean(), cost_se=_se(pr, "cost") if len(pr) else np.nan,
@@ -391,6 +392,65 @@ def equal_feas(S):
     return pd.DataFrame(out)
 
 
+EQ_PAIRED = ["margin", "wrapper", "cmicl2"]
+
+
+def equal_paired(df, S, B=2000, seed=0):
+    """Review 2026-12-16: FO-CP's cost minus each baseline's at equal feasibility
+    against the truth, with a 95% percentile interval from resampling the 100 runs
+    (redraws), shared by every method of an instance, so the comparison is paired.
+    The settings that enter (the time-limit rule) are fixed from the full sample; in
+    each resample a method's feasibility and cost per setting are recomputed and
+    interpolated as in equal_feas. 'defined' is the share of resamples in which both
+    methods reach the level."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for inst in INSTS:
+        ks = np.sort(df[df.inst == inst].k.unique())
+        w = rng.multinomial(len(ks), np.full(len(ks), 1 / len(ks)), size=B).astype(float)   # B x K
+        curves = {}
+        for m in ["focp"] + EQ_PAIRED:
+            t = ordered(S, inst, m)
+            if t.empty:
+                continue
+            F, C = [], []
+            for _, s in t.iterrows():
+                g = df[(df.inst == inst) & (df.method == m) & np.isclose(df.p, s.p)].set_index("k").reindex(ks)
+                pr = g.presc.fillna(False).astype(bool).values.astype(float)
+                tr = np.nan_to_num(g.truth.astype(float).values) * pr
+                co = np.nan_to_num(g.cost.astype(float).values) * pr
+                den = w @ pr
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    F.append((w @ tr) / den)
+                    C.append((w @ co) / den)
+            curves[m] = (np.array(F), np.array(C))            # settings x B
+        for lvl in (0.9, 0.95):
+            def at(m, b):
+                F, C = curves[m]
+                return interp(pd.DataFrame({"truth": F[:, b], "cost": C[:, b]}), "truth", lvl)
+            if "focp" not in curves:
+                continue
+            fo = [at("focp", b) for b in range(B)]
+            for m in EQ_PAIRED:
+                if m not in curves:
+                    continue
+                d = np.array([np.nan if (a is None or c is None) else a - c
+                              for a, c in zip(fo, (at(m, b) for b in range(B)))])
+                ok = ~np.isnan(d)
+                full = E_point(S, inst, "focp", lvl), E_point(S, inst, m, lvl)
+                out.append(dict(inst=inst, lvl=lvl, method=m,
+                                diff=(None if None in full else full[0] - full[1]),
+                                lo=float(np.percentile(d[ok], 2.5)) if ok.mean() > 0.5 else None,
+                                hi=float(np.percentile(d[ok], 97.5)) if ok.mean() > 0.5 else None,
+                                defined=float(ok.mean())))
+    return pd.DataFrame(out)
+
+
+def E_point(S, inst, m, lvl):
+    t = ordered(S, inst, m)
+    return None if t.empty else interp(t, "truth", lvl)
+
+
 # --------------------------------------------------------------------------
 # Tables
 # --------------------------------------------------------------------------
@@ -423,9 +483,30 @@ PRESCRIBED95 = [("nominal", 0.0, "Nominal"),
                 ("cmicl2s", 0.05, "C-MICL, standardized width, $\\alpha = 0.05$")]
 
 
+def exact_ci(k, n, level=0.95):
+    """Clopper-Pearson interval for k successes in n trials."""
+    from scipy.stats import beta
+    if n == 0:
+        return np.nan, np.nan
+    a = (1 - level) / 2
+    lo = 0.0 if k == 0 else float(beta.ppf(a, k, n - k + 1))
+    hi = 1.0 if k == n else float(beta.ppf(1 - a, k + 1, n - k))
+    return lo, hi
+
+
+def rate_ci(k, n):
+    if n == 0:
+        return "--"
+    lo, hi = exact_ci(k, n)
+    return f"{k / n:.2f} [{lo:.2f}, {hi:.2f}]"
+
+
 def table_prescribed(S, path, spec=PRESCRIBED):
-    L = ["\\begin{tabular}{@{}llccccc@{}}", "\\toprule",
-         "Instance & Method & Truth & Clean & Cost & Prescribed & Optimal \\\\", "\\midrule"]
+    # Review 2026-12-16: exact 95% intervals in place of standard errors (which read
+    # 0.00 at 1.00), and feasible decisions over all runs beside the rate over the
+    # runs that prescribe, so abstentions show in the denominator.
+    L = ["\\begin{tabular}{@{}llcccccc@{}}", "\\toprule",
+         "Instance & Method & Truth & Clean & Feasible/runs & Cost & Prescribed & Optimal \\\\", "\\midrule"]
     for j, inst in enumerate(INSTS):
         first = True
         for m, p, lab in spec:
@@ -434,8 +515,9 @@ def table_prescribed(S, path, spec=PRESCRIBED):
                 continue
             x = t.iloc[0]
             flag = "" if x.passes else "$^\\dagger$"
-            L.append(f"{LABEL[inst] if first else ''} & {lab}{flag} & {pm(x.truth, x.truth_se)} & "
-                     f"{pm(x.clean, x.clean_se)} & {pm(x.cost, x.cost_se, 1)} & {f2(x.presc)} & {f2(x.opt)} \\\\")
+            L.append(f"{LABEL[inst] if first else ''} & {lab}{flag} & {rate_ci(x.truth_k, x.n_presc)} & "
+                     f"{rate_ci(x.clean_k, x.n_presc)} & {x.truth_k}/{x.n} & {pm(x.cost, x.cost_se, 1)} & "
+                     f"{f2(x.presc)} & {f2(x.opt)} \\\\")
             first = False
         if j < len(INSTS) - 1:
             L.append("\\midrule")
@@ -477,6 +559,31 @@ def table_equal(E, path):
                 if m == "cmicl2" and std is not None:
                     s += f" ({std})"
                 cells.append(s)
+        L.append(f"{LABEL[inst]} & " + " & ".join(cells) + " \\\\")
+    L += ["\\bottomrule", "\\end{tabular}"]
+    open(path, "w").write("\n".join(L) + "\n")
+
+
+def table_equal_paired(EP, path):
+    """FO-CP's cost minus each baseline's at equal feasibility against the truth, with
+    the paired 95% interval over runs (equal_paired)."""
+    names = {"margin": "Margin", "wrapper": "Wrapper", "cmicl2": "C-MICL"}
+    L = ["\\begin{tabular}{@{}l" + "ccc" * 2 + "@{}}", "\\toprule",
+         " & \\multicolumn{3}{c}{Truth feasibility 0.90} & \\multicolumn{3}{c}{Truth feasibility 0.95} \\\\",
+         "\\cmidrule(lr){2-4}\\cmidrule(l){5-7}",
+         "Instance & " + " & ".join(names[m] for m in EQ_PAIRED) + " & "
+         + " & ".join(names[m] for m in EQ_PAIRED) + " \\\\", "\\midrule"]
+    for inst in INSTS:
+        cells = []
+        for lvl in (0.9, 0.95):
+            for m in EQ_PAIRED:
+                e = EP[(EP.inst == inst) & (EP.lvl == lvl) & (EP.method == m)]
+                if e.empty or e["diff"].iloc[0] is None or e["diff"].iloc[0] != e["diff"].iloc[0]:
+                    cells.append("--")
+                    continue
+                x = e.iloc[0]
+                ci = "" if x.lo is None or x.lo != x.lo else f" [{x.lo:+.1f}, {x.hi:+.1f}]"
+                cells.append(f"{x['diff']:+.1f}{ci}")
         L.append(f"{LABEL[inst]} & " + " & ".join(cells) + " \\\\")
     L += ["\\bottomrule", "\\end{tabular}"]
     open(path, "w").write("\n".join(L) + "\n")
@@ -622,7 +729,40 @@ def posterior():
             for x in r["rows"]:
                 rows.append(dict(inst=inst, k=r["redraw"], kind=x["kind"], p=x["param"], v=x["v"],
                                  level=x.get("level"), clean_ok=bool(x["clean_ok"]), truth_ok=bool(x["truth_ok"])))
-    return pd.DataFrame(rows)
+    P = pd.DataFrame(rows)
+    # Review 2026-12-16: the stored level is the raw exceedance fraction #{W_i > rhat}/N.
+    # Proposition 3's finite-sample level is (1 + #{W_i >= rhat})/(N + 1); ties have
+    # probability zero, so it is (1 + N level)/(N + 1). N = 200 radius draws per redraw.
+    P["level_rc"] = (1 + N_RADIUS * P.level.astype(float)) / (N_RADIUS + 1)
+    return P
+
+
+N_RADIUS = 200
+ALPHAS = np.round(np.arange(0, 0.2001, 0.005), 3)
+
+
+def calib_joint(Pd, B=2000, seed=0):
+    """Review 2026-12-16: what Proposition 3 bounds, the joint rate
+    P(clean-label violation and stated level <= alpha), against alpha, pooled over
+    every method's decisions (each method is one selection rule, so the pooled rate
+    is an average of rates each bounded by alpha). 95% band from resampling redraws,
+    since the decisions of one redraw share its noise."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for inst in INSTS:
+        g = Pd[Pd.inst == inst]
+        ks = np.sort(g.k.unique())
+        w = rng.multinomial(len(ks), np.full(len(ks), 1 / len(ks)), size=B).astype(float)
+        n_k = g.groupby("k").size().reindex(ks).values.astype(float)
+        for est in ("level_rc", "v"):
+            viol = ~g.clean_ok.values
+            e = np.array([[((g.k.values == k) & viol & (g[est].values.astype(float) <= a + 1e-12)).sum()
+                           for a in ALPHAS] for k in ks], float)                     # K x A
+            boot = (w @ e) / (w @ n_k)[:, None]
+            for i, a in enumerate(ALPHAS):
+                out.append(dict(inst=inst, est=est, alpha=float(a), joint=float(e[:, i].sum() / n_k.sum()),
+                                lo=float(np.percentile(boot[:, i], 2.5)), hi=float(np.percentile(boot[:, i], 97.5))))
+    return pd.DataFrame(out)
 
 
 BINS = [-1e-9, 0.01, 0.05, 0.1, 0.2, 0.4, 0.6, 1.0]
@@ -726,21 +866,23 @@ def fig_calib(C, path):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     plt.rcParams.update({"font.size": 8, "font.family": "serif", "mathtext.fontset": "cm"})
+    # Review 2026-12-16: the joint rate P(violation and level <= alpha) against alpha,
+    # which is what Proposition 3 bounds, not the violation rate within bins of the level.
     fig, axes = plt.subplots(1, len(INSTS), figsize=(6.5, 1.9), sharey=True, constrained_layout=True)
+    amax = float(ALPHAS.max())
     for ax, inst in zip(axes, INSTS):
         _style(ax)
-        ax.plot([0, 1], [0, 1], color=INK2, lw=0.6, ls=(0, (2, 2)))
-        for est, col, mk, lab in (("level", "#257de0", "o", "certified level $G(\\hat r(x^\\star))$"),
-                                  ("v", "#f47230", "s", "fresh-retrain estimate")):
-            c = C[(C.inst == inst) & (C.est == est) & (C.n >= 20)]
-            ax.plot(c["mean"], c.obs_clean, color=col, lw=1.2, zorder=2)
-            ax.scatter(c["mean"], c.obs_clean, s=14, marker=mk, color=col, edgecolor="white", linewidth=0.5,
-                       zorder=3, label=lab if inst == INSTS[0] else None)
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
+        ax.plot([0, amax], [0, amax], color=INK2, lw=0.6, ls=(0, (2, 2)))
+        for est, col, lab in (("level_rc", "#257de0", "certified level $\\hat\\epsilon_N$ (empirical for networks)"),
+                              ("v", "#f47230", "fresh-retrain estimate")):
+            c = C[(C.inst == inst) & (C.est == est)].sort_values("alpha")
+            ax.fill_between(c.alpha, c.lo, c.hi, color=col, alpha=0.2, lw=0, zorder=1)
+            ax.plot(c.alpha, c.joint, color=col, lw=1.2, zorder=2, label=lab if inst == INSTS[0] else None)
+        ax.set_xlim(0, amax)
+        ax.set_ylim(0, amax)
         ax.set_title(LABEL[inst], fontsize=7, color=INK)
-        ax.set_xlabel("stated level", fontsize=7, color=INK)
-    axes[0].set_ylabel("observed violation\n(clean-label model)", fontsize=7, color=INK)
+        ax.set_xlabel("threshold $\\alpha$", fontsize=7, color=INK)
+    axes[0].set_ylabel("P(violation and\nlevel $\\leq \\alpha$)", fontsize=7, color=INK)
     fig.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False, fontsize=7)
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)
@@ -769,9 +911,16 @@ def main():
     Pd = posterior()
     C = calib(Pd)
     print(C.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    CJ = calib_joint(Pd)
+    print(CJ[np.isin(CJ.alpha, [0.005, 0.01, 0.05, 0.1, 0.15, 0.2])].to_string(
+        index=False, float_format=lambda v: f"{v:.3f}"))
+    EP = equal_paired(df, S)
+    print(EP.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
+    table_equal_paired(EP, f"{OUT_T}/equal_paired.tex")
     # certified level at FO-CP's prescribed decisions
     fo = Pd[Pd.kind.isin(["focp", "focp_e05"]) & np.isclose(Pd.p.astype(float), 1.0)]
-    lev = fo.groupby(["inst", "kind"]).agg(n=("level", "size"), level=("level", "mean"), v=("v", "mean"),
+    lev = fo.groupby(["inst", "kind"]).agg(n=("level", "size"), level=("level", "mean"),
+                                           level_rc=("level_rc", "mean"), v=("v", "mean"),
                                            obs_clean=("clean_ok", lambda s: 1 - s.mean()),
                                            obs_truth=("truth_ok", lambda s: 1 - s.mean())).reset_index()
     print(lev.to_string(index=False))
@@ -779,6 +928,7 @@ def main():
             "radii": {k: {kk: (dict(median=float(np.median(v)), lo=float(np.min(v)), hi=float(np.max(v)), n=len(v))
                                if len(v) else None) for kk, v in d.items()} for k, d in Rd.items()},
             "calibration": C.to_dict(orient="records"), "level_at_focp": lev.to_dict(orient="records"),
+            "calibration_joint": CJ.to_dict(orient="records"), "equal_paired": EP.to_dict(orient="records"),
             "budget_reruns": df[df.get("rerun", pd.Series(False, index=df.index)).fillna(False).astype(bool)][
                 ["inst", "k", "method", "p", "truth", "clean", "cost", "time", "conv"]].to_dict(orient="records")}
     nums["protocol"], nums["protocol_vs_old"] = protocol_summary(S, df)
@@ -787,7 +937,7 @@ def main():
     print(json.dumps(nums["radii"], indent=1))
     if not args.no_figures:
         fig_frontiers(S, f"{OUT_F}/frontiers.pdf")
-        fig_calib(C, f"{OUT_F}/calibration.pdf")
+        fig_calib(CJ, f"{OUT_F}/calibration.pdf")
 
 
 if __name__ == "__main__":

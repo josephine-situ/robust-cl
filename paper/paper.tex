@@ -60,19 +60,21 @@ constraint adds the margin $R\|s(x)\|_\Sigma$, where $s(x)$ is the sensitivity o
 prediction at $x$ to the training labels, and we prove that at any decision satisfying
 it, including the optimizer's, the constraint of the model fitted on noise-free labels
 is violated with probability at most $\epsilon$ when $R$ is sized from sampled noise
-scenarios. For networks the same sizing, by retraining, holds to first order. The
-argument also gives a certified level that bounds the violation probability of any
-method's decision. The instances are a membrane reactor, judged against two different
+scenarios. For networks we compute the same radius by retraining; this sizing is
+motivated by a first-order expansion, carries no guarantee, and is evaluated
+empirically. The argument also gives a certified level that bounds the joint
+probability that any method's decision violates and is reported at that level. The instances are a membrane reactor, judged against two different
 truths, a diet problem, a distribution grid with four voltage limits and a pricing
 problem with four capacities: five settings in all. At its prescribed radius the method
-meets the true constraints in 94\% to 100\% of runs with no tuning, against a 90\%
-target. Split conformal and
+meets the true constraints in 94\% to 100\% of the runs in which it returns a decision
+(all but one of 500), with no tuning, against a 90\% target. Split conformal and
 conformal constraint learning, whose levels hold at a random input rather than at the
 optimizer's decision, fall short of their target on three of the five settings, and
 conformal constraint learning cannot prescribe a decision on a fourth. At equal
 feasibility a constant margin or a bootstrap ensemble, with its setting read off the
-ground truth, is cheaper than the method on four of the five settings, by 0.1 to 1.2
-points of the objective. Protecting every decision costs little on curved, noisy
+ground truth, has a lower mean cost than the method on four of the five settings, by
+0.1 to 1.2 points of the objective; paired by run, the difference exceeds sampling
+error on the two reactor settings and on pricing. Protecting every decision costs little on curved, noisy
 constraints and more on nearly linear ones.
 \end{abstract}
 
@@ -130,25 +132,29 @@ satisfying it, however it was chosen, the constraint of the model fitted on nois
 labels is violated with probability at most $\mathbb{P}(W > R)$, where $W$ is the
 largest normalized error over the decision set, and we size $R$ from sampled noise
 scenarios with no further sampling error. FO-CP's radius is the same scenario radius
-computed by retraining the network: exact for affine models, on which FO-CP solves the
-robust counterpart, and first order for networks. The argument behind the guarantee
-also gives a certified level for any decision, whichever method produced it: an upper
-bound on the probability that a violating decision is reported at that level, valid
-however the decision was selected.
+computed by retraining the network: exact for affine models, on which FO-CP's decision
+satisfies the robust counterpart, and for networks motivated by a first-order
+expansion, with its effect established by experiment rather than proved. The argument
+behind the guarantee also gives a certified level for any decision, whichever method
+produced it: an upper bound on the probability that a violating decision is reported
+at that level, valid however the decision was selected.
 
 \paragraph{Contributions.}
 \begin{enumerate}[label=(\arabic*)]
   \item FO-CP, which imposes the robust constraint on networks trained end to end by
-    cutting planes with first-order separation through retraining, and solves the robust
-    counterpart exactly on models affine in their labels (Section~\ref{sec:focp}).
+    cutting planes with first-order separation through retraining, and on models affine
+    in their labels separates exactly and returns a decision feasible for the robust
+    counterpart (Section~\ref{sec:focp}).
   \item A radius with a guarantee at the optimizer's decision. For models affine in
     their labels, any decision satisfying the robust constraint violates the clean-label
     constraint with probability at most $\epsilon$, with the radius sized from sampled
     noise scenarios and far smaller than the closed-form bounds; for networks, the same
-    radius is computed by retraining and holds to first order (Section~\ref{sec:radius}).
+    radius is computed by retraining, motivated by a first-order expansion and
+    evaluated empirically (Section~\ref{sec:radius}).
   \item A certified level for any decision that remains valid under the optimizer's
-    selection, unlike a check by fresh retraining at the decision, which we show is
-    fooled by it (Sections~\ref{sec:several} and~\ref{sec:check}).
+    selection for affine models, and that is conservative on every instance for
+    networks, unlike a check by fresh retraining at the decision, which we show is
+    fooled by the selection (Sections~\ref{sec:several} and~\ref{sec:check}).
   \item Experiments on four instances under one protocol: the reactor and the diet
     problem from the constraint-learning literature, and a distribution grid and a
     pricing problem built on published models, each with four learned constraints; the
@@ -161,11 +167,12 @@ however the decision was selected.
 
 \paragraph{What the experiments show.}
 FO-CP at its prescribed radius is the only method whose prescribed setting meets its
-90\% target against the truth in every setting (0.94 to 1.00), with no tuning and no
-ground truth; at a 95\% target it reaches 0.99 to 1.00. At equal feasibility FO-CP is not the cheapest. With their
+90\% target against the truth in every setting (0.94 to 1.00 of the runs that return
+a decision; it abstains in one run of 500), with no tuning and no ground truth; at a 95\% target it reaches 0.99 to 1.00. At equal feasibility FO-CP is not the cheapest. With their
 settings read off the ground truth, the bootstrap wrapper is cheaper on both reactor
 settings and the constant margin on the grid and the pricing instance, by 0.1 to 1.2
-points of the objective. Split conformal supplies a margin size from the data, but its
+points of the objective, although on the grid the difference is within sampling
+error. Split conformal supplies a margin size from the data, but its
 level holds at a random input: at the optimizer's decision it falls short on the curved
 instances and overshoots on the nearly linear ones. We know of no procedure that
 supplies the wrapper's setting. FO-CP is the cheapest on the diet problem at 0.9. Because the radius is a
@@ -399,8 +406,15 @@ which is implied by the robust counterpart~\eqref{eq:rc} and tight at $x^t$; and
 decision at which separation finds no violation satisfies~\eqref{eq:rc}.
 \end{proposition}
 
-So on affine models FO-CP solves the robust counterpart, and on a network its first
-step is the counterpart of the network linearized in its labels.
+So on affine models FO-CP's decision is feasible for the robust counterpart. It need
+not be optimal for it, because cuts are enforced at $b_j - \tau_j$. With one label,
+$f(x;y) = (1-x)\,y$, observed label $0$, $\Sigma = 1$, $R = 1$ and $b = 0.5$,
+minimizing $x$ over $[0,1]$ has robust optimum $0.5$, but the first cut requires
+$x \ge 0.5 + \tau$. The proof shows that each master is a relaxation of the
+counterpart with $b_j$ replaced by $b_j - \tau_j$, so when the last master is solved to
+optimality the decision's cost lies between the optima of the counterpart at $b_j$ and
+at $b_j - \tau_j$. On a network, the first step from zero is the counterpart of the
+network linearized in its labels.
 
 \subsection{Radius (c) for networks}\label{sec:radius-c}
 
@@ -420,8 +434,14 @@ $R$ is the $\lceil (N+1)(1-\epsilon)\rceil$-th smallest of the $W^{(i)}$, a join
 radius over the $m$ constraints (Corollary~\ref{cor:joint}). For a model affine in its
 labels, $\tilde s_j = s_j$ and the numerator is $s_j(x)^\top e^{(i)}$, so radius (c) is
 exactly the scenario radius of Proposition~\ref{prop:scenario} (by the symmetry of
-the noise). For a network it is a parametric bootstrap of the same quantity: correct
-to first order in the noise, with no guarantee beyond that. In the experiments
+the noise). For a network it is a parametric bootstrap of the same quantity, motivated
+by the first-order expansion of the retrained prediction in the noise, and
+Proposition~\ref{prop:scenario} does not apply to it for three reasons. The
+normalization $\tilde s_j$ is the sensitivity of the fitted network, not a fixed
+$s_j$. The numerator is a retrained difference rather than $\tilde s_j(x)^\top e$. And
+the supremum is estimated from sampled decisions, which bounds it from below where the
+proposition needs upper bounds. We therefore make no probability claim for radius (c)
+on networks, and evaluate it by experiment. In the experiments
 $N = 200$ and $\epsilon = 0.1$, and the supremum is taken over a sample of 5,000 to
 20,000 points of $\mathcal{X}$ (and, on the diet problem, the training inputs). A
 sample gives a lower bound on each maximum, so the radius is understated; on the
@@ -431,10 +451,14 @@ radius is computed once per dataset, before the loop. With the noise level estim
 
 \paragraph{The certified level for a network.}
 The certified radius~\eqref{eq:rhat} with $\tilde s_j$ in place of $s_j$, and the level
-read off the same $N$ draws, $\hat\epsilon = \#\{i : W^{(i)} > \hat r(x^\star)\}/N$,
-give the a posteriori statement at FO-CP's decision. Like the radius, for a network it
-holds to first order. Section~\ref{sec:check} tests it, and an alternative that
-retrains on fresh noise at the decision, against the observed violation rate.
+read off the same $N$ draws in the finite-sample form of
+Proposition~\ref{prop:certified},
+$\hat\epsilon_N = (1 + \#\{i : W^{(i)} \ge \hat r(x^\star)\})/(N+1)$, give an a
+posteriori level at any decision. For a network the draws $W^{(i)}$ are the lower
+bounds above and $\tilde s_j$ is fitted, so the proposition does not apply. The level is
+an empirical score, motivated by the first-order expansion like the radius.
+Section~\ref{sec:check} tests it, and an alternative that retrains on fresh noise at
+the decision, against the quantity the proposition bounds.
 
 \subsection{The recipe}
 What a practitioner runs, with no ground truth and no held-out calibration rows:
@@ -458,7 +482,13 @@ What a practitioner runs, with no ground truth and no held-out calibration rows:
   \item \emph{Drafted with proofs, not yet checked by hand:} the general $\Sigma$,
     Proposition~\ref{prop:scenario}, Corollary~\ref{cor:joint},
     Proposition~\ref{prop:certified} and Proposition~\ref{prop:focp-affine}.
-  \item \emph{First order:} radius (c) and the certified level for networks.
+  \item \emph{Proposition~\ref{prop:focp-affine} gives feasibility only:} on affine
+    models FO-CP returns a decision feasible for~\eqref{eq:rc}, and its cost is bounded
+    by the optimum of~\eqref{eq:rc} at $b_j - \tau_j$, not equal to the optimum at
+    $b_j$.
+  \item \emph{Empirical, with no probability guarantee:} radius (c), the certified
+    level and the protected revenue (Section~\ref{sec:objective}) for networks. Each is
+    exact for affine models and motivated by the first-order expansion for networks.
   \item \emph{Open:} a guarantee for FO-CP on networks. Two steps are missing: the
     separation is local, so the loop certifies the decision only against the
     relabelings it found; and radius (c) is exact only for affine models. The
@@ -601,10 +631,26 @@ one-hour, six-core budget gives. Appendix Table~\ref{tab:compute} lists, per ins
 and method, the limit and cores each run used and its solve times.
 
 \paragraph{Measures.}
-Feasibility is the fraction of the 100 runs whose decision meets every learned
-constraint, against the truth and against the clean-label model, with standard errors;
-it is computed over runs that prescribe a decision, with that fraction reported beside
-it. Costs are means over runs.
+Feasibility is the fraction of runs whose decision meets every learned constraint,
+against the truth and against the clean-label model, with an exact (Clopper--Pearson)
+95\% interval. It is computed over the runs that prescribe a decision; the tables also
+give the number of truth-feasible decisions over all 100 runs, in which a run that
+abstains counts as a failure, and the fraction of runs that prescribe. Costs are means
+over runs, with standard errors. At equal feasibility, the difference between FO-CP's
+cost and a baseline's is paired by run, since every method sees the same 100 redraws,
+and its 95\% interval comes from resampling the runs and repeating the interpolation
+(Appendix Table~\ref{tab:paired}).
+
+\paragraph{Risk targets.}
+FO-CP's radius is joint over an instance's learned constraints
+(Corollary~\ref{cor:joint}), so its target is that all of them hold. Split conformal
+and C-MICL are calibrated as published, at miscoverage $\alpha$ for each learned
+constraint separately. On the reactor and the diet problem there is one learned
+constraint and the two targets coincide. On the grid and pricing there are four, and a
+per-constraint level of $\alpha$ allows a joint violation rate of up to $4\alpha$. We
+report them as published because that is how a practitioner would run them. With the
+level split as $\alpha/4$ per constraint they would be more conservative, and split
+conformal already overshoots on both instances (Section~\ref{sec:prescribed}).
 
 % ===========================================================================
 \section{Results}\label{sec:results}
@@ -614,8 +660,10 @@ it. Costs are means over runs.
 \begin{table}[t]
 \centering\small
 \caption{Each method at its prescribed setting for a 90\% target. Truth, Clean:
-feasibility against the truth and the clean-label model (standard error); Cost: as in
-Table~\ref{tab:instances}; Prescribed: fraction of runs with a decision; Optimal:
+feasibility against the truth and the clean-label model over the runs that prescribe,
+with an exact 95\% interval; Feasible/runs: truth-feasible decisions over all runs, an
+abstention counting as a failure; Cost: as in Table~\ref{tab:instances} (standard
+error); Prescribed: fraction of runs with a decision; Optimal:
 fraction solved to proven optimality. $^\dagger$: fails the time-limit rule. The
 wrapper has no prescribed setting and is shown at $a = 0$. C-MICL on the grid: its width
 network is nonpositive at calibration points, so the conformal quantile is infinite and
@@ -627,9 +675,15 @@ no decision is prescribed; the standardized width (ours) prescribes in 18 runs o
 
 Table~\ref{tab:prescribed} reports each method at its prescribed setting. The nominal
 decision meets the truth in 2\% to 33\% of runs. FO-CP at radius (c) meets it in 94\%
-to 100\% and the clean-label model in 98\% to 100\%, on every instance. With the noise
+to 100\% of the runs in which it returns a decision and the clean-label model in 98\%
+to 100\%, on every instance. The lowest rate, 94 of 100 on the diet problem, has an
+exact 95\% interval of 0.87 to 0.98, so the 90\% target is met in the point estimate
+but not established at that confidence. Across the 500 runs at radius (c), FO-CP
+abstains once, on pricing, so it returns a truth-feasible decision in 94 to 100 of each
+instance's 100 runs. With the noise
 level estimated out of fold, which runs 5\% to 22\% above the true level (median over
-runs), it reaches 98\% to 100\% at 0.3 to 1.2 points more cost. On pricing, FO-CP's
+runs), it reaches 98\% to 100\% at 0.3 to 1.2 points more cost; on pricing it abstains
+in three runs, so 97 of 100 runs return a truth-feasible decision. On pricing, FO-CP's
 rows only just pass the time-limit rule (95\% and 96\% of runs solved): a master
 problem that embeds many revenue networks is hard to close within the hour, and the
 runs that do not close return their certified best decision.
@@ -640,7 +694,8 @@ diet problem; C-MICL reaches 0.66 to 0.72 on the reactor and the diet problem. T
 $1-\alpha$ is coverage at a random input, and the optimizer selects the input where the
 fitted model is most optimistic. On the nearly linear grid and pricing instances the
 same split-conformal margin overshoots, at 1.00 feasibility for 7.5\% and 6.9\% of the
-objective. The wrapper at $a = 0$ reaches 0.77 (diet) to 1.00 (pricing), so its level at
+objective, although there its $\alpha$ is per constraint and FO-CP's target is joint
+(Section~\ref{sec:design}). The wrapper at $a = 0$ reaches 0.77 (diet) to 1.00 (pricing), so its level at
 a fixed setting depends on the instance.
 
 \paragraph{A 95\% target.}
@@ -654,9 +709,9 @@ runs (Appendix Table~\ref{tab:prescribed95}).
 
 \subsection{At equal feasibility}\label{sec:equal}
 
-\begin{figure}[t]
+\begin{figure}[p]
 \centering
-\includegraphics[width=\textwidth]{figures/frontiers.pdf}
+\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{figures/frontiers.pdf}
 \caption{Cost against feasibility, against the truth (left) and the clean-label model
 (right), as each method's parameter varies; one point per setting, mean over 100 runs.
 Hollow: the setting fails the time-limit rule. The ringed point is FO-CP at its
@@ -692,6 +747,14 @@ cheapest: 3.6\% and 3.9\% on the grid at 0.9 and 0.95, against FO-CP's 3.7\% and
 and 2.7\% and 2.9\% on pricing, against 3.0\% and 3.7\%. FO-CP is cheaper than the
 wrapper on the grid at both levels and on pricing at 0.9, and its prescribed point lies
 far to the right of its frontier on both (Section~\ref{sec:price}).
+
+Paired by run, some of these differences exceed sampling error and some do not
+(Appendix Table~\ref{tab:paired}). The wrapper's advantage on both reactor arms does,
+at both levels (0.6 to 1.2 points, with 95\% intervals excluding zero), as do FO-CP's
+advantage over the constant margin against the reactor's ODE (2.1 and 3.2 points) and
+the margin's advantage on pricing at 0.9 (0.3 points, interval 0.2 to 0.8). On the diet
+problem and the grid, FO-CP and the margin differ by less than sampling error, and so
+do FO-CP and the wrapper on the grid.
 
 FO-CP is therefore not the cheapest method at equal feasibility, but this comparison
 favours the baselines, whose settings are read off the truth. The procedures that set
@@ -764,9 +827,12 @@ subject to $t \le r(x; \theta(\bar y + \Delta))$ for every $\Delta$ in the ellip
 makes the revenue network one more learned output for FO-CP, with radius (c) taken
 jointly over the four demands and the revenue (the revenue labels are built from the
 same Poisson sales, so the draws are shared). The optimal $t$ is then a worst-case
-revenue: to first order, as for the constraints, with probability at least
-$1-\epsilon$ jointly with them, the clean-label model's revenue at the decision is at
-least $t$. Shifting the objective by a
+revenue. For a revenue model affine in its labels, the argument of
+Theorem~\ref{thm:selection} would make the clean-label revenue at the decision at
+least $t$ with probability at least $1-\epsilon$, jointly with the constraints. For the
+revenue network this is the motivation, not a guarantee: the radius, the separation
+and the stopping rule carry the caveats of Section~\ref{sec:radius-c}, so we measure
+how often the reported revenue is attained. Shifting the objective by a
 constant changes no decision, so this protection acts only through how the revenue's
 sensitivity to the labels varies with the prices. We compare the revenue each method
 reports (the fitted revenue for the nominal and for FO-CP on the constraints only, $t$
@@ -790,29 +856,41 @@ full radius 81\% of these runs are solved within the hour, short of the time-lim
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/calibration.pdf}
-\caption{Stated level against the observed violation rate of the clean-label model,
-over every method's decisions binned by their stated level (bins with at least 20
-decisions). Blue: the certified level $\hat\epsilon$ (Section~\ref{sec:radius-c}).
-Orange: the share of 200 networks retrained on fresh noise that violate at the
-decision. Below the diagonal is conservative.}\label{fig:calibration}
+\caption{The quantity Proposition~\ref{prop:certified} bounds: the rate at which a
+decision violates the clean-label model \emph{and} is reported at level $\alpha$ or
+below, against $\alpha$, over every method's decisions (each method is one selection
+rule). On or below the diagonal is what the proposition requires of a valid level.
+Bands: 95\% intervals from resampling the 100 runs, since the decisions of one run
+share its noise. Blue: the certified level $\hat\epsilon_N$
+(Section~\ref{sec:radius-c}), an empirical score for networks. Orange: the share of
+200 networks retrained on fresh noise that violate at the decision.}\label{fig:calibration}
 \end{figure}
 
 A practitioner who receives a decision wants to know how likely it is to violate. Two
-checks use only the data. The certified level $\hat\epsilon$ reads the decision's
+checks use only the data. The certified level $\hat\epsilon_N$ reads the decision's
 certified radius against the radius draws. The fresh-retrain estimate retrains the
 network on 200 new noise draws around the observed labels and reports the share that
 violate at the decision, the bootstrap reading of the clean-label model.
-Figure~\ref{fig:calibration} scores both against the observed violation rate over every
-method's decisions. The certified level is never below the observed rate in any bin, on
-any instance, as Proposition~\ref{prop:certified} says it should not be; it is loose,
-with mean 0.35 and 0.36 on the reactor's arms, 0.05 on the diet problem, 0.25 on the
-grid and 0.53 on pricing at FO-CP's prescribed decisions, where the observed violation
-rate is 0.00 to 0.02. The fresh-retrain estimate is not valid at the optimizer's
-decision: on the reactor and the diet problem it understates the violation rate by a
-factor of 2 to 12, and by far more below 0.01, and on pricing by about 2 at small
-values. The decision was selected
-where this draw's noise makes the model optimistic, and fresh noise draws do not share
-that error.
+Proposition~\ref{prop:certified} bounds a joint probability, that a decision violates
+and is reported at level $\alpha$ or better, by $\alpha$. It does not bound the
+violation rate among the decisions reported at a given level, so
+Figure~\ref{fig:calibration} plots the joint rate against each threshold. For networks
+the proposition does not apply (Section~\ref{sec:radius-c}), and the figure is an
+empirical check of whether the score behaves as it would for an affine model.
+
+The certified level passes it with room to spare: on every instance its joint rate is
+at most 0.002 at every threshold up to 0.2, far below the diagonal. It is
+conservative, with mean 0.35 and 0.37 on the reactor's arms, 0.05 on the diet problem,
+0.25 on the grid and 0.53 on pricing at FO-CP's prescribed decisions, where the
+observed violation rate is 0.00 to 0.02. The fresh-retrain estimate fails it. On the
+diet problem its joint rate exceeds the threshold at every threshold up to 0.13 (and
+the lower end of its band does up to 0.08), at 0.08 when $\alpha = 0.01$; on the
+reactor it is about twice the threshold at $\alpha = 0.01$ (0.018 and 0.021). Read as a conditional estimate, within bins of its value,
+it understates the violation rate on the reactor and the diet problem by a factor of 2
+to 12, and by far more below 0.01. The decision was selected where this draw's noise
+makes the model optimistic, and fresh noise draws do not share that error. On the
+nearly linear grid and pricing instances its joint rate stays below the diagonal at
+every positive threshold.
 
 \subsection{Limitations, with evidence}\label{sec:limits}
 
@@ -887,9 +965,10 @@ happens when the set is chosen from the same data.
 
 \paragraph{When to use which safeguard.}
 For a network trained end to end, FO-CP reaches its target in our experiments with no
-tuning, at a first-order radius. For a model affine in its labels with a known noise
-level, the robust constraint has the closed form~\eqref{eq:rc}, FO-CP solves it
-exactly, and the guarantee of Section~\ref{sec:affine} holds. Where a
+tuning, at a radius motivated by the first-order expansion. For a model affine in its
+labels with a known noise level, the robust constraint has the closed
+form~\eqref{eq:rc}, FO-CP's decision satisfies it (as would a direct solve of the
+counterpart), and the guarantee of Section~\ref{sec:affine} holds. Where a
 ground-truth oracle is available to tune against, a constant margin or the wrapper may
 be cheaper. Whatever method produced a decision, its certified level can be reported
 with it.
@@ -903,6 +982,18 @@ features and model selection for embedding are further directions.
 
 % ===========================================================================
 \begin{internal}
+\textbf{Review response (2026-12-16), for JS to confirm.} (a) Network claims are now
+empirical and first-order motivated (abstract, contributions, Sections~\ref{sec:radius-c},
+\ref{sec:status} and~\ref{sec:objective}); ``holds to first order'' is gone, because
+Proposition~\ref{prop:scenario} needs upper bounds and a fixed $s$. (b)
+Proposition~\ref{prop:focp-affine} gives feasibility, not optimality, with a
+counterexample and the $b - \tau$ bound in the text. (c) Figure~\ref{fig:calibration}
+now plots the joint rate that Proposition~\ref{prop:certified} bounds, with the rank
+form of the level. (d) The prescribed tables have exact intervals and a Feasible/runs
+column; the paired-difference table and the ``Risk targets'' paragraph are new. (e) The
+frontier figure is capped at 0.8 of the text height. Not done: the paired one-step against
+multistart FO-CP experiment (needs cluster time).
+
 \textbf{All runs in} (R1--R4 and C-MICL with the standardized width, jobs
 31483841--49, 31484295/96; the grid's C-MICL solves that reached 300 s rerun under
 the hour on six cores, job 31528557). Real chemotherapy (R5) is dropped (JS, 2026-12-09).
@@ -986,6 +1077,20 @@ for $\epsilon = 0.05$, split conformal and C-MICL at $\alpha = 0.05$. Columns as
 Table~\ref{tab:prescribed}. $^\dagger$: fails the time-limit rule.}\label{tab:prescribed95}
 
 \resizebox{\textwidth}{!}{\input{tables/prescribed95}}
+\end{table}
+
+\section{Paired cost differences}\label{app:paired}
+
+\begin{table}[h]
+\centering\small
+\caption{FO-CP's cost minus each baseline's at equal feasibility against the truth
+(Table~\ref{tab:equal}; negative: FO-CP cheaper), with a 95\% interval from
+resampling the 100 runs, which every method shares, and repeating the interpolation
+(2,000 resamples). The settings that pass the time-limit rule are fixed from the full
+sample. ``--'': a method does not reach the level. C-MICL: the published
+width.}\label{tab:paired}
+
+\resizebox{\textwidth}{!}{\input{tables/equal_paired}}
 \end{table}
 
 \section{Compute}\label{app:compute}
