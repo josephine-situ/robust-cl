@@ -1313,6 +1313,75 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-16 (later): Only the grid is nearly linear; pricing is as nonlinear as the reactor
+
+**Why.** "Curved" (reactor, WFP) and "near-linear" (grid, pricing) had been read off
+outcomes, never measured. `experiments/probe_linearity.py` measures it on each
+setting's stored θ₀ and radius (c), 10 redraws, no refit (job 33353809; the network
+arm rerun as 33355152 after a hung node). Per constraint output:
+
+- **plane R²:** held-out R² of an affine fit of h(x; θ₀) over the decision-domain sample;
+- **label linearity:** at 8 points near the nominal boundary, the first-order worst
+  relabeling on the ellipsoid, retrained at 0.1, 0.25, 0.5 and 1 × R; corr(actual
+  change, linear prediction) over the sample at R; curvature = (move/linear at R) /
+  (move/linear at R/2);
+- **sensitivity spread:** p95/p5 of ‖σ s(x)‖ over the sample.
+
+| setting | plane R² | corr at R | move / linear at R | curvature | spread p95/p5 |
+|---|---|---|---|---|---|
+| reactor, ODE | 0.80 | 0.80 | 0.57 | 1.02 | 2.7 |
+| reactor, net | 0.82 | 0.80 | 0.64 | 1.05 | 2.6 |
+| WFP | 0.95 | 0.54 | 0.95 | 1.04 | 14.1 |
+| grid (4 outputs) | 0.997–1.000 | 0.87–0.99 | 0.75–0.99 | 0.97–1.00 | 1.9–2.1 |
+| pricing (4 outputs) | 0.89–0.91 | 0.69–0.75 | 0.49–0.63 | 0.99–1.04 | 4.6–5.9 |
+
+- **Only the grid is nearly linear**, in the decision and in the labels, with uniform
+  sensitivity. That is why certified constant margins match FO-CP there (2026-12-03).
+- **Pricing is not.** Its plane fit and label linearity sit with the reactor, and its
+  sensitivity varies twice as much. Its one-step result comes from radius slack (entry
+  below), so "near-linear" is retired as a label for pricing.
+- Along the first-order worst relabeling, no setting curves (curvature ≈ 1). Retraining
+  moves 0.5–0.95 of the linear prediction at every scale: the damped implicit gradient
+  overstates the move. The settings differ in how well the linear prediction tracks the
+  change across decisions, not along one direction.
+
+## 2026-12-16 (later): One-step separation is enough where the radius has slack, not where it is tight
+
+**Design.** FO-CP with one-step separation is compared with multistart ascent (the
+method). One-step means the linearized step from zero with backtracking, and no warm or
+random starts. Both run under the paper's one protocol, at radius (c) for ε = 0.1, on
+the same redraws, stored fits and radius. The multistart side is the committed protocol
+rows. Jobs 33348036, 33348037, 33348088, 33348090, 33348092; commit 88b14a4. The new
+files and rows carry `_one`.
+
+**Results** (all 500 runs, paired on the cluster; multistart abstains once on pricing,
+so its rates there are out of 99). Feasibility vs truth is multistart / one step. Cost saved is the median paired
+difference, in the paper's cost units. Times are the median loop times.
+
+| setting | vs truth | vs clean | cost saved | time (s) |
+|---|---|---|---|---|
+| reactor, ODE | 0.98 / 0.80 | 0.99 / 0.97 | 1.2 | 191 / 14 |
+| reactor, net | 0.98 / 0.89 | 0.98 / 0.95 | 1.0 | 165 / 12 |
+| WFP | 0.94 / 0.89 | 0.99 / 0.96 | 0.6 | 72 / 7 |
+| grid | 1.00 / 1.00 | 1.00 / 1.00 | 2.6 | 130 / 33 |
+| pricing | 1.00 / 0.98 | 1.00 / 0.99 | 4.1 | 607 / 140 |
+
+- **Reactor and WFP:** one step misses the 90% target against the truth on the ODE
+  arm (0.80), and falls to 0.89 on the network arm and WFP. This repeats the
+  pre-protocol reactor result of 2026-11-25.
+- **Grid and pricing:** one step is as feasible as multistart, 2.6 to 4.1 points
+  cheaper, and 4 to 9 times faster.
+- **What separates them is radius slack, not linearity.** FO-CP at half the radius
+  still gives 0.99 (grid) and 0.91 (pricing), against 0.53 (ODE arm) and 0.61 (WFP,
+  recomputed from the committed `_s0.5_sb60` rows). Where the radius is tight, the
+  weaker one-step separation shows up as violations; where it has slack, it does not.
+  The measured linearity (entry below) puts pricing with the reactor, not the grid.
+  Earlier entries called the grid and pricing "near-linear" and the reactor and WFP
+  "curved" from outcomes; that label holds for the grid only.
+
+**Open.** Add the comparison to the paper as an ablation
+(FO-CP section or appendix). Paired intervals still to compute.
+
 ## 2026-12-16: Review response: network claims are empirical; the calibration check tests the joint rate
 
 **Methodology.** An external review of the draft found three claims stronger than
