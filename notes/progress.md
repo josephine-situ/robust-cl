@@ -1313,6 +1313,41 @@ Jobs: (10, 5) 30882504 + 30887416; (32, 32) 30855040 (final, 100 redraws).
 - Plan: `paper_plan.md` ("Third example", "Speed-ups", "Wrapper reruns",
   I15 to I19, Sequence revised for the network focus).
 
+## 2026-12-21: One-step ablation in the paper, with paired intervals
+
+**What.** The one-step separation ablation (entry 2026-12-16, below) is now Appendix
+"One-step separation" (Table 7), with one sentence in "The price of protecting every
+decision" and a pointer from "Separation" (JS chose the placement). The 500 runs
+were analyzed on the cluster but never pulled; they are pulled now (jobs
+33348036–33348092). The grid and pricing files only gained the `_one` rows and loop.
+`paper_results.py` reads them as method `focp_one` and writes `tables/onestep.tex` and
+`numbers.json["onestep"]`. Every other table, figure and number is unchanged.
+
+**Paired by run** (multistart minus one step, mean over runs where both prescribe, 95%
+interval from 2,000 resamples of runs):
+
+| setting | truth, multistart / one step | difference | cost saved by one step |
+|---|---|---|---|
+| reactor, ODE | 0.98 / 0.80 | +0.18 [+0.11, +0.26] | +1.4 [+1.2, +1.6] |
+| reactor, net | 0.98 / 0.89 | +0.09 [+0.04, +0.15] | +1.4 [+1.2, +1.7] |
+| WFP | 0.94 / 0.89 | +0.05 [+0.01, +0.10] | +1.2 [+0.9, +1.6] |
+| grid | 1.00 / 1.00 | 0 | +3.4 [+2.9, +3.8] |
+| pricing | 1.00 / 0.98 | +0.02 [+0.00, +0.05] | +4.5 [+4.2, +4.9] |
+
+- The feasibility loss is real on all three settings where the radius is tight. The
+  interval excludes zero even on WFP.
+- The paper's cost saved is a **mean**; the 2026-12-16 entry quoted medians (1.2, 1.0,
+  0.6, 2.6, 4.1).
+- **Correction:** at half radius (c), multistart FO-CP's ODE arm is 0.56 against the
+  truth, not 0.53 (`numbers.json`, protocol rows; network arm 0.69).
+- Time is the paper's median loop time (the compute table's measure). On it WFP is
+  80 s / 27 s, where the 2026-12-16 entry gave 72 / 7; the table is the reference.
+  The other settings agree.
+
+**Also on 2026-12-21.** Every table and number regenerates byte-identical from the
+committed runs. The PDF is 30 pages. The review checklist for JS was rebuilt (Claude
+artifact "Paper A: things to check").
+
 ## 2026-12-16 (later): Only the grid is nearly linear; pricing is as nonlinear as the reactor
 
 **Why.** "Curved" (reactor, WFP) and "near-linear" (grid, pricing) had been read off

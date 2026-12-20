@@ -37,7 +37,7 @@ LABEL = {"reactor_ode": "Reactor, ODE truth", "reactor_net": "Reactor, network t
 COST_UNIT = {"reactor_ode": "% of objective range", "reactor_net": "% of objective range",
              "wfp": "% of nominal cost", "grid": "% of nominal objective", "pricing2": "% of nominal revenue"}
 # loosest -> strictest: True = ascending parameter
-ASC = {"focp": True, "focp_sh": True, "focp_e05": True, "focp_gap": True, "focp_bias": True, "focp_hull": True, "focp_old": True, "focp_sh_old": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
+ASC = {"focp": True, "focp_one": True, "focp_sh": True, "focp_e05": True, "focp_gap": True, "focp_bias": True, "focp_hull": True, "focp_old": True, "focp_sh_old": True, "margin": True, "conformal1": False, "conformal2": False, "cmicl1": False,
        "cmicl2": False, "cmicl1s": False, "cmicl2s": False, "wrapper": False}
 USE_BUDGET_RERUNS = True       # R4: replace the 10 runs where the old protocol could bind by their _b reruns
 # Compute matching (2026-12-04, job 31602xxx): single solves that stopped at a lower
@@ -128,11 +128,11 @@ def load_reactor(arm):
         if os.path.exists(g0):
             focp_file("focp_sh_old", 1.0, g0, "", sigma_hat=J(g0).get("sigma_method"))
 
-        def proto_file(method, q, p_=1.0):
+        def proto_file(method, q, p_=1.0, var="multi"):
             if not os.path.exists(q):
                 return
             g = J(q)
-            v = g["variants"].get("multi", {})
+            v = g["variants"].get(var, {})
             if not v.get("done"):
                 return
             c = v.get("cert")
@@ -156,6 +156,8 @@ def load_reactor(arm):
         for s in (0.5, 0.75, 1.0):
             proto_file("focp_bias", f"{D}/f2_{arm}_r{k}_a1_s{s:g}_bias_sb60.json", s)
         proto_file("focp_hull", f"{D}/f2_{arm}_r{k}_a1_s1_hull_sb60.json")
+        # one-step separation ablation (review, 2026-12-16; jobs 33348036-37)
+        proto_file("focp_one", f"{D}/f2_{arm}_r{k}_a1_sb60_one.json", var="one")
     return rows
 
 
@@ -182,8 +184,9 @@ def load_wfp():
                 add(kind, prm, x, limit=120, threads=1)
         for method, vs, p_ in (("focp", "", 1.0), ("focp_sh", "_sh", 1.0), ("focp_e05", "_e0.05", 1.0),
                                ("focp", "_s0.5", 0.5), ("focp", "_s0.75", 0.75),
-                               ("focp_gap", "_gap_s1", 1.0)):    # the protocol (gap-aware: job 32133137)
-            q = f"{D}/wfp_focp_r{k}_{TAG}{vs}_sb60.json"
+                               ("focp_gap", "_gap_s1", 1.0),     # the protocol (gap-aware: job 32133137)
+                               ("focp_one", "_sb60_one", 1.0)):  # one-step ablation (job 33348088)
+            q = f"{D}/wfp_focp_r{k}_{TAG}{vs if vs.startswith('_sb60') else vs + '_sb60'}.json"
             if not os.path.exists(q):
                 continue
             g = {(x["kind"], x["param"]): x for x in J(q)["runs"][str(k)]["rows"]}
@@ -232,8 +235,9 @@ def load_wfp():
 
 
 MULTI_KIND = {"grid": {"focp": "focp_old", "focp_sh": "focp_sh_old", "focpsb60c": "focp", "focpsb60_shc": "focp_sh",
-                       "focpsb60_e0.05c": "focp_e05", "focp_gapsb60c": "focp_gap"},
-              "pricing2": {"focpsb60c": "focp", "focpsb60_shc": "focp_sh", "focpsb60_e0.05c": "focp_e05"}}
+                       "focpsb60_e0.05c": "focp_e05", "focp_gapsb60c": "focp_gap", "focpsb60_onec": "focp_one"},
+              "pricing2": {"focpsb60c": "focp", "focpsb60_shc": "focp_sh", "focpsb60_e0.05c": "focp_e05",
+                           "focpsb60_onec": "focp_one"}}
 
 
 def load_multi(inst):
@@ -444,6 +448,58 @@ def equal_paired(df, S, B=2000, seed=0):
                                 hi=float(np.percentile(d[ok], 97.5)) if ok.mean() > 0.5 else None,
                                 defined=float(ok.mean())))
     return pd.DataFrame(out)
+
+
+def onestep(df, S, B=2000, seed=0):
+    """Review ablation (2026-12-16): FO-CP with one-step separation (focp_one) against
+    multistart separation (focp), both under the protocol at radius (c) for eps = 0.1
+    on the same redraws, fits and radius. Rates are over the runs that prescribe (as in
+    the prescribed table); the paired differences (multistart minus one step) are over
+    the runs where both prescribe, with a 95% percentile interval from resampling those
+    runs (B resamples). Cost saved > 0: one step is cheaper."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for inst in INSTS:
+        a = df[(df.inst == inst) & (df.method == "focp") & np.isclose(df.p, 1.0)].set_index("k")
+        b = df[(df.inst == inst) & (df.method == "focp_one") & np.isclose(df.p, 1.0)].set_index("k")
+        if b.empty:
+            continue
+        ks = a.index.intersection(b.index)
+        a, b = a.loc[ks], b.loc[ks]
+        both = (a.presc & b.presc).values
+        dt = (a.truth.astype(float) - b.truth.astype(float)).values[both]
+        dc = (a.cost - b.cost).values[both]
+        idx = rng.integers(0, len(dt), size=(B, len(dt)))
+        mt, mc = dt[idx].mean(axis=1), dc[idx].mean(axis=1)
+        sa = S[(S.inst == inst) & (S.method == "focp") & np.isclose(S.p, 1.0)].iloc[0]
+        sb = S[(S.inst == inst) & (S.method == "focp_one") & np.isclose(S.p, 1.0)].iloc[0]
+        out.append(dict(inst=inst, n=len(ks), n_both=int(both.sum()),
+                        presc_multi=int(a.presc.sum()), presc_one=int(b.presc.sum()),
+                        truth_multi=sa.truth, truth_one=sb.truth, clean_multi=sa.clean, clean_one=sb.clean,
+                        truth_diff=float(dt.mean()), truth_lo=float(np.percentile(mt, 2.5)),
+                        truth_hi=float(np.percentile(mt, 97.5)),
+                        cost_saved=float(dc.mean()), cost_lo=float(np.percentile(mc, 2.5)),
+                        cost_hi=float(np.percentile(mc, 97.5)), cost_saved_median=float(np.median(dc)),
+                        opt_multi=sa.opt, opt_one=sb.opt, time_multi=sa.time_med, time_one=sb.time_med))
+    return pd.DataFrame(out)
+
+
+def table_onestep(O, path):
+    """One-step against multistart separation (onestep)."""
+    L = ["\\begin{tabular}{@{}lcccccccc@{}}", "\\toprule",
+         " & \\multicolumn{3}{c}{Truth} & \\multicolumn{2}{c}{Clean} & & \\multicolumn{2}{c}{Time (s)} \\\\",
+         "\\cmidrule(lr){2-4}\\cmidrule(lr){5-6}\\cmidrule(l){8-9}",
+         "Instance & Multistart & One step & Difference & Multistart & One step & Cost saved"
+         " & Multistart & One step \\\\", "\\midrule"]
+    for _, x in O.iterrows():
+        dag = "" if x.opt_one >= PASS else "$^\\dagger$"
+        L.append(f"{LABEL[x.inst]} & {f2(x.truth_multi)} & {f2(x.truth_one)}{dag} & "
+                 f"{x.truth_diff:+.2f} [{x.truth_lo:+.2f}, {x.truth_hi:+.2f}] & "
+                 f"{f2(x.clean_multi)} & {f2(x.clean_one)} & "
+                 f"{x.cost_saved:+.1f} [{x.cost_lo:+.1f}, {x.cost_hi:+.1f}] & "
+                 f"{x.time_multi:.0f} & {x.time_one:.0f} \\\\")
+    L += ["\\bottomrule", "\\end{tabular}"]
+    open(path, "w").write("\n".join(L) + "\n")
 
 
 def E_point(S, inst, m, lvl):
@@ -917,6 +973,9 @@ def main():
     EP = equal_paired(df, S)
     print(EP.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
     table_equal_paired(EP, f"{OUT_T}/equal_paired.tex")
+    O = onestep(df, S)
+    print(O.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    table_onestep(O, f"{OUT_T}/onestep.tex")
     # certified level at FO-CP's prescribed decisions
     fo = Pd[Pd.kind.isin(["focp", "focp_e05"]) & np.isclose(Pd.p.astype(float), 1.0)]
     lev = fo.groupby(["inst", "kind"]).agg(n=("level", "size"), level=("level", "mean"),
@@ -929,6 +988,7 @@ def main():
                                if len(v) else None) for kk, v in d.items()} for k, d in Rd.items()},
             "calibration": C.to_dict(orient="records"), "level_at_focp": lev.to_dict(orient="records"),
             "calibration_joint": CJ.to_dict(orient="records"), "equal_paired": EP.to_dict(orient="records"),
+            "onestep": O.to_dict(orient="records"),
             "budget_reruns": df[df.get("rerun", pd.Series(False, index=df.index)).fillna(False).astype(bool)][
                 ["inst", "k", "method", "p", "truth", "clean", "cost", "time", "conv"]].to_dict(orient="records")}
     nums["protocol"], nums["protocol_vs_old"] = protocol_summary(S, df)

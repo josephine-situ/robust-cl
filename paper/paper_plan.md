@@ -24,9 +24,11 @@ the standard errors, plus a Feasible/runs column that counts abstentions as fail
 New appendix table `tab:paired`: FO-CP minus each baseline at equal feasibility,
 paired by run (2,000 resamples). (5) A "Risk targets" paragraph: on the grid and
 pricing, split conformal and C-MICL use α per constraint, while FO-CP's target is
-joint. (6) Proposed, not run: one-step separation against full multistart FO-CP at the
-same radius on the same redraws (F1 in "Probes" measured only the
-separation values).
+joint. (6) Done (jobs 33348036–33348092; in the paper 2026-12-21, JS): one-step
+separation against full multistart FO-CP at the same radius on the same redraws is
+Appendix "One-step separation" (`tables/onestep.tex`, paired intervals over runs),
+with a sentence in Section "The price of protecting every decision" and a pointer
+from "Separation". (F1 in "Probes" measured only the separation values.)
 
 **Decisions (JS, 2026-12-09).** (1) An FO-CP run that abstains (master proved infeasible) counts as solved, per the stated rule. (2) Real chemotherapy (R5) is dropped. (3) The robust objective is in, as a short Results subsection on pricing (Section "A learned objective"), framed as a worst-case revenue the decision attains, not a feasibility. (4) Keep it simple: the simulation-calibrated and certified margins stay out of the paper. (5) The 95% target stays in the appendix with a paragraph in the results.
 

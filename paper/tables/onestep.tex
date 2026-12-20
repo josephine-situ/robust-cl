@@ -1,0 +1,13 @@
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{Truth} & \multicolumn{2}{c}{Clean} & & \multicolumn{2}{c}{Time (s)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(l){8-9}
+Instance & Multistart & One step & Difference & Multistart & One step & Cost saved & Multistart & One step \\
+\midrule
+Reactor, ODE truth & 0.98 & 0.80 & +0.18 [+0.11, +0.26] & 0.99 & 0.97 & +1.4 [+1.2, +1.6] & 191 & 14 \\
+Reactor, network truth & 0.98 & 0.89 & +0.09 [+0.04, +0.15] & 0.98 & 0.95 & +1.4 [+1.2, +1.7] & 165 & 12 \\
+WFP diet & 0.94 & 0.89 & +0.05 [+0.01, +0.10] & 0.99 & 0.96 & +1.2 [+0.9, +1.6] & 80 & 27 \\
+Distribution grid & 1.00 & 1.00 & +0.00 [+0.00, +0.00] & 1.00 & 1.00 & +3.4 [+2.9, +3.8] & 130 & 33 \\
+Pricing & 1.00 & 0.98 & +0.02 [+0.00, +0.05] & 1.00 & 0.99 & +4.5 [+4.2, +4.9] & 607 & 140 \\
+\bottomrule
+\end{tabular}

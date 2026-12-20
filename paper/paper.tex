@@ -373,7 +373,8 @@ For a network, separation is local: stopping
 certifies the decision against the relabelings the ascent found, not against the
 whole ellipsoid \citep{mutapcic2009cutting}. On the reactor, multistart ascent finds
 relabelings about 20\% worse than the linearized step, and a bank of 200 random
-relabelings finds about a tenth of either.
+relabelings finds about a tenth of either. Appendix~\ref{app:onestep} runs FO-CP with
+the linearized step alone.
 
 \paragraph{Budget.}
 Every method in the experiments gets the same wall-clock budget per decision, one hour
@@ -783,7 +784,11 @@ decision is that of a certified constant margin, and the margin is set by the wo
 point in the box. Pricing is not nearly linear ($R^2$ 0.89 to 0.91, sensitivity
 percentile ratio 5 to 6, against 2.7 on the reactor), and there a constant margin as
 large as the adverse changes separation finds leaves no feasible price; its slack
-comes from the radius, not from linearity.
+comes from the radius, not from linearity. Slack also decides how much separation must
+find. With the linearized step alone in place of multistart ascent
+(Appendix~\ref{app:onestep}), FO-CP stays at 1.00 on the grid and 0.98 on pricing,
+3.4 and 4.5 points cheaper and about four times faster, but falls below the 90\% target
+on the reactor and the diet problem (0.80, 0.89 and 0.89).
 
 A gap-aware radius, which counts only the decisions where a draw's adverse change
 exceeds the nominal slack, does not fix this. It is 0.6 times radius (c)
@@ -1000,9 +1005,9 @@ form of the level. (d) The prescribed tables have exact intervals and a Feasible
 column; the paired-difference table and the ``Risk targets'' paragraph are new. (e) The
 frontier figure is capped at 0.8 of the text height. (f) ``Nearly linear'' now names the
 grid only, as measured (\texttt{probe\_linearity.py}, jobs 33353809 and 33355152);
-pricing's conservatism is put down to radius slack. Done but not yet in the text: the
-paired one-step against multistart FO-CP experiment (jobs 33348036--33348092; progress
-log, 2026-12-16).
+pricing's conservatism is put down to radius slack. (g) The one-step ablation is
+Appendix~\ref{app:onestep}, with a sentence in Section~\ref{sec:price} and a pointer in
+Section~\ref{sec:focp} (jobs 33348036--33348092).
 
 \textbf{All runs in} (R1--R4 and C-MICL with the standardized width, jobs
 31483841--49, 31484295/96; the grid's C-MICL solves that reached 300 s rerun under
@@ -1103,6 +1108,40 @@ width.}\label{tab:paired}
 \resizebox{\textwidth}{!}{\input{tables/equal_paired}}
 \end{table}
 
+\section{One-step separation}\label{app:onestep}
+
+FO-CP's separation ascends from six starts (Section~\ref{sec:focp}). Its first step
+from zero is the linearized step, which is exact for models affine in their labels
+(Proposition~\ref{prop:focp-affine}). Table~\ref{tab:onestep} compares FO-CP with
+that step alone: the same backtracking, no further steps and no other starts. Both
+versions run under the protocol at radius (c) for $\epsilon = 0.1$, on the same 100
+redraws, fitted networks and radius, so the comparison is paired by run.
+
+The linearized step finds fewer violating relabelings, so FO-CP certifies decisions
+that multistart ascent would cut. Whether those decisions violate depends on the slack
+in the radius (Section~\ref{sec:price}). Where the radius is tight, they do: one step
+falls below the 90\% target on the reactor's two arms and on the diet problem, by 18
+points on the ODE arm. Where the radius has slack, they do not: on the grid and
+pricing, one step is as feasible as multistart, 3.4 and 4.5 points cheaper, and about
+four times faster. At half radius (c), multistart FO-CP still reaches 0.99 on the
+grid and 0.91 on pricing, against 0.56 and 0.69 on the reactor's arms and 0.61 on the
+diet problem. Multistart ascent is what holds the target where the radius is tight.
+
+\begin{table}[h]
+\centering\small
+\caption{FO-CP with multistart separation (the method) and with the linearized step
+alone, at radius (c) for $\epsilon = 0.1$. Truth, Clean: feasibility over the runs
+that prescribe. Difference: multistart's truth feasibility minus one step's; Cost
+saved: multistart's cost minus one step's, in the units of
+Table~\ref{tab:instances}. Both are means over the runs in which both versions
+prescribe (all 100; 99 on pricing, where multistart abstains once), with a 95\%
+interval from resampling those runs (2,000 resamples). Time: median loop time. Every
+one-step setting passes the time-limit rule.}\label{tab:onestep}
+
+\resizebox{\textwidth}{!}{\input{tables/onestep}}
+\end{table}
+
+\clearpage
 \section{Compute}\label{app:compute}
 
 \begin{table}[h]
