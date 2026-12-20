@@ -154,6 +154,17 @@ Checked 2026-11-14. Per-paper notes, quotes and how much of each was read:
 `paper_a_literature.md`. Every reference is in `paper_a.bib` and in Zotero
 (Robust CL collection).
 
+**Update (2026-12-21, JS): second check, cite only.** New and missed work, now cited
+in `paper.tex`: selected-risk calibration (Thind et al. 2026: conformal coverage does
+not bound violation at the returned decision; certifies a margin over a distribution
+of objectives with a noise-free simulator); validity domains (Shi et al. 2024; Zhu and
+Burer 2026); Bertsimas and Boucher (2025, loss-based uncertainty sets for predicted
+parameters); feedback covariate shift and selection-conditional coverage (Fannjiang et
+al. 2022; Jin and Ren 2025); the nearest network theory for radius (c) (Kuzborskij
+and Abbasi-Yadkori, JMLR 2026); certified poisoning bounds (Sosnin et al.). C-MICL is
+NeurIPS 2025. No new baseline; novelty unchanged. Evidence: `paper_a_literature.md`,
+"Second check".
+
 - **Constraint learning.** Fajemisin et al. (survey); OptiCL (Maragno et al.):
   trust region (convex hull, no probabilistic content) and the bootstrap
   wrapper (α is a conservatism knob; the paper never ties it to a violation

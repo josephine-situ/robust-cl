@@ -40,6 +40,24 @@ manuscript: at most 30). New "Code and Data Disclosure" section, as OR requires.
 for JS/DB: area of review, subject classifications and keywords (proposed in the
 title-page fields), the anonymized repository link, affiliations.
 
+**Literature, second check (JS, 2026-12-21): cite, no new baseline.** Prompted by
+SRC (Thind et al. 2026) and Zhu and Burer (IJOC 2026); evidence in
+`paper_a_literature.md`, "Second check". Nothing found does the paper's combination;
+the novelty claims stand. In `paper.tex`: SRC's Theorem 1 backs the intro's claim that
+conformal coverage does not reach the returned decision; related work adds validity
+domains (Shi et al. 2024; Zhu and Burer), the SRC contrast (their guarantee is over
+objectives with a noise-free simulator, ours over the label noise for one decision),
+Bertsimas and Boucher (2025) in the robust-optimization paragraph, and a selection
+sentence (Fannjiang et al. 2022; Jin and Ren 2025). Radius (c) names
+Kuzborskij and Abbasi-Yadkori (JMLR 2026) as the nearest theory for networks;
+"Separation" names certified-poisoning bounds (Sosnin et al.) as the missing upper
+bound; "Approximation error" names SRC as the remedy where a simulator exists and says
+the extended hull was not run. C-MICL is now cited as NeurIPS 2025 (content
+unchanged from arXiv). SRC is not a baseline: it needs noise-free checks no other
+method gets. Possible theory task: a uniform version of Kuzborskij and
+Abbasi-Yadkori's bound against the clean-label model would give radius (c) a guarantee
+on networks.
+
 **Decisions (JS, 2026-12-09).** (1) An FO-CP run that abstains (master proved infeasible) counts as solved, per the stated rule. (2) Real chemotherapy (R5) is dropped. (3) The robust objective is in, as a short Results subsection on pricing (Section "A learned objective"), framed as a worst-case revenue the decision attains, not a feasibility. (4) Keep it simple: the simulation-calibrated and certified margins stay out of the paper. (5) The 95% target stays in the appendix with a paragraph in the results.
 
 **Decisions (JS, 2026-12-04).**

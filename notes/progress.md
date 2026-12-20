@@ -1350,6 +1350,22 @@ proofs as the only printed appendix and the rest in the e-companion: about 27 pa
 excluding references, within OR's 30 (`paper_plan.md`, "Format for Operations Research"). The review checklist for JS was rebuilt (Claude
 artifact "Paper A: things to check").
 
+**Literature, second check (2026-12-21).** Two papers JS added change how the paper
+positions itself, not what it claims. Selected-risk calibration (Thind et al., arXiv
+Nov 2026) proves that conformal coverage at random inputs does not bound the violation
+rate at the optimizer's decision, which is our motivating claim, and certifies a
+margin over a distribution of objectives by checking returned decisions against a
+noise-free simulator. Under label noise those checks would be noisy, so it is not a
+baseline; it is the remedy for our approximation-error limitation where a simulator
+exists. The extended validity domain (Zhu and Burer, IJOC 2026) restricts where the
+optimizer goes, carries no probability, and was not run. A wider search found no paper
+with our combination. It did find the nearest theory for radius (c) on networks
+(Kuzborskij and Abbasi-Yadkori, JMLR 2026: a finite-sample bound at a stationary point
+of a regularized network fit, with width the network analogue of ‖s(x)‖, pointwise and
+around the mean fit), which is a possible route to a network guarantee. C-MICL is now
+NeurIPS 2025, with the same assumption and reactor setup. All cited, with no new
+baseline (`paper_plan.md`; evidence in `paper_a_literature.md`, "Second check").
+
 ## 2026-12-16 (later): Only the grid is nearly linear; pricing is as nonlinear as the reactor
 
 **Why.** "Curved" (reactor, WFP) and "near-linear" (grid, pricing) had been read off

@@ -123,7 +123,9 @@ whose width varies with the decision through a second, learned model. Its covera
 guarantee holds at an exchangeable test point and reaches the optimizer's decision
 only through an assumption that its authors note may fail; the learned width has
 errors of its own, which the optimizer can select on as it selects on the prediction.
-A split-conformal margin of constant width has the same problem. In our experiments,
+A split-conformal margin of constant width has the same problem: coverage at an
+exchangeable point does not by itself bound the violation probability at the decision
+the optimizer returns \citep{thind2026selected}. In our experiments,
 each of these meets its stated level on some instances and misses it badly on others
 (Section~\ref{sec:prescribed}).
 
@@ -202,10 +204,21 @@ radius already meets the target.
 \citet{fajemisin2024optimization} survey the field; OptiCL \citep{maragno2025mixed}
 provides embeddings for the common model classes and two safeguards, a trust region
 that keeps decisions in the convex hull of the training inputs and the bootstrap
-wrapper. Neither carries a probabilistic statement about the decision.
+wrapper. Neither carries a probabilistic statement about the decision, and neither do
+later trust regions, or validity domains, learned by isolation forests
+\citep{shi2024constraint} or built as a convex hull in the joint space of decisions,
+predictions and objective \citep{zhu2026extended}; these restrict where the optimizer
+may go, while the robust constraint sizes the protection where it goes.
 C-MICL \citep{ovalle2025cmicl} is the closest work in purpose: it embeds a
 split-conformal interval and proves coverage at an exchangeable point, reaching the
-optimum through a conditional-independence assumption. Other uncertainty-aware
+optimum through a conditional-independence assumption. \citet{thind2026selected} prove
+that such coverage does not bound the violation probability at the returned decision,
+and certify a margin instead by checking the decisions returned for held-out
+objectives against a noise-free simulator. Their guarantee is over a distribution of
+objectives with the fitted model held fixed, and it needs feasibility checks that,
+under label noise, would themselves be noisy; ours is over the label noise, holds for
+a single decision however it was chosen, and uses only the training data and the
+noise model. Other uncertainty-aware
 approaches do not model the error of the fitted model under label noise: embedded
 conditional-quantile models \citep{alcantara2023datadriven} hedge the spread of the
 outcome rather than the error of the estimate; \citet{cremer2019datadriven} tune
@@ -219,7 +232,10 @@ Our counterpart is a robust constraint \citep{bertsimas2022robust} whose uncerta
 set is tied to a statistical guarantee, as in data-driven robust optimization
 \citep{bertsimas2018datadriven}; \citet{hong2021learning} give data-splitting
 guarantees for the optimized decision, the closest precedent in operations research
-for a guarantee at the optimum. For a linear model the label ellipsoid is an ellipsoid
+for a guarantee at the optimum. \citet{bertsimas2025data} build uncertainty sets from a
+model's loss function to protect a constraint against the error of a predicted
+parameter; there the uncertainty is in the predicted quantity, here it is in the fitted
+model, through its training labels. For a linear model the label ellipsoid is an ellipsoid
 on the coefficients, so the counterpart is that of ellipsoidal parameter uncertainty
 \citep{goldfarb2003robust}; \citet{hullen2020managing} apply robust optimization to the
 parameters of fitted surrogates. Confidence bands restricted to a region of the
@@ -229,7 +245,13 @@ region on each draw, which for a linear model over a box is our scenario radius
 \citep[see also][]{liu2010simultaneous, montielolea2019simultaneous,
 scheffe1953method}. That a simultaneous statement stays valid at a data-selected point
 is the projection argument of post-selection inference \citep{berk2013valid} and of
-inference on winners \citep{andrews2024inference}. Uniform bounds of the form
+inference on winners \citep{andrews2024inference}. In conformal terms, a decision
+chosen with the fitted model is a test point under feedback covariate shift
+\citep{fannjiang2022conformal}, whose reweighting remedy does not apply when the
+learned constraint is active at the decision \citep{thind2026selected}; coverage
+conditional on selection is available for units selected from a finite pool of test
+points \citep{jin2025confidence}, not for a decision on the boundary of a continuous
+feasible set. Uniform bounds of the form
 ``mean $+\,\beta\cdot$ standard deviation $\le b$'' define safe sets in safe Bayesian
 optimization and safe bandits \citep{srinivas2012information, sui2015safe,
 berkenkamp2023bayesian, amani2019linear}; the closest precedent for our margin is
@@ -386,7 +408,9 @@ sphere. Every iterate is a retrained network, so a cut needs no separate confirm
 
 For a network, separation is local: stopping
 certifies the decision against the relabelings the ascent found, not against the
-whole ellipsoid \citep{mutapcic2009cutting}. On the reactor, multistart ascent finds
+whole ellipsoid \citep{mutapcic2009cutting}. Bounds on the parameters that bounded
+changes to the training data can reach \citep{sosnin2025certified, sosnin2026exact}
+would supply the missing upper bound for small networks. On the reactor, multistart ascent finds
 relabelings about 20\% worse than the linearized step, and a bank of 200 random
 relabelings finds about a tenth of either. Section~\ref{app:onestep} runs FO-CP with
 the linearized step alone.
@@ -458,7 +482,13 @@ normalization $\tilde s_j$ is the sensitivity of the fitted network, not a fixed
 $s_j$. The numerator is a retrained difference rather than $\tilde s_j(x)^\top e$. And
 the supremum is estimated from sampled decisions, which bounds it from below where the
 proposition needs upper bounds. We therefore make no probability claim for radius (c)
-on networks, and evaluate it by experiment. In the experiments
+on networks, and evaluate it by experiment. The nearest theory,
+\citet{kuzborskij2026pointwise}, bounds the prediction of any stationary point of
+regularized nonlinear least squares under fixed inputs and Gaussian noise, with a width
+that is a weighted norm of $\nabla_\theta f$ like $\|\tilde s_j(x)\|$ and a proof that
+differentiates the fit in the noise as FO-CP does; it holds at a fixed input (uniformly
+only through a covering argument) and around the mean fit, not over $\mathcal{X}$
+against the clean-label model, so it does not cover radius (c) either. In the experiments
 $N = 200$ and $\epsilon = 0.1$, and the supremum is taken over a sample of 5,000 to
 20,000 points of $\mathcal{X}$ (and, on the diet problem, the training inputs). A
 sample gives a lower bound on each maximum, so the radius is understated; on the
@@ -933,8 +963,14 @@ does not raise it (0.97) and costs 1.8 points. Neither is worth the cost: both c
 about as much on the network arm, which has no bias (1.4 and 1.8 points), and the
 margin is dominated, since FO-CP at a larger radius reaches 0.9 and 0.95 against the
 ODE at 4.1\% and 4.6\%, where the radius-plus-margin combination needs 4.6\% and
-5.3\%. We offer no
-fix; without an assumption on $h^\star$, none is available.
+5.3\%. We did not run the extended convex hull of \citet{zhu2026extended}, whose
+projection onto the decisions lies inside OptiCL's hull; it is built from the noisy
+labels, so it restricts where the optimizer goes but does not correct the fit there.
+We offer no fix from the data alone; without an assumption on $h^\star$, none is
+available. Where a noise-free simulator can be queried offline, selected-risk
+calibration \citep{thind2026selected} certifies a margin against the truth,
+approximation error included, over a distribution of objectives; combining it with
+the robust constraint is a natural next step.
 
 \paragraph{C-MICL's learned width.}
 On the grid, C-MICL as published cannot prescribe: its width network, fitted to

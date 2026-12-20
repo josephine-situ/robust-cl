@@ -1,4 +1,4 @@
-# Paper A literature check (2026-11-14)
+# Paper A literature check (2026-11-14; second check 2026-12-21)
 
 The check that `paper_plan.md` (open point 5) and outline Section 1.2 asked
 for: the robust constraint-learning papers marked "read in full", and novelty
@@ -74,7 +74,7 @@ was checked against the PDF; the exact form of `ρ` was not. The differences:
   how the α parameter effectively controls the model's robustness"
   (p. 1023); "There is not a single set of optimal parameters" (p. 1022).
 
-**Ovalle et al. 2025, C-MICL** (arXiv:2506.03531; no journal version found).
+**Ovalle et al. 2025, C-MICL** (arXiv:2506.03531; published at NeurIPS 2025, see the 2026-12-21 check).
 Read: pp. 1–11, App. B, App. E.
 - Assumption 4.1 (p. 6): "The events of C-MICL feasibility and conformal
   coverage are conditionally independent given ground-truth feasibility."
@@ -453,3 +453,119 @@ found for these two:
 - Kinsey et al. (2022): the Springer text, to confirm the thesis chapter
   matches before quoting (read in full from the thesis 2026-11-19; Zhang,
   Amin and Perakis read in full the same day).
+
+## Second check (2026-12-21): new since November, and gaps
+
+Prompted by two papers JS added to Zotero on 2026-12-20 (SRC, Zhu and Burer).
+About 25 web searches over: feasibility at the returned decision, conformal and
+calibrated constraint learning, robust optimization over fitted models,
+validity domains, selection and feedback covariate shift, certified poisoning,
+uncertainty for embedded networks, and papers citing C-MICL. New bib entries
+follow the 2026-12-21 banner in `paper_a.bib`; Zotero tag `lit-check-2026-12-21`.
+
+**Verdict.** No paper found that puts an uncertainty set on the training labels,
+imposes it as a robust constraint, and gives a guarantee at the selected
+decision. The novelty claims stand. Decision (JS, 2026-12-21): cite, no new
+baseline.
+
+**Thind, Sun, Liang and Yang 2026, Selected-Risk Calibration (SRC)**
+(arXiv:2611.10050; Zotero SB3FBAJF). Read: pp. 1–10 of 20.
+- Setting: a fitted surrogate held fixed; objectives `c ~ Q` (a mixture of
+  five linear families); a candidate margin family (constant to C-MICL's
+  `σ̂(x)`); the margin is matched to a cost target, chosen on held-out
+  objectives, then certified on 300 more by Clopper–Pearson with a union bound
+  over margins (Theorem 3). Selected risk = `P_c(h(x*(c)) > τ)`, the
+  calibration data fixed.
+- Theorem 1: exact split-conformal coverage at random inputs leaves the
+  selected risk anywhere in [0, 1] (unit square, `h = u + v − 1`,
+  `ĥ = v − 1`). Proposition 2: when the learned constraint is active, the law
+  of the returned decision is singular to the data law, so Fannjiang et al.'s
+  likelihood-ratio reweighting does not exist.
+- Benchmarks: C-MICL's methane reactor (their own objective families, not
+  Ovalle's 100 cost vectors; do not set their numbers beside ours), Williams–
+  Otto, Hanoi water network. Plain conformal: 0.488 violation without margin,
+  0.485 with it, on methane.
+- For us: (i) their Theorem 1 is the formal version of our motivating claim;
+  (ii) their certificate needs noise-free feasibility checks at hundreds of
+  returned decisions, so it does not apply under our premise (only noisy
+  labels), but it is the remedy for our approximation-error limitation where
+  a simulator exists; (iii) their guarantee averages over objectives with the
+  fit fixed, ours is over the label noise for one decision however chosen.
+  Not a baseline: it uses the truth oracle no other method gets.
+
+**Zhu and Burer 2026, An Extended Validity Domain for Constraint Learning**
+(*IJOC*, online 27 Jan 2026, doi:10.1287/ijoc.2024.0815; Zotero 2Q2A6XJM has
+the arXiv v2). Read: pp. 1–10 of 36.
+- Validity domain = trust region. `CH+` = convex hull of the feasible data
+  points in `(x, y, f(x))`; `proj_x(CH+) ⊆ CH`, so at least as restrictive as
+  OptiCL's hull. Lower function-value and feasibility error at the optimum. No
+  probability statement; theory assumes noise-free `h`.
+- For us: under label noise the "feasible" points are picked by noisy labels
+  and the hull in `y` is the hull of noisy labels, so it restricts where the
+  optimizer goes but does not correct the fit there. Not run (OptiCL's hull
+  did not help on the reactor: 0.97, 1.8 points).
+
+**Shi, Emadikhiav, Lozano and Bergman 2024** (*IJOC* 36(6):1382–1399,
+doi:10.1287/ijoc.2022.0312). Read: abstract. Surveys trust regions for
+optimization over pre-trained models; isolation-forest trust regions do best.
+Cited beside Zhu and Burer.
+
+**Ovalle et al., C-MICL, now NeurIPS 2025** (vol. 38, pp. 89193–89229,
+doi:10.52202/085713-2687). Checked against the proceedings PDF: Assumption
+4.1, Theorem 4.1 (stated as `P(h(x′) ∈ Y | x′ ∈ F_N) ≥ 1 − α`), the reactor
+setup (100 sampled cost vectors, calibration set fixed, 80/20 split, width
+network 2×32) and the Sec. 6 caveat are as in arXiv:2506.03531. Page
+references in the notes above are to the arXiv version.
+
+**Kuzborskij and Abbasi-Yadkori 2026** (*JMLR* 27, paper 25-2325). Read:
+abstract, Theorem 2, assumptions, discussion (web).
+- Finite-sample bound at any stationary point of ℓ2-regularized nonlinear
+  least squares, fixed design, Gaussian noise; width is
+  `‖∇_θ f(x; θ̂)‖` in a weighted norm built from the inverse regularized
+  Hessian, the network analogue of `‖s(x)‖`. Proof differentiates θ̂ in the
+  noise by the implicit function theorem (FO-CP's gradient). Uniform over a
+  sphere only by covering. Controls the spread around `E f(x; θ̂)`, not the
+  bias; assumes sub-gamma weighted norm (constants v, c).
+- For us: the nearest theory for radius (c) on networks; cited in Section
+  "Radius (c)". A possible route to a network guarantee (uniform over X,
+  against the clean-label model): a candidate theory task.
+
+**Bertsimas and Boucher 2025** (arXiv:2503.02173; submitted to *IJOO* per DB's
+CV; Ch. 3 of Boucher's 2025 MIT thesis). Read: abstract and intro. Uncertainty
+set from the loss of a model predicting a parameter from covariates, with
+violation-probability bounds. The uncertainty is the predicted quantity's
+error, not the fitted model's estimation error under label noise. Cited in the
+robust-optimization paragraph (DB's own work).
+
+**Selection in conformal inference.**
+- Fannjiang, Bates, Angelopoulos, Listgarten and Jordan 2022 (*PNAS*
+  119(43):e2204569119): feedback covariate shift, the test input chosen with
+  the model; reweighting restores coverage when the test law has a density
+  (fails at an active constraint, per SRC Prop. 2).
+- Jin and Ren 2025 (*JRSS-B* 87(4):1239–1259): coverage conditional on
+  selection (JOMI), including selection by a constrained optimization, but
+  over a finite pool of test units with exchangeable calibration data. Not a
+  decision on the boundary of a continuous set. Answers "why is the certified
+  level joint, not conditional?".
+- Not cited: online selective conformal (Bao et al.; PEMI 2026), conformal
+  Bayesian optimization (Stanton et al. 2023), JAW-FCS (Prinster et al. 2023).
+
+**Certified robustness to training-data poisoning** (cited in "Separation" as
+the upper bound FO-CP's local separation lacks).
+- Sosnin, Müller, Baader, Tsay and Wicker, *TMLR* 2025: convex relaxations
+  bound the parameters any gradient-based training can reach under bounded
+  input and label perturbations. Extended as Abstract Gradient Training
+  (*JMLR* 27, 2026; not cited).
+- Sosnin, Knapp, Kennedy, Collyer and Tsay 2026 (arXiv:2602.16944): exact MIQCP
+  of attack, training and evaluation; optimal for small linear models.
+- Not cited: Gosch et al. (ICLR 2025, label flipping via NTK as a MILP,
+  classification).
+
+**Checked, not cited.** Bayesian LP under learned uncertainty
+(arXiv:2603.05885; posterior on LP parameters); SPO-RC (NeurIPS 2025;
+predicted constraint parameters); Alcántara and Ruiz's distributional
+constraint learning (*ESWA* 2023); Fang and Serra's 2026 tutorial on
+constraint learning with networks (arXiv:2610.35505); dual decomposition for
+neural constraints (AAAI 2026); a 2025 AIChE talk on statistically valid
+surrogate uncertainty (no paper found); safe black-box optimization with
+network constraints via NTK (UAI 2025).
