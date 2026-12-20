@@ -30,6 +30,16 @@ Appendix "One-step separation" (`tables/onestep.tex`, paired intervals over runs
 with a sentence in Section "The price of protecting every decision" and a pointer
 from "Separation". (F1 in "Probes" measured only the separation values.)
 
+**Format for Operations Research (JS, 2026-12-21).** `paper.tex` uses the INFORMS OR
+template (`informs4.cls` v1.02, options `opre,dblanonrev`, 11-point at 1.5 spacing per
+OR's rules). Abstract rewritten to OR's 200-word, no-math limit (keeps the network
+caveat and the tuned-baseline cost gap). Proofs are the only printed appendix; the
+affine case, the 95% table, paired differences, one-step separation and compute moved
+to the e-companion, putting the paper at about 27 pages excluding references (Regular
+manuscript: at most 30). New "Code and Data Disclosure" section, as OR requires. Open
+for JS/DB: area of review, subject classifications and keywords (proposed in the
+title-page fields), the anonymized repository link, affiliations.
+
 **Decisions (JS, 2026-12-09).** (1) An FO-CP run that abstains (master proved infeasible) counts as solved, per the stated rule. (2) Real chemotherapy (R5) is dropped. (3) The robust objective is in, as a short Results subsection on pricing (Section "A learned objective"), framed as a worst-case revenue the decision attains, not a feasibility. (4) Keep it simple: the simulation-calibrated and certified margins stay out of the paper. (5) The 95% target stays in the appendix with a paragraph in the results.
 
 **Decisions (JS, 2026-12-04).**

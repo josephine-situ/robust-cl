@@ -20,7 +20,7 @@ outline (`paper_plan.md`, "Finalization"). Keep JS's uncommitted `.tex` edits un
 | `paper_outline.md` | **the method reference**: problem, methods, guarantee, experiments (v4) |
 | `paper_plan.md` | decisions, probes (F−1–F2, P1, P2, R*), theory tasks (T*), implementation tasks (I*), risks, questions for DB. Organized by topic, decisions first |
 | `paper_a_guarantee.md` | proof notes (its Sections 5–6 are superseded by the plan) |
-| `paper.tex` + `paper_a_guarantee.tex`, `paper_a_proofs.tex` | the draft; `paper_a_guarantee_held.tex` is NOT input, waiting on probe P1 |
+| `paper.tex` + `paper_a_guarantee.tex`, `paper_a_proofs.tex` | the draft; `paper_a_guarantee_held.tex` is NOT input, waiting on probe P1. INFORMS OR template (`informs4.cls`, `opre,dblanonrev`; JS 2026-12-21): proofs are the only printed appendix, the rest is the e-companion; displays must fit the 240-pt column (the red ATTENTION boxes) |
 | `paper_a_literature.md`, `paper_a.bib` | literature check and bib (also in Zotero) |
 
 **When a decision changes, update the outline and the plan in the same change**, and

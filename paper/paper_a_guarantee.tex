@@ -37,11 +37,11 @@ are the forest weights of \citet{meinshausen2006quantile}.
 Under Assumption~\ref{ass:affine} the robust constraint~\eqref{eq:robust} has an
 exact counterpart. Over the ellipsoid
 $\mathcal{U}_j(R) = \{\Sigma_j^{1/2}u : \|u\|_2 \le R\}$,
-\[
-  \max_{\Delta \in \mathcal{U}_j(R)} f_j\bigl(x;T_j(\bar y_j + \Delta)\bigr)
-  = f_j(x;\hat\theta_j) + \max_{\|u\|_2 \le R} s_j(x)^\top\Sigma_j^{1/2}u
-  = f_j(x;\hat\theta_j) + R\,\|s_j(x)\|_{\Sigma_j},
-\]
+\begin{align*}
+  &\max_{\Delta \in \mathcal{U}_j(R)} f_j\bigl(x;T_j(\bar y_j + \Delta)\bigr)\\
+  &\quad= f_j(x;\hat\theta_j) + \max_{\|u\|_2 \le R} s_j(x)^\top\Sigma_j^{1/2}u\\
+  &\quad= f_j(x;\hat\theta_j) + R\,\|s_j(x)\|_{\Sigma_j},
+\end{align*}
 so~\eqref{eq:robust} is
 \begin{equation}\label{eq:rc}
   f_j(x;\hat\theta_j) + R\,\|s_j(x)\|_{\Sigma_j} \le b_j ,
@@ -83,16 +83,17 @@ as a function of the data. Then
 $\mathbb{P}\bigl(f_j(x^\star;\theta_j^\star) > b_j\bigr) \le \mathbb{P}(W_j > R)$.
 \end{theorem}
 
-\begin{proof}
+\begin{proof}{Proof.}
 Suppose $f_j(x^\star;\theta_j^\star) > b_j$. Then
-\[
+\begin{align*}
   -s_j(x^\star)^\top \varepsilon_j
-  = f_j(x^\star;\theta_j^\star) - f_j(x^\star;\hat\theta_j)
-  > b_j - f_j(x^\star;\hat\theta_j)
-  \ge R\,\|s_j(x^\star)\|_{\Sigma_j} \ge 0 .
-\]
+  &= f_j(x^\star;\theta_j^\star) - f_j(x^\star;\hat\theta_j)\\
+  &> b_j - f_j(x^\star;\hat\theta_j)\\
+  &\ge R\,\|s_j(x^\star)\|_{\Sigma_j} \ge 0 .
+\end{align*}
 The left side is $-(\Sigma_j^{1/2}s_j(x^\star))^\top\xi_j$, which is nonzero, so
 $\|s_j(x^\star)\|_{\Sigma_j} \neq 0$, and dividing by it gives $W_j > R$.
+\Halmos
 \end{proof}
 
 The proof never uses how $x^\star$ was chosen. A noise realization with
@@ -161,7 +162,7 @@ $w_j$, and a quantile of lower bounds can fall below the radius required. A solv
 dual bound is valid at any time limit, so stopping early makes the radius larger,
 never invalid. On the reactor's cubic ridge model the scenario radius is $3.6$ to
 $3.7$ standard deviations at $\epsilon = 0.1$, against $8.4$ for
-Corollary~\ref{cor:subspace} (Appendix~\ref{app:ridge}).
+Corollary~\ref{cor:subspace} (Section~\ref{app:ridge}).
 
 \subsection{Several constraints, and the certified level of any decision}\label{sec:several}
 
@@ -223,5 +224,5 @@ applies again only if the structure is fitted on rows whose noise is independent
 the rows that set the leaf values or the last layer, as in honest forests
 \citep{wager2018estimation}. On the reactor, a network fitted in the standard way
 and refit in its last layer reached $0.76$ against the clean-label model at a $0.90$
-target (Appendix~\ref{app:ridge}). A network trained end to end is not affine in its
+target (Section~\ref{app:ridge}). A network trained end to end is not affine in its
 labels at all; Section~\ref{sec:radius-c} carries the radius to it.

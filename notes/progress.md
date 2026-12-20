@@ -1345,7 +1345,9 @@ interval from 2,000 resamples of runs):
   The other settings agree.
 
 **Also on 2026-12-21.** Every table and number regenerates byte-identical from the
-committed runs. The PDF is 30 pages. The review checklist for JS was rebuilt (Claude
+committed runs. The paper is now in the INFORMS OR template with a 200-word abstract,
+proofs as the only printed appendix and the rest in the e-companion: about 27 pages
+excluding references, within OR's 30 (`paper_plan.md`, "Format for Operations Research"). The review checklist for JS was rebuilt (Claude
 artifact "Paper A: things to check").
 
 ## 2026-12-16 (later): Only the grid is nearly linear; pricing is as nonlinear as the reactor

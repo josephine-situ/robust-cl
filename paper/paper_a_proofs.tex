@@ -2,7 +2,7 @@
 % Rewritten 2026-12-03 with the final paper; JS's earlier version is on branch
 % js-tex-edits-2026-12-03. Check status follows the \status tag on each statement.
 
-\begin{proof}[Proof of Corollary~\ref{cor:finite}]
+\begin{proof}{Proof of Corollary~\ref{cor:finite}.}
 Let $s_1,\dots,s_{K'}$, $K' \le K$, be the distinct values of $s_j$ with
 $\|s_k\|_{\Sigma_j} \neq 0$, and $u_k = \Sigma_j^{1/2}s_k / \|s_k\|_{\Sigma_j}$, so
 that $W_j = \max_k\, -u_k^\top\xi_j$. Each term is sub-Gaussian with variance proxy
@@ -10,9 +10,10 @@ $\|u_k\|_2^2 = 1$ \citep[Proposition~15.2]{bertsimas2022robust}, so
 $\mathbb{P}(-u_k^\top\xi_j > R) \le \exp(-R^2/2)$
 \citep[Proposition~15.1]{bertsimas2022robust}. A union bound gives
 $\mathbb{P}(W_j > R) \le K\exp(-R^2/2) = \epsilon$.
+\Halmos
 \end{proof}
 
-\begin{proof}[Proof of Corollary~\ref{cor:subspace}]
+\begin{proof}{Proof of Corollary~\ref{cor:subspace}.}
 Let $\Pi$ be the orthogonal projection onto $\Sigma_j^{1/2}S$, a subspace of dimension
 $d' \le d$, where $S$ is the subspace containing every $s_j(x)$. Since
 $\Sigma_j^{1/2}s_j(x) \in \Sigma_j^{1/2}S$,
@@ -21,9 +22,10 @@ $-s_j(x)^\top\varepsilon_j = -(\Sigma_j^{1/2}s_j(x))^\top \Pi\xi_j
 $\|\Pi\xi_j\|_2^2 \sim \chi^2_{d'}$, which is stochastically no larger than
 $\chi^2_d$, hence $\mathbb{P}(W_j > R) \le \epsilon$ at
 $R = \sqrt{\chi^2_{d,1-\epsilon}}$.
+\Halmos
 \end{proof}
 
-\begin{proof}[Proof of Proposition~\ref{prop:scenario}]
+\begin{proof}{Proof of Proposition~\ref{prop:scenario}.}
 Let $W_i = w_j(\xi^{(i)})$ and let $W_{(k)}$ be the $k$-th smallest of
 $W_1,\dots,W_N$. The argument of Theorem~\ref{thm:selection} holds for every value of
 the radius, so a violation at $x^\star$ implies $W_j > \hat R$. Since
@@ -37,16 +39,18 @@ $N+1-k$ of the $N+1$ variables are strictly larger than at least $k$ others. By
 exchangeability each variable is one of them with the same probability, so
 $\mathbb{P}(W_j > W_{(k)}) \le (N+1-k)/(N+1) \le \epsilon$, because
 $k \ge (N+1)(1-\epsilon)$.
+\Halmos
 \end{proof}
 
-\begin{proof}[Proof of Corollary~\ref{cor:joint}]
+\begin{proof}{Proof of Corollary~\ref{cor:joint}.}
 If $x^\star$ violates constraint $j$, the argument of Theorem~\ref{thm:selection}
 gives $W_j > \hat R$, hence $W_{\max} > \hat R$. The proof of
 Proposition~\ref{prop:scenario} applies verbatim to $W_{\max}$, whose values at the
 sampled joint scenarios are independent copies.
+\Halmos
 \end{proof}
 
-\begin{proof}[Proof of Proposition~\ref{prop:certified}]
+\begin{proof}{Proof of Proposition~\ref{prop:certified}.}
 On $A$, let $j$ be a violated constraint. If $\|s_j(x^\star)\|_{\Sigma_j} = 0$, the
 $j$-th term of $\hat r(x^\star)$ is $-\infty$. Otherwise, as in
 Theorem~\ref{thm:selection},
@@ -76,9 +80,10 @@ decreasingly, breaking ties arbitrarily; the variable in position $t$ has at lea
 $t-1$ others at least as large, so at most $K$ of the $N+1$ variables have at most
 $K-1$ others at least as large. By exchangeability,
 $\mathbb{P}(p \le \alpha) \le K/(N+1) \le \alpha$.
+\Halmos
 \end{proof}
 
-\begin{proof}[Proof of Proposition~\ref{prop:focp-affine}]
+\begin{proof}{Proof of Proposition~\ref{prop:focp-affine}.}
 Under Assumption~\ref{ass:affine}, $\Delta \mapsto f_j(x;T_j(\bar y_j + \Delta))
 = f_j(x;\hat\theta_j) + s_j(x)^\top\Delta$ is linear, its gradient is $s_j(x)$, and
 in whitened coordinates $u = \Sigma_j^{-1/2}\Delta$ its gradient is
@@ -88,12 +93,13 @@ function over the ball, with value $f_j(x;\hat\theta_j) + R\|s_j(x)\|_{\Sigma_j}
 So separation at $x^t$ is exact, and it reports a violation exactly when $x^t$
 violates~\eqref{eq:rc}. The cut is the model retrained on
 $\bar y_j + \Sigma_j^{1/2}u^\star$, whose prediction at any $x$ is
-\[
-  f_j(x;\hat\theta_j) + R\,\frac{s_j(x)^\top\Sigma_j s_j(x^t)}{\|s_j(x^t)\|_{\Sigma_j}}
-  \le f_j(x;\hat\theta_j) + R\,\|s_j(x)\|_{\Sigma_j}
-\]
+\begin{align*}
+  &f_j(x;\hat\theta_j) + R\,\frac{s_j(x)^\top\Sigma_j s_j(x^t)}{\|s_j(x^t)\|_{\Sigma_j}}\\
+  &\quad\le f_j(x;\hat\theta_j) + R\,\|s_j(x)\|_{\Sigma_j}
+\end{align*}
 by the Cauchy--Schwarz inequality in the inner product $u^\top\Sigma_j v$, with
 equality at $x = x^t$. Every cut is therefore implied by~\eqref{eq:rc}, each master
 problem is a relaxation of the robust problem tightened by $\tau$, and a decision at
 which separation finds no violation satisfies~\eqref{eq:rc}.
+\Halmos
 \end{proof}

@@ -758,6 +758,11 @@ chemotherapy".
 
 ## Appendix
 
+**As built (2026-12-21, INFORMS OR template):** one printed appendix, A. Proofs. The
+e-companion holds EC.1 the affine case on the reactor, EC.2 a 95% target, EC.3 paired
+cost differences, EC.4 one-step separation, EC.5 compute. The list below is the
+original plan.
+
 - A. Proofs. Sub-Gaussian version of the subspace radius.
 - B. Formulations per model class.
 - C. The bias margin `B(x)` for Lipschitz `h*` (if proved; otherwise omitted).
