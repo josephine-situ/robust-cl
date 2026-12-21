@@ -369,12 +369,21 @@ def interp(t, ref, lvl):
     return float(c[i - 1] + w * (c[i] - c[i - 1]))
 
 
-def ordered(S, inst, m, rule=True):
+def ordered(S, inst, m, rule=True, e05=False):
+    """A method's settings, loosest -> strictest. e05: FO-CP's frontier also takes its
+    95% prescription (radius (c) at eps = 0.05) as the strictest setting. It is read off
+    the same 200 draws per run as eps = 0.1, so it is at least radius (c) in every run
+    (ratio 1.03 to 1.10 on all five settings, checked 2026-12-21): the family stays
+    ordered run by run (Codex review, 2026-12-21)."""
     t = S[(S.inst == inst) & (S.method == m) & S[["truth"]].notna().all(axis=1)]
+    if m == "focp" and e05:
+        t = pd.concat([t, S[(S.inst == inst) & (S.method == "focp_e05") & S[["truth"]].notna().all(axis=1)]])
     if rule:
         t = t[t.passes]
     if m == "wrapper":           # a descending, then P = 50 at a = 0 (p = -1) as the strictest
         t = t.assign(_o=np.where(t.p < 0, 9.0, -t.p)).sort_values("_o")
+    elif m == "focp" and e05:
+        t = t.assign(_o=np.where(t.method == "focp_e05", 9.0, t.p)).sort_values("_o")
     else:
         t = t.sort_values("p", ascending=ASC.get(m, True))
     return t
@@ -389,7 +398,7 @@ def equal_feas(S):
         for ref in ("truth", "clean"):
             for lvl in (0.9, 0.95):
                 for m in EQ_METHODS:
-                    t = ordered(S, inst, m)
+                    t = ordered(S, inst, m, e05=True)
                     if t.empty:
                         continue
                     out.append(dict(inst=inst, ref=ref, lvl=lvl, method=m, cost=interp(t, ref, lvl)))
@@ -400,7 +409,11 @@ EQ_PAIRED = ["margin", "wrapper", "cmicl2"]
 
 
 def equal_paired(df, S, B=2000, seed=0):
-    """Review 2026-12-16: FO-CP's cost minus each baseline's at equal feasibility
+    """NOT IN THE PAPER (dropped after the Codex review, 2026-12-21): a resample counts only
+    where both curves reach the level (78% of resamples for the wrapper on the ODE arm at
+    0.95, 81% for C-MICL on pricing), so the percentile interval conditions on an
+    outcome. Kept for reference; main() no longer calls it.
+    Review 2026-12-16: FO-CP's cost minus each baseline's at equal feasibility
     against the truth, with a 95% percentile interval from resampling the 100 runs
     (redraws), shared by every method of an instance, so the comparison is paired.
     The settings that enter (the time-limit rule) are fixed from the full sample; in
@@ -871,7 +884,7 @@ def fig_frontiers(S, path):
             ymax = 0
             for m in ("focp", "margin", "wrapper", "cmicl2"):
                 mm = "cmicl2s" if (m == "cmicl2" and inst == "grid") else m
-                t_all = ordered(S, inst, mm, rule=False)
+                t_all = ordered(S, inst, mm, rule=False, e05=(m == "focp"))
                 t_all = t_all[t_all[ref].notna()]
                 if t_all.empty:
                     continue
@@ -879,6 +892,9 @@ def fig_frontiers(S, path):
                 xs, ys = t_ok[ref].values, t_ok.cost.values
                 keep = (xs >= 0.5)
                 ax.plot(xs[keep], ys[keep], color=COL[m], lw=1.2, zorder=2)
+                # FO-CP's eps = 0.05 point ends its line and is drawn below as a star
+                keep = keep & (t_ok.method.values != "focp_e05")
+                t_all = t_all[t_all.method != "focp_e05"]
                 ax.scatter(xs[keep], ys[keep], s=20, marker=MRK[m], color=COL[m], edgecolor="white", linewidth=0.6,
                            zorder=3, label=NAME[m] if (i == 0 and j == 0) else None)
                 bad = t_all[~t_all.passes]
@@ -887,7 +903,7 @@ def fig_frontiers(S, path):
                            linewidth=0.8, zorder=3)
                 ymax = max(ymax, np.nanmax(np.r_[ys[keep], bad.cost.values, 0]))
                 if m == "focp":
-                    x1 = t_all[np.isclose(t_all.p, 1.0)]
+                    x1 = t_all[(t_all.method == "focp") & np.isclose(t_all.p, 1.0)]
                     ax.scatter(x1[ref], x1.cost, s=70, marker="o", facecolor="none", edgecolor=INK, linewidth=1.0,
                                zorder=4, label="FO-CP as prescribed, $\\epsilon = 0.1$" if (i == 0 and j == 0) else None)
                     # the second target level: radius (c) at eps = 0.05 (2026-12-04); hollow if it fails the rule
@@ -970,9 +986,6 @@ def main():
     CJ = calib_joint(Pd)
     print(CJ[np.isin(CJ.alpha, [0.005, 0.01, 0.05, 0.1, 0.15, 0.2])].to_string(
         index=False, float_format=lambda v: f"{v:.3f}"))
-    EP = equal_paired(df, S)
-    print(EP.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
-    table_equal_paired(EP, f"{OUT_T}/equal_paired.tex")
     O = onestep(df, S)
     print(O.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     table_onestep(O, f"{OUT_T}/onestep.tex")
@@ -987,7 +1000,7 @@ def main():
             "radii": {k: {kk: (dict(median=float(np.median(v)), lo=float(np.min(v)), hi=float(np.max(v)), n=len(v))
                                if len(v) else None) for kk, v in d.items()} for k, d in Rd.items()},
             "calibration": C.to_dict(orient="records"), "level_at_focp": lev.to_dict(orient="records"),
-            "calibration_joint": CJ.to_dict(orient="records"), "equal_paired": EP.to_dict(orient="records"),
+            "calibration_joint": CJ.to_dict(orient="records"),
             "onestep": O.to_dict(orient="records"),
             "budget_reruns": df[df.get("rerun", pd.Series(False, index=df.index)).fillna(False).astype(bool)][
                 ["inst", "k", "method", "p", "truth", "clean", "cost", "time", "conv"]].to_dict(orient="records")}

@@ -66,20 +66,20 @@
 % At most 200 words, one paragraph, no math (OR submission guidelines).
 \ABSTRACT{%
 Constraint learning replaces a constraint of unknown form with a model fitted to data
-and embeds it in a mixed-integer optimization problem. When the training labels are
-noisy, the optimizer seeks out decisions where the fitted model errs in its favor: on
-our instances, the prescribed decision meets the true constraint in 2\% to 33\% of runs.
-We protect a learned constraint by requiring it of every model retrained on labels in an
-ellipsoid around the observed ones. For neural networks, we impose this robust
-constraint by cutting planes whose separation problem retrains the network and searches
-over labels by first-order methods. We size the ellipsoid from models affine in their
-labels, for which we prove that any decision meeting the robust constraint, including
-the optimizer's, violates the noise-free model's constraint with at most a chosen
-probability; for networks, this sizing is a first-order approximation, tested
-empirically. On four instances (five settings), the method meets the true constraints in
-94\% to 100\% of runs against a 90\% target, without tuning. Two conformal methods fall
-short on three of five settings; baselines tuned on the ground truth cost at most 1.2
-points less. Protection costs 4\% to 12\% of the objective.
+and embeds it in a mixed-integer program. When training labels are noisy, the
+optimizer seeks decisions where the fitted model errs in its favor: on our instances,
+the prescribed decision meets the true constraint in 2\% to 33\% of runs. We protect a
+learned constraint by requiring it of every model retrained on labels in an ellipsoid
+around the observed ones. For neural networks, we impose it by cutting planes whose
+separation retrains the network and searches over labels by first-order methods. We size
+the ellipsoid from models affine in their labels, for which we prove any decision
+meeting the robust constraint, including the optimizer's, violates the noise-free
+model's constraint with at most a chosen probability; for networks, this sizing is a
+first-order approximation, tested empirically. On four instances, the method meets the
+true constraints in 94\% to 100\% of runs against a 90\% target, without tuning. With
+one learned constraint, two conformal methods set for 90\% fall short in five of six
+cases (64\% to 76\%); baselines tuned on the truth cost at most 1.2 points less.
+Protection costs 4\% to 12\% of the objective.
 }%
 
 % Up to 3 keywords; up to 3 subject classifications, each phrase at most 60 characters.
@@ -184,14 +184,14 @@ at that level, valid however the decision was selected.
 \paragraph{What the experiments show.}
 FO-CP at its prescribed radius is the only method whose prescribed setting meets its
 90\% target against the truth in every setting (0.94 to 1.00 of the runs that return
-a decision; it abstains in one run of 500), with no tuning and no ground truth; at a 95\% target it reaches 0.99 to 1.00. At equal feasibility FO-CP is not the cheapest. With their
-settings read off the ground truth, the bootstrap wrapper is cheaper on both reactor
+a decision; it abstains in one run of 500), with no tuning and no ground truth; at a 95\% target it reaches 0.99 to 1.00. At equal feasibility, where the ground truth places every
+method, FO-CP is not the cheapest: the bootstrap wrapper is cheaper on both reactor
 settings and the constant margin on the grid and the pricing instance, by 0.1 to 1.2
-points of the objective, although on the grid the difference is within sampling
-error. Split conformal supplies a margin size from the data, but its
-level holds at a random input: at the optimizer's decision it falls short on the reactor
-and the diet problem and overshoots on the grid and pricing. We know of no procedure that
-supplies the wrapper's setting. FO-CP is the cheapest on the diet problem at 0.9. Because the radius is a
+points of the objective in point estimates from 100 runs. Split conformal supplies a
+margin size from the data, but its level holds at a random input: at the optimizer's
+decision it falls short on the reactor's ODE arm and the diet problem and overshoots on
+the grid and pricing, where its level is per constraint and FO-CP's is joint. We know of no procedure that
+supplies the wrapper's setting. FO-CP is narrowly the cheapest on the diet problem at 0.9. Because the radius is a
 supremum over the decision set, protecting every decision costs little on the reactor
 and the diet problem (4.3\% to 4.8\% of the objective at 0.94 to 0.98 feasibility),
 and more on the grid and pricing instances (12.3\% and 8.9\% at 1.00), where half the
@@ -406,23 +406,23 @@ six starts in parallel: zero, whose first step is the linearized (influence)
 direction; the relabeling of the tightest existing cut; and four random points on the
 sphere. Every iterate is a retrained network, so a cut needs no separate confirmation.
 
-For a network, separation is local: stopping
-certifies the decision against the relabelings the ascent found, not against the
-whole ellipsoid \citep{mutapcic2009cutting}. Bounds on the parameters that bounded
+For a network, separation is local: when the loop stops, the search has found no
+violating relabeling at the decision, which says nothing about the rest of the
+ellipsoid \citep{mutapcic2009cutting}. Bounds on the parameters that bounded
 changes to the training data can reach \citep{sosnin2025certified, sosnin2026exact}
 would supply the missing upper bound for small networks. On the reactor, multistart ascent finds
 relabelings about 20\% worse than the linearized step, and a bank of 200 random
-relabelings finds about a tenth of either. Section~\ref{app:onestep} runs FO-CP with
+relabelings finds about a tenth of either. Section~\ref{sec:onestep} runs FO-CP with
 the linearized step alone.
 
 \paragraph{Budget.}
 Every method in the experiments gets the same wall-clock budget per decision, one hour
 on six cores. For FO-CP this covers the whole loop: intermediate masters stop at 60
 seconds, the separation starts run in parallel, and there is no cap on the number of
-rounds. If the budget runs out, FO-CP reports the best decision that separation
-certified at any round (one at which no violating relabeling was found), with whether
-the master at that round was solved to proven optimality; if no round was certified,
-it abstains. The budget is checked before each round, so a loop can overrun it by one separation (by at
+rounds. If the budget runs out, FO-CP reports the best decision that passed separation
+at any round (one at which the search found no violating relabeling), with whether
+the master at that round was solved to proven optimality; if no decision passed, it
+abstains. The budget is checked before each round, so a loop can overrun it by one separation (by at
 most 178 seconds in our runs). A run whose master is proved infeasible abstains.
 
 % ===========================================================================
@@ -537,8 +537,8 @@ What a practitioner runs, with no ground truth and no held-out calibration rows:
     level and the protected revenue (Section~\ref{sec:objective}) for networks. Each is
     exact for affine models and motivated by the first-order expansion for networks.
   \item \emph{Open:} a guarantee for FO-CP on networks. Two steps are missing: the
-    separation is local, so the loop certifies the decision only against the
-    relabelings it found; and radius (c) is exact only for affine models. The
+    separation is local, so a decision that passes has been checked only against the
+    relabelings the search found; and radius (c) is exact only for affine models. The
     experiments are the evidence for FO-CP on networks.
   \item \emph{Not covered:} an estimated noise level (the guarantee assumes $\Sigma$
     known), and the model's approximation error.
@@ -627,6 +627,9 @@ parameter that trades cost for safety.
   \item \emph{Nominal}: problem~\eqref{eq:nominal}.
   \item \emph{FO-CP} at radius $sR$, with $R$ radius (c) for $\epsilon = 0.1$ and
     $s \in \{0.5, 0.75, 1\}$ plus fill-in points; $s = 1$ is the prescribed setting.
+    Its strictest setting is radius (c) for $\epsilon = 0.05$, the prescription for a
+    95\% target, which is read off the same draws and is 1.03 to 1.10 times radius (c)
+    in every run, so the settings are ordered run by run.
     Rows with the noise level estimated (recipe step 1) are marked.
   \item \emph{Constant margin}: $f_j(x;\hat\theta_j) + m\sigma_j \le b_j$, with $m$
     on a grid.
@@ -669,13 +672,15 @@ mixed-integer program with default parameters. Every FO-CP decision, at every ra
 target level and noise estimate, runs under the protocol of Section~\ref{sec:focp}.
 The single-problem baselines on the reactor, the diet problem and the grid were first
 run with a shorter limit (120 or 300 seconds), some on one core. A solve proved optimal
-under a shorter limit returns the same decision under the hour, so we reran under the
-hour on six cores every baseline solve that reached its limit: 78 solves on the
-reactor, the diet problem and the grid, of which 73 now close and 5 wrapper solves on
-the reactor still use the hour, and the grid's C-MICL solves
-(Section~\ref{sec:limits}). Every reported decision is therefore the one the
-one-hour, six-core budget gives. Table~\ref{tab:compute} lists, per instance
-and method, the limit and cores each run used and its solve times.
+under a shorter limit finished within the budget, and we kept its decision; where the
+optimum is not unique, a rerun on six cores could return a different decision with the
+same objective. Every baseline solve that reached its shorter limit we reran under the
+hour on six cores: 78 solves on the reactor, the diet problem and the grid, of which 73
+now close and 5 wrapper solves on the reactor still use the hour, and the grid's C-MICL
+solves (Section~\ref{sec:limits}). Every reported decision is therefore proved optimal
+within the one-hour budget, or is the best found when the hour ran out.
+Table~\ref{tab:compute} lists, per instance and method, the limit and cores each run
+used and its solve times.
 
 \paragraph{Measures.}
 Feasibility is the fraction of runs whose decision meets every learned constraint,
@@ -683,10 +688,11 @@ against the truth and against the clean-label model, with an exact (Clopper--Pea
 95\% interval. It is computed over the runs that prescribe a decision; the tables also
 give the number of truth-feasible decisions over all 100 runs, in which a run that
 abstains counts as a failure, and the fraction of runs that prescribe. Costs are means
-over runs, with standard errors. At equal feasibility, the difference between FO-CP's
-cost and a baseline's is paired by run, since every method sees the same 100 redraws,
-and its 95\% interval comes from resampling the runs and repeating the interpolation
-(Table~\ref{tab:paired}).
+over runs, with standard errors. At equal feasibility we report point estimates only.
+Each is interpolated between settings placed by the ground truth, and resampling the
+runs would count a resample only where both methods reach the level (78\% of resamples
+for the wrapper on the reactor's ODE arm at 0.95), so we attach no intervals to these
+differences.
 
 \paragraph{Risk targets.}
 FO-CP's radius is joint over an instance's learned constraints
@@ -733,7 +739,7 @@ runs), it reaches 98\% to 100\% at 0.3 to 1.2 points more cost; on pricing it ab
 in three runs, so 97 of 100 runs return a truth-feasible decision. On pricing, FO-CP's
 rows only just pass the time-limit rule (95\% and 96\% of runs solved): a master
 problem that embeds many revenue networks is hard to close within the hour, and the
-runs that do not close return their certified best decision.
+runs that do not close return their best decision that passed separation.
 
 The conformal methods meet their level on some instances and not on others. Split
 conformal at $\alpha = 0.1$ reaches 0.76 against the reactor's ODE and 0.64 on the
@@ -787,25 +793,24 @@ at both levels (at 0.95, 4.0\% against 4.6\% on the ODE arm, where it needs 50 n
 to get there, and 3.0\% against 4.2\% on the network arm). On the diet problem, OptiCL's
 own instance, the wrapper never reaches 0.9 against the truth, even with 50 networks
 (0.89). FO-CP is the cheapest method there at 0.9, narrowly ahead of the constant
-margin (3.8\% against 3.9\%); its frontier ends at 0.94 at radius (c), so at 0.95 only
-the margin is placed (4.3\%), while FO-CP's radius for a 95\% target reaches 0.99 at
-4.8\% (Table~\ref{tab:prescribed95}). On the grid and pricing instances the constant margin is the
-cheapest: 3.6\% and 3.9\% on the grid at 0.9 and 0.95, against FO-CP's 3.7\% and 4.5\%,
-and 2.7\% and 2.9\% on pricing, against 3.0\% and 3.7\%. FO-CP is cheaper than the
-wrapper on the grid at both levels and on pricing at 0.9, and its prescribed point lies
-far to the right of its frontier on both (Section~\ref{sec:price}).
+margin (3.8\% against 3.9\%). At 0.95 the two are close again (4.4\% against 4.3\%):
+FO-CP's point lies between radius (c), at 0.94, and its radius for a 95\% target, at
+0.99 and 4.8\% (Table~\ref{tab:prescribed95}). On the grid and pricing instances the
+constant margin is the cheapest: 3.6\% and 3.9\% on the grid at 0.9 and 0.95, against
+FO-CP's 3.7\% and 4.5\%, and 2.7\% and 2.9\% on pricing, against 3.0\% and 3.7\%. FO-CP
+is cheaper than the wrapper on the grid at both levels and on pricing at 0.9, and its
+prescribed point lies far to the right of its frontier on both
+(Section~\ref{sec:price}). These are point estimates from 100 runs. The largest gap
+against FO-CP is the wrapper's 1.2 points on the reactor's network arm at 0.95. On the
+diet problem at both levels and on the grid at 0.9, FO-CP and the margin differ by
+about 0.1 points, no more than the standard error of FO-CP's cost at the settings on
+either side (0.1 to 0.5 points).
 
-Paired by run, some of these differences exceed sampling error and some do not
-(Table~\ref{tab:paired}). The wrapper's advantage on both reactor arms does,
-at both levels (0.6 to 1.2 points, with 95\% intervals excluding zero), as do FO-CP's
-advantage over the constant margin against the reactor's ODE (2.1 and 3.2 points) and
-the margin's advantage on pricing at 0.9 (0.3 points, interval 0.2 to 0.8). On the diet
-problem and the grid, FO-CP and the margin differ by less than sampling error, and so
-do FO-CP and the wrapper on the grid.
-
-FO-CP is therefore not the cheapest method at equal feasibility, but this comparison
-favours the baselines, whose settings are read off the truth. The procedures that set
-them from data do not reach the target at the optimizer's decision: split conformal's
+FO-CP is therefore not the cheapest method at equal feasibility. This comparison
+places every method, FO-CP included, with the ground truth, which a practitioner does
+not have; it compares the shapes of the margins, not what a procedure that sets them
+from data achieves. The procedures that set the baselines from data do not reach the
+target at the optimizer's decision: split conformal's
 margin reaches 0.76 and 0.64 at a 0.9 target on the reactor's ODE arm and the diet
 problem and 1.00 on the grid and pricing (Section~\ref{sec:prescribed}). We know of no
 procedure that tells a practitioner which wrapper fraction $a$ reaches a target, and
@@ -829,11 +834,8 @@ decision is that of a certified constant margin, and the margin is set by the wo
 point in the box. Pricing is not nearly linear ($R^2$ 0.89 to 0.91, sensitivity
 percentile ratio 5 to 6, against 2.7 on the reactor), and there a constant margin as
 large as the adverse changes separation finds leaves no feasible price; its slack
-comes from the radius, not from linearity. Slack also decides how much separation must
-find. With the linearized step alone in place of multistart ascent
-(Section~\ref{app:onestep}), FO-CP stays at 1.00 on the grid and 0.98 on pricing,
-3.4 and 4.5 points cheaper and about four times faster, but falls below the 90\% target
-on the reactor and the diet problem (0.80, 0.89 and 0.89).
+comes from the radius, not from linearity. Slack also appears to decide how much
+separation must find (Section~\ref{sec:onestep}).
 
 A gap-aware radius, which counts only the decisions where a draw's adverse change
 exceeds the nominal slack, does not fix this. It is 0.6 times radius (c)
@@ -844,6 +846,42 @@ first-order argument holding at the decision, and it need not: on the grid, wher
 checked, FO-CP's cuts leave less slack than $R\|\tilde s(x^\star)\|_\Sigma$ at about a
 third of binding limits. Section~\ref{sec:discussion}
 discusses a radius over a smaller decision set.
+
+\subsection{One-step separation}\label{sec:onestep}
+
+FO-CP's separation ascends from six starts (Section~\ref{sec:focp}). Its first step
+from zero is the linearized step, which is exact for models affine in their labels
+(Proposition~\ref{prop:focp-affine}). Table~\ref{tab:onestep} compares FO-CP with
+that step alone: the same backtracking, no further steps and no other starts. Both
+versions run under the protocol at radius (c) for $\epsilon = 0.1$, on the same 100
+redraws, fitted networks and radius, so the comparison is paired by run. It changes
+the starts and the number of steps together, so it does not separate their effects,
+and since the master then sees different cuts, the two versions reach different
+decisions.
+
+The linearized step finds fewer violating relabelings, so decisions pass separation
+that multistart ascent would cut. On the reactor's two arms and the diet problem those
+decisions often violate: one step falls below the 90\% target, by 18 points on the ODE
+arm. On the grid and pricing they do not: one step is about as feasible as
+multistart, 3.4 and 4.5 points cheaper, and about four times faster. Slack in the
+radius is a plausible explanation. At half radius (c), multistart FO-CP still reaches
+0.99 on the grid and 0.91 on pricing, against 0.56 and 0.69 on the reactor's arms and
+0.61 on the diet problem, so the full radius leaves much more room on the first two.
+Where the radius is tight, multistart ascent is what holds the target.
+
+\begin{table}[t]
+\centering\small
+\caption{FO-CP with multistart separation (the method) and with the linearized step
+alone, at radius (c) for $\epsilon = 0.1$. Truth, Clean: feasibility over the runs
+that prescribe. Difference: multistart's truth feasibility minus one step's; Cost
+saved: multistart's cost minus one step's, in the units of
+Table~\ref{tab:instances}. Both are means over the runs in which both versions
+prescribe (all 100; 99 on pricing, where multistart abstains once), with a 95\%
+interval from resampling those runs (2,000 resamples). Time: median loop time. Every
+one-step setting passes the time-limit rule.}\label{tab:onestep}
+
+\resizebox{\textwidth}{!}{\input{tables/onestep}}
+\end{table}
 
 \subsection{Training-set size}\label{sec:nsweep}
 
@@ -967,7 +1005,11 @@ ODE at 4.1\% and 4.6\%, where the radius-plus-margin combination needs 4.6\% and
 projection onto the decisions lies inside OptiCL's hull; it is built from the noisy
 labels, so it restricts where the optimizer goes but does not correct the fit there.
 We offer no fix from the data alone; without an assumption on $h^\star$, none is
-available. Where a noise-free simulator can be queried offline, selected-risk
+available. With one, the guarantee transfers: if a bound justified independently of
+the data gives $h_j^\star(x) \le f_j(x;\theta_j^\star) + \eta_j(x)$ on $\mathcal{X}$,
+enforcing the robust constraint with $b_j - \eta_j(x)$ in place of $b_j$ bounds the violation probability
+against the truth as Theorem~\ref{thm:selection} bounds it against the clean-label
+model. An average residual does not give such a bound. Where a noise-free simulator can be queried offline, selected-risk
 calibration \citep{thind2026selected} certifies a margin against the truth,
 approximation error included, over a distribution of objectives; combining it with
 the robust constraint is a natural next step.
@@ -1057,8 +1099,19 @@ column; the paired-difference table and the ``Risk targets'' paragraph are new. 
 frontier figure is capped at 0.8 of the text height. (f) ``Nearly linear'' now names the
 grid only, as measured (\texttt{probe\_linearity.py}, jobs 33353809 and 33355152);
 pricing's conservatism is put down to radius slack. (g) The one-step ablation is
-Section~\ref{app:onestep}, with a sentence in Section~\ref{sec:price} and a pointer in
-Section~\ref{sec:focp} (jobs 33348036--33348092).
+Section~\ref{sec:onestep}, with a pointer in Section~\ref{sec:focp} (jobs
+33348036--33348092).
+
+\textbf{Codex review (2026-12-21), applied; see \texttt{paper\_a\_review.md}.} (h) The
+abstract compares the conformal methods on the three single-constraint settings. (i)
+The paired-bootstrap table is gone: a resample counted only where both curves reached
+the level. Equal feasibility is reported as point estimates, and every method,
+FO-CP included, is placed by the truth. (j) FO-CP's frontier ends at its 95\%
+prescription, at least radius (c) in every run; the diet problem at 0.95 now has an
+FO-CP point (4.4\%). (k) The one-step ablation is in the main text, with the caveat
+that it changes starts and steps together. (l) The budget paragraph no longer says a
+rerun returns the same decision. (m) A decision that passes separation on a network is
+described as one where the search found no violating relabeling.
 
 \textbf{All runs in} (R1--R4 and C-MICL with the standardized width, jobs
 31483841--49, 31484295/96; the grid's C-MICL solves that reached 300 s rerun under
@@ -1165,53 +1218,6 @@ for $\epsilon = 0.05$, split conformal and C-MICL at $\alpha = 0.05$. Columns as
 Table~\ref{tab:prescribed}. $^\dagger$: fails the time-limit rule.}\label{tab:prescribed95}
 
 \resizebox{\textwidth}{!}{\input{tables/prescribed95}}
-\end{table}
-
-\section{Paired cost differences}\label{app:paired}
-
-\begin{table}[H]
-\centering\small
-\caption{FO-CP's cost minus each baseline's at equal feasibility against the truth
-(Table~\ref{tab:equal}; negative: FO-CP cheaper), with a 95\% interval from
-resampling the 100 runs, which every method shares, and repeating the interpolation
-(2,000 resamples). The settings that pass the time-limit rule are fixed from the full
-sample. ``--'': a method does not reach the level. C-MICL: the published
-width.}\label{tab:paired}
-
-\resizebox{\textwidth}{!}{\input{tables/equal_paired}}
-\end{table}
-
-\section{One-step separation}\label{app:onestep}
-
-FO-CP's separation ascends from six starts (Section~\ref{sec:focp}). Its first step
-from zero is the linearized step, which is exact for models affine in their labels
-(Proposition~\ref{prop:focp-affine}). Table~\ref{tab:onestep} compares FO-CP with
-that step alone: the same backtracking, no further steps and no other starts. Both
-versions run under the protocol at radius (c) for $\epsilon = 0.1$, on the same 100
-redraws, fitted networks and radius, so the comparison is paired by run.
-
-The linearized step finds fewer violating relabelings, so FO-CP certifies decisions
-that multistart ascent would cut. Whether those decisions violate depends on the slack
-in the radius (Section~\ref{sec:price}). Where the radius is tight, they do: one step
-falls below the 90\% target on the reactor's two arms and on the diet problem, by 18
-points on the ODE arm. Where the radius has slack, they do not: on the grid and
-pricing, one step is as feasible as multistart, 3.4 and 4.5 points cheaper, and about
-four times faster. At half radius (c), multistart FO-CP still reaches 0.99 on the
-grid and 0.91 on pricing, against 0.56 and 0.69 on the reactor's arms and 0.61 on the
-diet problem. Multistart ascent is what holds the target where the radius is tight.
-
-\begin{table}[H]
-\centering\small
-\caption{FO-CP with multistart separation (the method) and with the linearized step
-alone, at radius (c) for $\epsilon = 0.1$. Truth, Clean: feasibility over the runs
-that prescribe. Difference: multistart's truth feasibility minus one step's; Cost
-saved: multistart's cost minus one step's, in the units of
-Table~\ref{tab:instances}. Both are means over the runs in which both versions
-prescribe (all 100; 99 on pricing, where multistart abstains once), with a 95\%
-interval from resampling those runs (2,000 resamples). Time: median loop time. Every
-one-step setting passes the time-limit rule.}\label{tab:onestep}
-
-\resizebox{\textwidth}{!}{\input{tables/onestep}}
 \end{table}
 
 \clearpage

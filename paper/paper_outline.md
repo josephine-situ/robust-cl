@@ -533,6 +533,8 @@ Kept to about four pages. Proofs in the appendix.
 
 Three problems. Each subsection opens with its question.
 
+**Update (2026-12-21, Codex review).** One-step separation moves into the main text as a Results subsection, with the caveat that it changes starts and steps together. Equal feasibility is reported as point estimates (no paired bootstrap), with every method placed by the truth; FO-CP's frontier ends at its 95% prescription (ordered run by run). Details: `paper_plan.md`, "Codex review".
+
 **Update (2026-12-21, JS).** The one-step separation ablation is an appendix (FO-CP with the linearized step alone vs multistart, paired by run, jobs 33348036–33348092), with one sentence in "The price of protecting every decision" and a pointer from Separation: one step holds the target only where the radius has slack (grid, pricing); multistart is what holds it on the reactor and WFP.
 
 **Update (2026-12-09, JS).** R5 dropped; calibrated/certified margins out; a "learned objective" subsection on pricing (robust objective: same true revenue, reported revenue attained in every run, +0.55 points); abstentions count as solved; the 95% table in the appendix.
@@ -771,7 +773,7 @@ chemotherapy".
 
 **As built (2026-12-21, INFORMS OR template):** one printed appendix, A. Proofs. The
 e-companion holds EC.1 the affine case on the reactor, EC.2 a 95% target, EC.3 paired
-cost differences, EC.4 one-step separation, EC.5 compute. The list below is the
+cost differences, EC.4 one-step separation, EC.5 compute. (Updated 2026-12-21 after the Codex review: EC.1 the affine case, EC.2 a 95% target, EC.3 compute; one-step separation is in the main text and the paired table is gone.) The list below is the
 original plan.
 
 - A. Proofs. Sub-Gaussian version of the subspace radius.

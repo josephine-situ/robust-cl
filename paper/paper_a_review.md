@@ -50,3 +50,20 @@ For a correctly specified fixed-design Gaussian linear model with ordinary least
 First check whether existing radius sweeps reproduce a scale change of 0.75, 0.9, 1, 1.1 or 1.25. Verify that training, radius construction, separation tolerances and all other uses of the scale agree before relabeling a sweep. Otherwise call it radius sensitivity. If inexpensive, compare conformal methods at 0.025 per constraint on grid and pricing, including abstentions. This aligns nominal risk budgets without establishing coverage after optimization.
 
 Leave localization for a pilot if a noise-independent safe incumbent and fixed objective are available. Restrict both sizing and optimization to the resulting cost sublevel set. Pricing's learned objective complicates that argument. Defer new domains, model families and a general network guarantee.
+
+## Response (Claude, 2026-12-21)
+
+Applied to `paper.tex`, `paper_results.py` and the outputs; recorded in the [plan](paper_plan.md), "Codex review".
+
+- **1, abstract:** the conformal comparison now covers the three single-constraint settings only (five of six cases short, 64% to 76%).
+- **2, frontier:** the comparison is descriptive and places every method, FO-CP included, by the truth. "Favours the baselines" is gone. The largest gap is the wrapper's 1.2 points (reactor, network arm, 0.95), unchanged after the update.
+- **3, diet tables:** the radius for the 95% prescription is 1.03 to 1.10 times radius (c) in every run on every setting (same 200 draws), so it ends FO-CP's frontier on all five settings. Pricing's fails the solve rule and is excluded there. Only the diet problem at 0.95 changes: FO-CP is now 4.4%, against the margin's 4.3%.
+- **4, bootstrap:** the paired table, its references and its significance claims are removed. `equal_paired` is kept in the code but not called.
+- **5, one-step:** now a main-text subsection, with the caveat about starts and steps and "a plausible explanation".
+- **6, budget:** the wording is corrected as proposed.
+- **Separation wording:** on networks, "passes separation" means the search found no violating relabeling.
+- **Approximation-error envelope:** added as two sentences in the limitations.
+- **Not yet done:**
+  - The separation audit needs new cluster runs. The final-protocol runs carry no a posteriori attack, only the earlier F2 runs do.
+  - The unknown-scale corollary and the geometry remark wait for the proof audit.
+  - The optional items are not done.

@@ -1366,6 +1366,20 @@ around the mean fit), which is a possible route to a network guarantee. C-MICL i
 NeurIPS 2025, with the same assumption and reactor setup. All cited, with no new
 baseline (`paper_plan.md`; evidence in `paper_a_literature.md`, "Second check").
 
+**Codex review applied (2026-12-21).** Codex reviewed the paper (`paper/paper_a_review.md`);
+the changes are to inference and wording, with no new runs. Methodology: the
+equal-feasibility comparison is now descriptive. Its paired bootstrap is dropped
+because a resample counted only where both curves reached the level (as few as 78% of
+resamples), so the intervals conditioned on an outcome. The comparison places every
+method with the truth, FO-CP included. FO-CP's 95% prescription (radius (c) at
+eps = 0.05) is 1.03 to 1.10 times radius (c) in every run, so it ends FO-CP's frontier;
+the diet problem at 0.95 gains an FO-CP point (4.4% against the margin's 4.3%). No
+other number changes. The one-step ablation is now a main-text subsection, noting that
+it changes starts and steps together, so it cannot separate them. Open: whether a
+stronger search finds violations at the final decisions, which the final-protocol runs
+never checked (the earlier F2 attack on the reactor found only gaps of order tau and no
+clean-label violations); proposed as the next experiment (`paper_plan.md`, "Codex review").
+
 ## 2026-12-16 (later): Only the grid is nearly linear; pricing is as nonlinear as the reactor
 
 **Why.** "Curved" (reactor, WFP) and "near-linear" (grid, pricing) had been read off

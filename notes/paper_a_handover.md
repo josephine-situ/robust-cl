@@ -12,3 +12,5 @@ Start with the [review and proposed revisions](../paper/paper_a_review.md). The 
 6. **Validate before circulation.** Regenerate affected outputs from source, compile the manuscript and check cross-references, table widths and page count. Remove internal review boxes from the circulation copy. Verify the five settings against the prescribed tables and distinguish missing decisions from measured failures.
 
 For a short revision window, prioritize the manuscript corrections and proof checks. The separation audit is the first new experiment to run. The other extensions are optional.
+
+**Status (2026-12-21, later).** Steps 1 to 3 and 6 are done, without inference for the interpolated differences. See the response at the end of the review. Steps 4 (the proof check, JS) and 5 (the separation audit) remain.

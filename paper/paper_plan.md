@@ -58,6 +58,37 @@ method gets. Possible theory task: a uniform version of Kuzborskij and
 Abbasi-Yadkori's bound against the clean-label model would give radius (c) a guarantee
 on networks.
 
+**Codex review (2026-12-21), applied; supersedes the paired table in (4) and the
+appendix placement in (6).** Review in `paper_a_review.md`, handover in
+`notes/paper_a_handover.md`. (a) Equal feasibility is descriptive. `tab:paired` is
+dropped: a resample counted only where both curves reached the level (78% of resamples
+for the wrapper on the ODE arm at 0.95, 81% for C-MICL on pricing), which conditions
+the interval on an outcome. `equal_paired` stays in `paper_results.py`, uncalled. Every
+method, FO-CP included, is placed by the truth, so the claim that the comparison
+favours the baselines is gone. (b) FO-CP's frontier ends at its eps = 0.05
+prescription, which is 1.03 to 1.10 times radius (c) in every run on every setting
+(same 200 draws), so the family is ordered run by run. Only one cell moves: the diet
+problem at 0.95, FO-CP 4.4% against the margin's 4.3% (was "never"). (c) The one-step
+ablation is a main-text subsection ("One-step separation"), with the caveat that it
+changes starts and steps together; radius slack is "a plausible explanation". (d)
+Budget: a solve proved optimal under a shorter limit finished within the budget, but
+with tied optima a six-core rerun could return another optimal decision, so the paper
+no longer says the decision is the same. (e) On networks a decision "passes
+separation" when the search finds no violating relabeling; "certified" is kept for the
+certified level. (f) Abstract: the conformal comparison is restricted to the three
+single-constraint settings (five of six cases short, 64% to 76%). (g) Approximation
+error: an envelope eta_j(x), justified independently of the data, transfers the
+guarantee to the truth by enforcing the robust constraint at b_j - eta_j(x).
+Not applied, for JS and DB: (1) the separation audit (stronger search at the final
+decisions, 25 redraws per setting, 30 extra starts; new cluster runs). The
+final-protocol runs record no a posteriori attack; only the earlier F2 runs (120-s
+masters) did, where 21 starts flagged 27% to 38% of multistart decisions by a median
+0.03 to 0.06 sigma and none of those violated the clean-label model ("Probes", F2).
+(2) The unknown-sigma corollary (a union bound over an upper confidence bound U on
+sigma; exact for OLS with a chi-square U, not for the out-of-fold network estimate) and
+the sensitivity-geometry remark, after the proof audit. (3) Optional: conformal at
+alpha/4 per constraint on grid and pricing; a radius-scale relabeling of the sweeps.
+
 **Decisions (JS, 2026-12-09).** (1) An FO-CP run that abstains (master proved infeasible) counts as solved, per the stated rule. (2) Real chemotherapy (R5) is dropped. (3) The robust objective is in, as a short Results subsection on pricing (Section "A learned objective"), framed as a worst-case revenue the decision attains, not a feasibility. (4) Keep it simple: the simulation-calibrated and certified margins stay out of the paper. (5) The 95% target stays in the appendix with a paragraph in the results.
 
 **Decisions (JS, 2026-12-04).**
