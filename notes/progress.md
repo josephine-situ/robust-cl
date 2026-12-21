@@ -3435,3 +3435,11 @@ the objective range. 0 self-violating rows (1,200 redraws). Jobs 30887155 +
   fixes the 30 to 55% clean-label infeasibility of the nominal, not the truth's.
 - This replaces the voided first-round numbers above; the qualitative reading
   (bias dominates) survives the fix, the "RC short of 0.9 on RF/GBM" does not.
+
+## 2026-12-21: Paper A theory review
+
+[Audit](paper_a_theory_audit.md) and manuscript updated. Added the Gaussian
+selection example (19% vs 10% for two actions) and a proof for an isotropic
+scale upper confidence bound with separate failure risk. Clarified singular
+scale matrices, scenario ranks, joint reports and exact affine separation.
+JS's independent checks remain open. No new network guarantees or runs.

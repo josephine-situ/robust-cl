@@ -3,7 +3,8 @@
 % js-tex-edits-2026-12-03. Check status follows the \status tag on each statement.
 
 \begin{proof}{Proof of Corollary~\ref{cor:finite}.}
-Let $s_1,\dots,s_{K'}$, $K' \le K$, be the distinct values of $s_j$ with
+If every transformed sensitivity vanishes, $W_j=0$ and the claim holds.
+Otherwise let $s_1,\dots,s_{K'}$, $K' \le K$, be the distinct values of $s_j$ with
 $\|s_k\|_{\Sigma_j} \neq 0$, and $u_k = \Sigma_j^{1/2}s_k / \|s_k\|_{\Sigma_j}$, so
 that $W_j = \max_k\, -u_k^\top\xi_j$. Each term is sub-Gaussian with variance proxy
 $\|u_k\|_2^2 = 1$ \citep[Proposition~15.2]{bertsimas2022robust}, so
@@ -31,7 +32,8 @@ $W_1,\dots,W_N$. The argument of Theorem~\ref{thm:selection} holds for every val
 the radius, so a violation at $x^\star$ implies $W_j > \hat R$. Since
 $\overline W_i \ge W_i$ for every $i$, $\hat R \ge W_{(k)}$, and it suffices to show
 $\mathbb{P}(W_j > W_{(k)}) \le \epsilon$. The variables $V_0 = W_j$ and $V_i = W_i$
-are independent and identically distributed, hence exchangeable, and
+are independent and identically distributed conditional on the fixed design
+and sensitivities, hence exchangeable, and
 $W_j > W_{(k)}$ holds exactly when $V_0$ is strictly larger than at least $k$ of the
 other $N$. Order $V_0,\dots,V_N$ increasingly, breaking ties arbitrarily; the
 variable in position $t$ is strictly larger than at most $t-1$ others, so at most
@@ -52,22 +54,21 @@ sampled joint scenarios are independent copies.
 
 \begin{proof}{Proof of Proposition~\ref{prop:certified}.}
 On $A$, let $j$ be a violated constraint. If $\|s_j(x^\star)\|_{\Sigma_j} = 0$, the
-$j$-th term of $\hat r(x^\star)$ is $-\infty$. Otherwise, as in
+$j$-th term of $\hat r(x^\star)$ is $-\infty$ because the fitted prediction
+also violates. Then $W_{\max}$ is finite and exceeds that margin. Otherwise, as in
 Theorem~\ref{thm:selection},
 \[
   W_j \ge \frac{-s_j(x^\star)^\top\varepsilon_j}{\|s_j(x^\star)\|_{\Sigma_j}}
   > \frac{b_j - f_j(x^\star;\hat\theta_j)}{\|s_j(x^\star)\|_{\Sigma_j}}
   \ge \hat r(x^\star) .
 \]
-In both cases $W_{\max} > \hat r(x^\star)$ on $A$, which gives (i). For (ii), $G$ is
-nonincreasing and right-continuous, so $\{r : G(r) \le \alpha\}$ is an interval
-$[r_\alpha, +\infty]$, with $G(r_\alpha) \le \alpha$ when $r_\alpha$ is finite. On the
-event in (ii), $\hat r(x^\star) \ge r_\alpha$, and (i) at $r = r_\alpha$ bounds its
-probability by $\alpha$. If $r_\alpha = +\infty$ the event requires
-$\hat r(x^\star) = +\infty$, under which no constraint can be violated. If
-$r_\alpha = -\infty$, then $\hat\epsilon = 1$ on $\{\hat r(x^\star) = -\infty\}$, and
-on the rest of $A$, $W_{\max} > \hat r(x^\star) > -\infty$, an event of probability
-at most $\lim_{r\to-\infty} G(r) \le \alpha$.
+In both cases $W_{\max} > \hat r(x^\star)$ on $A$, which gives (i).
+For (ii), $\alpha=1$ is immediate. Otherwise $G(-\infty)=1$ since
+$W_{\max}$ is finite. If no finite $r$ satisfies $G(r)\le\alpha$, the report
+requires $\hat r=+\infty$, impossible on $A$. Otherwise the smallest such
+$r_\alpha$ exists by monotonicity and right continuity of $G$. The event
+in (ii) implies $A$ and $\hat r\ge r_\alpha$, so (i) bounds its probability
+by $G(r_\alpha)\le\alpha$.
 
 For the empirical level, let $W_1,\dots,W_N$ be the values of $W_{\max}$ at the
 sampled scenarios and $p = (1 + \#\{i : W_i \ge W_{\max}\})/(N+1)$. On $A$,
@@ -84,10 +85,10 @@ $\mathbb{P}(p \le \alpha) \le K/(N+1) \le \alpha$.
 \end{proof}
 
 \begin{proof}{Proof of Proposition~\ref{prop:focp-affine}.}
-Under Assumption~\ref{ass:affine}, $\Delta \mapsto f_j(x;T_j(\bar y_j + \Delta))
-= f_j(x;\hat\theta_j) + s_j(x)^\top\Delta$ is linear, its gradient is $s_j(x)$, and
-in whitened coordinates $u = \Sigma_j^{-1/2}\Delta$ its gradient is
-$\Sigma_j^{1/2}s_j(x)$. The first step from $u = 0$ jumps to
+Write $\Delta=\Sigma_j^{1/2}u$. The prediction is affine in $u$ with
+gradient $\Sigma_j^{1/2}s_j(x)$. If this vanishes, $u=0$ maximizes the
+prediction and the nominal constraint suffices at this point. Otherwise
+the full step from $u = 0$ jumps to
 $u^\star = R\,\Sigma_j^{1/2}s_j(x)/\|s_j(x)\|_{\Sigma_j}$, the maximizer of a linear
 function over the ball, with value $f_j(x;\hat\theta_j) + R\|s_j(x)\|_{\Sigma_j}$.
 So separation at $x^t$ is exact, and it reports a violation exactly when $x^t$
@@ -97,9 +98,10 @@ $\bar y_j + \Sigma_j^{1/2}u^\star$, whose prediction at any $x$ is
   &f_j(x;\hat\theta_j) + R\,\frac{s_j(x)^\top\Sigma_j s_j(x^t)}{\|s_j(x^t)\|_{\Sigma_j}}\\
   &\quad\le f_j(x;\hat\theta_j) + R\,\|s_j(x)\|_{\Sigma_j}
 \end{align*}
-by the Cauchy--Schwarz inequality in the inner product $u^\top\Sigma_j v$, with
-equality at $x = x^t$. Every cut is therefore implied by~\eqref{eq:rc}, each master
-problem is a relaxation of the robust problem tightened by $\tau$, and a decision at
-which separation finds no violation satisfies~\eqref{eq:rc}.
+by Euclidean Cauchy--Schwarz on the transformed sensitivities, with
+equality at $x = x^t$. At any common right-hand side the counterpart
+implies the cut. Thus every point robust at $b-\tau$ satisfies all master
+constraints, including the nominal ones at $b$. An optimal master solution
+that passes exact separation is feasible at $b$, proving both cost bounds.
 \Halmos
 \end{proof}

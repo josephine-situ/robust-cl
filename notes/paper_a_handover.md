@@ -1,6 +1,9 @@
 # Paper A handover · December 21, 2026
 
-Current manuscript reviewed at 4aa9ccd7. Read the [updated review](../paper/paper_a_review.md) for the reasoning, proposed related-work text and optional Gaussian example. This update changes documentation only. The new citations, proof checks and experiments below remain proposals or pending work.
+The [theory audit](paper_a_theory_audit.md) supersedes the theory tasks in the
+[review](../paper/paper_a_review.md). The manuscript now contains the Gaussian
+example and unknown-scale corollary. The citation edits, JS's independent
+hand checks and the separation experiment remain open.
 
 ## Already applied
 
@@ -21,4 +24,4 @@ The proposed pilot uses 25 randomly sampled redraws per setting and 30 extra sta
 
 ## Optional additions
 
-Prefer the two-action selection example if it fits. A pointwise ridge comparison belongs in the e-companion only if inexpensive. Defer full GLM implementations, new domains, broad citation expansion and a general network theorem. The unknown-scale corollary is secondary and does not validate the network residual estimator.
+A pointwise ridge comparison belongs in the e-companion only if inexpensive. Defer full GLM implementations, new domains, broad citation expansion and a general network theorem. The unknown-scale corollary does not validate the network residual estimator.

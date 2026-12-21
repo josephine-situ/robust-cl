@@ -7,6 +7,12 @@ been run on the paper's design.
 
 ## Finalization (JS, 2026-12-03)
 
+**Theory revision (Codex, 2026-12-21).** See the [audit](../notes/paper_a_theory_audit.md).
+The draft adds the Gaussian action example and a scale upper-bound corollary
+for the two closed-form radii. The proof review covers singular scale matrices,
+exchangeable ranks, the joint certificate and exact affine separation.
+JS's hand-check markers remain independent. No changes to the network protocol.
+
 **Review response (2026-12-16, drafted by Claude from an external review; for JS to
 confirm).** (1) Claims for networks are empirical: radius (c), the certified level and
 the protected revenue are exact for affine models and *motivated* by the first-order

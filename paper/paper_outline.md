@@ -316,6 +316,13 @@ labels. Specification, open choices and probes: `paper_plan.md`, "FO-CP".
 
 Kept to about four pages. Proofs in the appendix.
 
+- **Theory revision (2026-12-21).** The Gaussian action example motivates
+  simultaneous protection. For an unknown isotropic scale, insert an upper
+  confidence bound and allocate its failure risk separately [proved in draft].
+  In the manuscript the scale is inside the norm and radii are dimensionless.
+  Floor scenario radii at zero. Exact affine separation evaluates the full
+  step even for arbitrarily small improvements. See the [audit](../notes/paper_a_theory_audit.md).
+
 - **Theorem 1.** At any RC-feasible `x*`, however chosen, the violation
   probability is at most `P(W > R)`. **[proved]**
 - **Radii.** The RC at radius `R` protects against every noise scenario in an

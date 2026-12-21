@@ -11,11 +11,19 @@
 
 \subsection{Models affine in their labels}\label{sec:affine}\label{sec:rc}
 
+We condition on the training inputs, the decision domain and any independently
+learned structure, fixing them before drawing the label noise. All laws below
+are conditional on these quantities. We take $0<\epsilon<1$ and measurable
+decision rules. If a rule abstains, violation means returning a decision that
+violates. The bounds do not condition on a return.
+
 \begin{assumption}[Label noise]\label{ass:noise}
 \status{checked for $\Sigma = \sigma^2 I$}
 For each learned constraint $j$, the noise is $\varepsilon_j = \Sigma_j^{1/2}\xi_j$,
 where $\Sigma_j \succeq 0$ is known and the entries of $\xi_j$ are independent,
-zero-mean and sub-Gaussian with variance proxy $1$.
+zero-mean and sub-Gaussian with variance proxy $1$. We use the symmetric
+positive semidefinite square root. $\Sigma_j$ may be a proxy matrix rather
+than the exact covariance.
 \end{assumption}
 
 \begin{assumption}[Affine in the labels]\label{ass:affine}
@@ -62,6 +70,21 @@ for a tree it raises each leaf value by its own margin.
 
 \subsection{A guarantee at the optimizer's decision}\label{sec:theorem}
 
+\paragraph{Why a pointwise margin can fail.}
+Choose one of $K$ actions $x=t e_i$, $t\ge0$, minimizing $t$ subject to a
+mean response of at least one. The true slopes are all one. Suppose their
+estimates are $1+aZ_i$ with $a>0$ and independent standard normal $Z_i$,
+as in Gaussian regression with an orthogonal design of equal column norms.
+At each fixed action a one-sided lower bound is
+$t[1+a(Z_i-z_{1-\epsilon})]$, where $z_q=\Phi^{-1}(q)$.
+Requiring this bound to reach one selects the largest estimated slope
+whenever feasible. The optimizer returns a violating decision ($t<1$)
+exactly when $\max_i Z_i>z_{1-\epsilon}$. The probability is
+$1-(1-\epsilon)^K$, or $19\%$ for two actions at a $10\%$ target.
+Replacing the multiplier by $z_{(1-\epsilon)^{1/K}}$ gives risk exactly
+$\epsilon$. This adjustment depends on the distinct directions of error
+available to the optimizer.
+
 The ellipsoid gives~\eqref{eq:rc} its form, but the guarantee does not assume that the
 noise lies in it. A ball containing the noise with probability $1-\epsilon$ has radius
 about $\sqrt{n}$, which would make~\eqref{eq:rc} useless. The guarantee depends instead
@@ -73,7 +96,9 @@ on the largest normalized error that the noise induces at any decision. Let
 By Assumption~\ref{ass:affine},
 $f_j(x;\theta_j^\star) - f_j(x;\hat\theta_j) = -s_j(x)^\top\varepsilon_j$, so $W_j$
 is the clean-label model's largest excess over the fitted model, in units of the
-noise in the prediction, over the whole decision set.
+noise in the prediction, over the whole decision set. We assign zero to an
+empty supremum here and in the scenario scores below. In that case noise
+changes no prediction. Radii are nonnegative even if a score is negative.
 
 \begin{theorem}\label{thm:selection}
 \status{checked for $\Sigma = \sigma^2 I$, one constraint}
@@ -104,8 +129,9 @@ argument by which simultaneous inference stays valid at a data-selected point
 decision at once holds at the selected one.
 
 \paragraph{Closed-form radii.}
-Two bounds on $W_j$ need nothing but the model's structure (proofs in
-Appendix~\ref{app:proofs}).
+We retain both assumptions unless stated otherwise. In the next two corollaries
+the returned decision must satisfy~\eqref{eq:rc} at the stated radius. Two bounds on $W_j$
+use the model's structure (proofs in Appendix~\ref{app:proofs}).
 
 \begin{corollary}[Finitely many sensitivity vectors]\label{cor:finite}
 \status{checked for $\Sigma = \sigma^2 I$}
@@ -122,15 +148,39 @@ $R = \sqrt{\chi^2_{d,1-\epsilon}}$ gives
 $\mathbb{P}(f_j(x^\star;\theta_j^\star) > b_j) \le \epsilon$.
 \end{corollary}
 
+\begin{corollary}[Unknown noise scale]\label{cor:scale}
+\status{not checked}
+Replace the known scale in $\Sigma_j=\sigma^2 I$ by an upper confidence
+bound $U\ge0$ with $\mathbb P(U<\sigma)\le\delta<\epsilon$.
+Choose $R$ by either preceding corollary at risk $\epsilon-\delta$.
+If the returned decision satisfies
+\[
+ f_j(x;\hat\theta_j)+U R\|s_j(x)\|_2\le b_j,
+\]
+its clean-label violation probability is at most $\epsilon$.
+\end{corollary}
+\begin{proof}{Proof.}
+On $U\ge\sigma$ the displayed inequality implies~\eqref{eq:rc} at the true
+scale. Thus violation requires $U<\sigma$ or $W_j>R$. A union bound gives
+$\delta+(\epsilon-\delta)$ even when $U$ and the decision use the same data.
+\Halmos
+\end{proof}
+For example, under a correctly specified Gaussian linear model with
+independent homoscedastic errors, ordinary least squares gives
+$U=\sqrt{\mathrm{RSS}/\chi^2_{\nu,\delta}}$ for $0<\delta<\epsilon$.
+The residual sum of squares divided by $\sigma^2$ is chi-squared with
+$\nu=n-\operatorname{rank}(Z)>0$ residual degrees of freedom. This argument
+does not cover the out-of-fold network residual estimate.
+
 \paragraph{The scenario radius.}
-The closed-form radii protect every direction $\Sigma_j^{1/2}s_j(x)$ that the model
-class could produce, whether or not a decision in $\mathcal{X}$ reaches it. The
+The preceding bounds can be conservative when few sensitivity directions
+are reachable. The
 counterpart at radius $R$ protects against every noise scenario in the
 effective uncertainty set
 $\{z : -(\Sigma_j^{1/2}s_j(x))^\top z \le R\|s_j(x)\|_{\Sigma_j}
 \text{ for all } x \in \mathcal{X}\}$, which contains the ball of radius $R$ and is
 usually much larger. The smallest radius whose effective set contains a scenario
-$z$ is
+$z$ is $\max\{0,w_j(z)\}$, where
 \[
   w_j(z) = \sup_{x \in \mathcal{X},\; \|s_j(x)\|_{\Sigma_j} \neq 0}
     \frac{-(\Sigma_j^{1/2}s_j(x))^\top z}{\|s_j(x)\|_{\Sigma_j}},
@@ -146,8 +196,8 @@ mixed-integer program when $\mathcal{X}$ is mixed-integer.
 \status{not checked}
 Suppose the law of $\xi_j$ is known. Sample $\xi^{(1)},\dots,\xi^{(N)}$ from it,
 independently of each other and of the data, let
-$\overline W_i \ge w_j(\xi^{(i)})$ be any upper bounds, and let $\hat R$ be the
-$k$-th smallest of $\overline W_1,\dots,\overline W_N$ with
+$\overline W_i \ge w_j(\xi^{(i)})$ be any finite upper bounds, and let $\hat R$ be the
+larger of zero and the $k$-th smallest of $\overline W_1,\dots,\overline W_N$ with
 $k = \lceil (N+1)(1-\epsilon)\rceil \le N$. Then any $x^\star$
 satisfying~\eqref{eq:rc} at $R = \hat R$, possibly chosen as a function of the data
 and of the sampled scenarios, has
@@ -171,7 +221,7 @@ $\epsilon_j$ with $\sum_j \epsilon_j \le \epsilon$ bound the probability that
 $x^\star$ violates any clean-label constraint by $\epsilon$, by a union bound and
 with no assumption on how the noise is shared across constraints
 \citep{nemirovski2006convex}. When the joint law of the noise is known, a joint
-radius is tighter.
+radius can exploit that dependence.
 
 \begin{corollary}[Joint radius]\label{cor:joint}
 \status{not checked}
@@ -184,26 +234,29 @@ probability at most $\epsilon$.
 \end{corollary}
 
 The argument of Theorem~\ref{thm:selection} gives more than a yes-or-no guarantee at
-one radius. For any decision $x$, define its certified radius, the largest radius at
-which $x$ satisfies~\eqref{eq:rc} for every constraint,
+one radius. For any decision $x$, define its signed margin in radius units,
 \begin{equation}\label{eq:rhat}
   \hat r(x) = \min_{j=1,\dots,m}
     \frac{b_j - f_j(x;\hat\theta_j)}{\|s_j(x)\|_{\Sigma_j}},
 \end{equation}
 with a term read as $+\infty$ ($-\infty$) when $\|s_j(x)\|_{\Sigma_j} = 0$ and the
 fitted constraint holds (fails); in that case the clean-label and fitted predictions
-coincide, so the verdict is known. Let $G(r) = \mathbb{P}(W_{\max} > r)$ and let $A$
+coincide, so the verdict is known. A negative margin means no nonnegative
+radius works. Otherwise this is the largest certified radius (possibly infinite).
+Let $G(r) = \mathbb{P}(W_{\max} > r)$ and let $A$
 be the event that $x^\star$ violates some clean-label constraint.
 
 \begin{proposition}[Certified level]\label{prop:certified}
 \status{not checked}
-Let $x^\star$ be chosen in any way from the data, including to maximize
+Under both assumptions for all constraints, let $x^\star$ be chosen in any
+way from the data and any sampled scenarios, including to maximize
 $\hat r$. Then (i) $\mathbb{P}(A \text{ and } \hat r(x^\star) \ge r) \le G(r)$ for
 every $r$; and (ii) the level $\hat\epsilon = G(\hat r(x^\star))$ satisfies
 $\mathbb{P}(A \text{ and } \hat\epsilon \le \alpha) \le \alpha$ for every
-$\alpha \in [0,1]$. The same holds with $G$ replaced by the empirical level
+$\alpha \in [0,1]$. Part (ii) also holds for the empirical level
 $\hat\epsilon_N = (1 + \#\{i : \overline W_i \ge \hat r(x^\star)\})/(N+1)$ computed
-from upper bounds at $N$ sampled scenarios, the probability then being over the
+from upper bounds on the joint maximum at $N$ independent draws from the
+joint noise law, independent of the data. The probability is then over the
 noise and the scenarios jointly.
 \end{proposition}
 
@@ -219,9 +272,10 @@ radius is infeasible.
 Assumption~\ref{ass:affine} asks that $s_j$ not depend on the noise. Ridge
 regression with its features and penalty fixed in advance meets it exactly. When the
 structure is learned, as the splits of a tree or the hidden layers of a network are,
-the structure fitted on noisy labels has partly adapted to the noise, and the theorem
-applies again only if the structure is fitted on rows whose noise is independent of
-the rows that set the leaf values or the last layer, as in honest forests
+one way to recover the assumption is to fit that structure on rows whose noise
+is independent of the rows that set the leaf values or the last layer.
+The clean-label comparison then holds the learned structure fixed and replaces
+only the labels used in this last fit, as in honest forests
 \citep{wager2018estimation}. On the reactor, a network fitted in the standard way
 and refit in its last layer reached $0.76$ against the clean-label model at a $0.90$
 target (Section~\ref{app:ridge}). A network trained end to end is not affine in its

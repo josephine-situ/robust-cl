@@ -147,25 +147,24 @@ prediction, which is where the optimizer extrapolates. We prove that at any deci
 satisfying it, however it was chosen, the constraint of the model fitted on noise-free
 labels is violated with probability at most $\mathbb{P}(W > R)$, where $W$ is the
 largest normalized error over the decision set, and we size $R$ from sampled noise
-scenarios with no further sampling error. FO-CP's radius is the same scenario radius
-computed by retraining the network: exact for affine models, on which FO-CP's decision
-satisfies the robust counterpart, and for networks motivated by a first-order
-expansion, with its effect established by experiment rather than proved. The argument
+scenarios by a finite-sample rank argument. For networks we approximate this
+construction by retraining, motivated by a first-order expansion and evaluated
+empirically. The argument
 behind the guarantee also gives a certified level for any decision, whichever method
 produced it: an upper bound on the probability that a violating decision is reported
-at that level, valid however the decision was selected.
+at that level or lower, valid however the decision was selected.
 
 \paragraph{Contributions.}
 \begin{enumerate}[label=(\arabic*)]
   \item FO-CP, which imposes the robust constraint on networks trained end to end by
     cutting planes with first-order separation through retraining, and on models affine
-    in their labels separates exactly and returns a decision feasible for the robust
+    in their labels admits exact separation and returns a decision feasible for the robust
     counterpart (Section~\ref{sec:focp}).
   \item A radius with a guarantee at the optimizer's decision. For models affine in
     their labels, any decision satisfying the robust constraint violates the clean-label
     constraint with probability at most $\epsilon$, with the radius sized from sampled
-    noise scenarios and far smaller than the closed-form bounds; for networks, the same
-    radius is computed by retraining, motivated by a first-order expansion and
+    noise scenarios and smaller than the subspace bound on the reactor. For networks,
+    the radius is approximated by retraining, motivated by a first-order expansion and
     evaluated empirically (Section~\ref{sec:radius}).
   \item A certified level for any decision that remains valid under the optimizer's
     selection for affine models, and that is conservative on every instance for
@@ -316,7 +315,8 @@ $T_j$ be the training map, the procedure that turns a label vector into fitted
 parameters, so that $\hat\theta_j = T_j(\bar y_j)$, and let
 $\theta_j^\star = T_j(y_j^\star)$ be what the same procedure returns on noise-free
 labels. We call $f_j(\cdot\,;\theta_j^\star)$ the clean-label model. The noise
-$\varepsilon_j$ has covariance $\Sigma_j$ (diagonal in our instances), and
+$\varepsilon_j$ has scale matrix $\Sigma_j$ (its covariance in the Gaussian
+case, diagonal in our instances), and
 $\|v\|_{\Sigma} = \|\Sigma^{1/2}v\|_2$.
 
 The guarantees in this paper are against the clean-label model: they bound the
@@ -383,22 +383,29 @@ $\tau_j > 0$ a small tightening.
 \end{enumerate}
 Cuts accumulate and are never removed. Enforcing them at $b_j - \tau_j$ while
 separation tests against $b_j$ is restriction of the right-hand side
-\citep{mitsos2011global}: with exact separation the loop would stop after finitely
-many cuts at a decision feasible for~\eqref{eq:robust} at $b_j$. We use
+\citep{mitsos2011global}. For example, if $\mathcal X$ is compact and each
+family of retrained predictions is uniformly equicontinuous in $x$, exact
+masters and separation give finite termination with a robust decision or an
+infeasible master. Indeed each cut exceeds $b_j$ at its generating point
+and is at most $b_j-\tau_j$ at all later master solutions. Equicontinuity
+and finitely many constraints give a common positive separation distance,
+so compactness permits only finitely many such points. Infeasibility of
+the tightened master need not imply infeasibility at $b$. We use
 $\tau_j = 0.05\sigma_j$. Each cut is a retrained model, so the loop discretizes the
 uncertainty set \citep{blankenship1976infinitely} rather than linearizing it.
 
 \paragraph{Separation.}
-The gradient of the retrained prediction with respect to the labels follows from the
-implicit function theorem at the retrained optimum $\theta$:
+For a smooth local branch of stationary points with nonsingular Hessian,
+implicit differentiation gives the following expression at $\lambda=0$.
+We use the damped approximation
 \begin{align*}
   &\nabla_{\Delta} f_j(x; T_j(\bar y_j + \Delta))\\
-  &\quad= -\,\bigl(\nabla^2_{\theta y} L\bigr)^{\!\top}
+  &\quad\approx -\,\bigl(\nabla^2_{\theta y} L\bigr)^{\!\top}
      \bigl(\nabla^2_{\theta\theta} L + \lambda I\bigr)^{-1} \nabla_\theta f_j(x;\theta),
 \end{align*}
 with $L$ the training loss and a small damping $\lambda$ because inactive ReLU units
 make the Hessian singular (we check the implicit gradient against finite differences
-of retraining). In whitened coordinates $u = \Sigma_j^{-1/2}\Delta$ the set is the
+of retraining). Writing $\Delta=\Sigma_j^{1/2}u$, we search the
 ball $\|u\|_2 \le R$. A step tries the jump to the sphere along the gradient and then
 step lengths $R, R/2, \dots, R/32$, projected onto the ball, and accepts the first
 whose retrained prediction increases by at least $0.001\sigma_j$. Ascent runs from
@@ -440,18 +447,23 @@ to~\ref{sec:several}), and carry the same sizing to networks by retraining
 
 \begin{proposition}[The affine case]\label{prop:focp-affine}
 \status{not checked}
-Under Assumption~\ref{ass:affine}, the first step from the zero start solves the
-separation problem exactly; the cut it produces is
-$f_j(x;\hat\theta_j) + R\,s_j(x)^\top\Sigma_j s_j(x^t)/\|s_j(x^t)\|_{\Sigma_j} \le b_j$,
-which is implied by the robust counterpart~\eqref{eq:rc} and tight at $x^t$; and a
-decision at which separation finds no violation satisfies~\eqref{eq:rc}.
+Under Assumption~\ref{ass:affine}, evaluate the full step from zero using
+the exact gradient, without the network improvement threshold. This solves
+separation exactly. For $\|s_j(x^t)\|_{\Sigma_j}>0$ the resulting cut is
+\[
+ f_j(x;\hat\theta_j)+R\,
+ \frac{s_j(x)^\top\Sigma_j s_j(x^t)}{\|s_j(x^t)\|_{\Sigma_j}}
+ \le b_j-\tau_j.
+\]
+Its left side agrees with~\eqref{eq:rc} at $x^t$. For zero norm use the
+nominal prediction. A decision passing separation at $b$ satisfies~\eqref{eq:rc}.
 \end{proposition}
 
-So on affine models FO-CP's decision is feasible for the robust counterpart. It need
+With this exact affine check the decision is robust feasible. It need
 not be optimal for it, because cuts are enforced at $b_j - \tau_j$. With one label,
 $f(x;y) = (1-x)\,y$, observed label $0$, $\Sigma = 1$, $R = 1$ and $b = 0.5$,
 minimizing $x$ over $[0,1]$ has robust optimum $0.5$, but the first cut requires
-$x \ge 0.5 + \tau$. The proof shows that each master is a relaxation of the
+$x \ge 0.5 + \tau$ for $0<\tau\le0.5$. The proof shows that each master is a relaxation of the
 counterpart with $b_j$ replaced by $b_j - \tau_j$, so when the last master is solved to
 optimality the decision's cost lies between the optima of the counterpart at $b_j$ and
 at $b_j - \tau_j$. On a network, the first step from zero is the counterpart of the
@@ -471,11 +483,13 @@ $\bar y_j + e^{(i)}$ from $\theta_j^0$ and compute
     \frac{f_j\bigl(x; T_j(\bar y_j + e^{(i)})\bigr) - f_j(x;\hat\theta_j)}
          {\|\tilde s_j(x)\|_{\Sigma_j}} ;
 \end{equation}
+Here the scores use the same draw index across constraints.
 $R$ is the $\lceil (N+1)(1-\epsilon)\rceil$-th smallest of the $W^{(i)}$, a joint
 radius over the $m$ constraints (Corollary~\ref{cor:joint}). For a model affine in its
 labels, $\tilde s_j = s_j$ and the numerator is $s_j(x)^\top e^{(i)}$, so radius (c) is
-exactly the scenario radius of Proposition~\ref{prop:scenario} (by the symmetry of
-the noise). For a network it is a parametric bootstrap of the same quantity, motivated
+the scenario radius in law if we use the true jointly symmetric noise law,
+omit zero denominators, evaluate the full suprema and floor the radius at zero.
+For a network it is a parametric bootstrap of the same quantity, motivated
 by the first-order expansion of the retrained prediction in the noise, and
 Proposition~\ref{prop:scenario} does not apply to it for three reasons. The
 normalization $\tilde s_j$ is the sensitivity of the fitted network, not a fixed
@@ -528,20 +542,22 @@ What a practitioner runs, with no ground truth and no held-out calibration rows:
     risk allocation across constraints.
   \item \emph{Drafted with proofs, not yet checked by hand:} the general $\Sigma$,
     Proposition~\ref{prop:scenario}, Corollary~\ref{cor:joint},
-    Proposition~\ref{prop:certified} and Proposition~\ref{prop:focp-affine}.
+    Proposition~\ref{prop:certified}, Proposition~\ref{prop:focp-affine}
+    and Corollary~\ref{cor:scale}.
   \item \emph{Proposition~\ref{prop:focp-affine} gives feasibility only:} on affine
-    models FO-CP returns a decision feasible for~\eqref{eq:rc}, and its cost is bounded
+    models exact separation gives feasibility for~\eqref{eq:rc}. With an
+    optimal final master the cost is bounded
     by the optimum of~\eqref{eq:rc} at $b_j - \tau_j$, not equal to the optimum at
     $b_j$.
   \item \emph{Empirical, with no probability guarantee:} radius (c), the certified
     level and the protected revenue (Section~\ref{sec:objective}) for networks. Each is
-    exact for affine models and motivated by the first-order expansion for networks.
+    justified in the affine setting under the corresponding assumptions above.
   \item \emph{Open:} a guarantee for FO-CP on networks. Two steps are missing: the
     separation is local, so a decision that passes has been checked only against the
-    relabelings the search found; and radius (c) is exact only for affine models. The
+    relabelings the search found, and radius (c) lacks a uniform error bound. The
     experiments are the evidence for FO-CP on networks.
-  \item \emph{Not covered:} an estimated noise level (the guarantee assumes $\Sigma$
-    known), and the model's approximation error.
+  \item \emph{Not covered:} the empirical residual estimate of noise scale
+    and the model's approximation error.
 \end{itemize}
 
 % ===========================================================================
@@ -710,17 +726,15 @@ conformal already overshoots on both instances (Section~\ref{sec:prescribed}).
 
 \subsection{As prescribed}\label{sec:prescribed}
 
-\begin{table}[t]
+\begin{table}[p]
 \centering\small
-\caption{Each method at its prescribed setting for a 90\% target. Truth, Clean:
-feasibility against the truth and the clean-label model over the runs that prescribe,
-with an exact 95\% interval; Feasible/runs: truth-feasible decisions over all runs, an
-abstention counting as a failure; Cost: as in Table~\ref{tab:instances} (standard
-error); Prescribed: fraction of runs with a decision; Optimal:
-fraction solved to proven optimality. $^\dagger$: fails the time-limit rule. The
-wrapper has no prescribed setting and is shown at $a = 0$. C-MICL on the grid: its width
-network is nonpositive at calibration points, so the conformal quantile is infinite and
-no decision is prescribed; the standardized width (ours) prescribes in 18 runs of 100
+\caption{Prescriptions at a 90\% target. Truth and Clean give feasibility among
+returned decisions (exact 95\% intervals). Feasible/runs counts abstentions as
+failures against truth. Cost follows Table~\ref{tab:instances} (standard error).
+Prescribed and Optimal give the fractions returning a decision and solved to
+optimality. $^\dagger$ marks failure of the time-limit rule. The wrapper has no
+prescription and uses $a=0$. On the grid, nonpositive calibration widths prevent
+C-MICL from prescribing. Our standardized width returns 18 decisions in 100 runs
 (Section~\ref{sec:limits}).}\label{tab:prescribed}
 
 \resizebox{\textwidth}{!}{\input{tables/prescribed}}
@@ -922,8 +936,9 @@ subject to $t \le r(x; \theta(\bar y + \Delta))$ for every $\Delta$ in the ellip
 makes the revenue network one more learned output for FO-CP, with radius (c) taken
 jointly over the four demands and the revenue (the revenue labels are built from the
 same Poisson sales, so the draws are shared). The optimal $t$ is then a worst-case
-revenue. For a revenue model affine in its labels, the argument of
-Theorem~\ref{thm:selection} would make the clean-label revenue at the decision at
+revenue. With all outputs affine in their labels, a valid joint radius and
+robust feasibility, Corollary~\ref{cor:joint} applied to negative revenue
+would make the clean-label revenue at the decision at
 least $t$ with probability at least $1-\epsilon$, jointly with the constraints. For the
 revenue network this is the motivation, not a guarantee: the radius, the separation
 and the stopping rule carry the caveats of Section~\ref{sec:radius-c}, so we measure
@@ -1072,14 +1087,15 @@ happens when the set is chosen from the same data.
 For a network trained end to end, FO-CP reaches its target in our experiments with no
 tuning, at a radius motivated by the first-order expansion. For a model affine in its
 labels with a known noise level, the robust constraint has the closed
-form~\eqref{eq:rc}, FO-CP's decision satisfies it (as would a direct solve of the
+form~\eqref{eq:rc}, exact affine separation enforces it (as would a direct solve of the
 counterpart), and the guarantee of Section~\ref{sec:affine} holds. Where a
 ground-truth oracle is available to tune against, a constant margin or the wrapper may
 be cheaper. Whatever method produced a decision, its certified level can be reported
 with it.
 
 \paragraph{Classification and other noise.}
-With Bernoulli labels and a linear probability model or a classification forest, the
+With independent Bernoulli labels and a fixed-design linear probability model
+or a fixed-split forest averaging leaf proportions, the
 model is affine in the $0/1$ labels and the noise is bounded, so the counterpart and the
 guarantee apply with $\sigma = 1/2$. Logistic and softmax models are not affine in their
 labels; FO-CP applies to them, with the same caveats as for networks. Noise in the
