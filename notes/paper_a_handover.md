@@ -1,16 +1,24 @@
 # Paper A handover · December 21, 2026
 
-Start with the [review and proposed revisions](../paper/paper_a_review.md). The review used commit 6038271a. This handover adds documentation only. No manuscript edits, regenerated outputs, new experiments or completed proof checks are implied.
+Current manuscript reviewed at 4aa9ccd7. Read the [updated review](../paper/paper_a_review.md) for the reasoning, proposed related-work text and optional Gaussian example. This update changes documentation only. The new citations, proof checks and experiments below remain proposals or pending work.
 
-## Suggested next session
+## Already applied
 
-1. **Confirm the editorial choices with the authors.** The recommendation is to omit inference for interpolated cost differences and keep the paired one-step comparison and calibration bands. If adopted, update the [plan](../paper/paper_plan.md) and [outline](../paper/paper_outline.md) together. Record new results in [progress](progress.md) when available.
-2. **Trace the frontier before editing claims.** In [paper_results.py](../experiments/paper_results.py), inspect PRESCRIBED95, ordered, interp, equal_feas and fig_frontiers. Check redraw IDs, parameter ordering, policy changes and eligibility. Keep separate labels for the 95% prescription and a point interpolated at 95% empirical feasibility. Update the table, figure and abstract together. Preserve historical analysis outputs until consumers are checked.
-3. **Revise [paper.tex](../paper/paper.tex).** Search for tab:paired, app:paired, “sampling error” and “1.2”. Check Protocol, Results and the e-companion for stale references. Apply the abstract, budget and one-step edits in the review. Retain the distinction between truth, clean-model feasibility and abstention.
-4. **Check the existing proofs first.** Compare [statements](../paper/paper_a_guarantee.tex) with [proofs](../paper/paper_a_proofs.tex) for general covariance, scenario ranks, joint risk, reported levels and affine FO-CP tightening. The manuscript lists these as awaiting hand checks. Verify assumptions before adding the scale corollary.
-5. **Pilot separation replay.** Start from [probe_focp.py](../experiments/probe_focp.py) and the F1 notes in the plan. Check that the saved decision, fitted training state, radius and seeds can be loaded or reproduced for one run. Resolve discrepancies before scaling up. Follow [repo guidance](../CLAUDE.md) for cluster runs and record seeds, job IDs and output paths.
-6. **Validate before circulation.** Regenerate affected outputs from source, compile the manuscript and check cross-references, table widths and page count. Remove internal review boxes from the circulation copy. Verify the five settings against the prescribed tables and distinguish missing decisions from measured failures.
+Commit 4aa9ccd7 addressed the initial editorial review. Keep the revised single-constraint abstract comparison, corrected budget language, descriptive frontier through the eligible 95% prescription, main-text one-step ablation and approximation-error caveat. The [plan](../paper/paper_plan.md) records the decisions under “Codex review”. The interpolated diet cost at 95% is 4.4%. The separate 95% prescription achieved 99% at 4.8% cost. Leave the paired bootstrap for interpolated costs out. Retain paired inference for the ablation and the calibration bands.
 
-For a short revision window, prioritize the manuscript corrections and proof checks. The separation audit is the first new experiment to run. The other extensions are optional.
+## Next manuscript work
 
-**Status (2026-12-21, later).** Steps 1 to 3 and 6 are done, without inference for the interpolated differences. See the response at the end of the review. Steps 4 (the proof check, JS) and 5 (the separation audit) remain.
+1. **Clarify novelty.** In [paper.tex](../paper/paper.tex), revise “The parts of FO-CP” and “What is new”. Lead with end-to-end network retraining under label perturbations. Describe the statistical guarantee only for affine-in-label models under its assumptions. Correct the Dynamic Constraint Learning name.
+2. **Add focused citations.** Add both Carrizosa and Navas-Orozco articles and Jiang et al. to [paper_a.bib](../paper/paper_a.bib). Use distinct keys and let the bibliography style assign year suffixes. Check [EJOR §§4–6](https://idus.us.es/server/api/core/bitstreams/c50ce3c2-0ab1-4595-8731-fe82f78f1d66/content) for the reweighting algorithm and [EJCO Proposition 1, (17), (22), Remarks 7–8](https://idus.us.es/server/api/core/bitstreams/04ca83e7-3130-4241-869a-e51e9f8b3d72/content) for the fixed-input test. Cite [PROPLACE Algorithm 1](https://proceedings.mlr.press/v222/jiang24a.html) for model generation. Keep the comparison short.
+3. **Finish hand checks (JS).** Verify [statements](../paper/paper_a_guarantee.tex) against [proofs](../paper/paper_a_proofs.tex) for general covariance, scenario ranks and upper bounds, joint risk, reported levels and affine FO-CP tightening. Check the quantifiers, treatment of abstention and independence of sensitivities. Update status tags only after verification.
+4. **Before circulating**, build the manuscript, check year suffixes, references, page count and column widths, and remove internal review material from the circulation copy. Record adopted decisions in the [plan](../paper/paper_plan.md) and [outline](../paper/paper_outline.md) together.
+
+## First new experiment if resources permit
+
+Audit separation at final network decisions. Earlier F2 checks do not cover the final protocol. Start with [probe_focp.py](../experiments/probe_focp.py) and the F1 notes. Replay one run with the same decision, fitted state, labels, radius, seeds and tolerances. If the saved artifacts are insufficient, reproduce the run before adding search effort. Keep the original model training randomness fixed.
+
+The proposed pilot uses 25 randomly sampled redraws per setting and 30 extra starts per audited decision. Follow the [audit protocol](../paper/paper_a_review.md#highest-value-new-experiment) for sampling, denominators and confirmation of hits. Follow [cluster guidance](../CLAUDE.md) and log job IDs, seeds and output paths in [progress](progress.md) when results land. A stronger search measures missed violations within its budget and cannot certify global separation.
+
+## Optional additions
+
+Prefer the two-action selection example if it fits. A pointwise ridge comparison belongs in the e-companion only if inexpensive. Defer full GLM implementations, new domains, broad citation expansion and a general network theorem. The unknown-scale corollary is secondary and does not validate the network residual estimator.

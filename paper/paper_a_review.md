@@ -1,21 +1,41 @@
-# Paper A review for submission
+# Paper A submission review
 
-Review of commit 6038271a, December 21, 2026. These are proposals for JS and DB. The [plan](paper_plan.md) and [outline](paper_outline.md) remain the decision record. See the [handover](../notes/paper_a_handover.md) for implementation order.
+Updated against commit 4aa9ccd7 on December 21, 2026. This review supersedes the initial recommendations on 6038271a. The [plan](paper_plan.md) and [outline](paper_outline.md) record adopted decisions. The [handover](../notes/paper_a_handover.md) lists outstanding work. The original implementation response is preserved below.
 
-## What the paper can claim
+## Recommendation
 
-Lead with the choice a practitioner faces before seeing ground truth. At a 90% target, prescribed FO-CP achieved 94–100% observed truth feasibility among returned decisions across five settings. The [diet result](tables/prescribed.tex) is 94/100 with a 95% interval of 87–98%. That leaves meaningful uncertainty about whether the underlying rate exceeds 90%. Keep abstentions visible alongside conditional feasibility.
+Keep end-to-end neural networks at the center of the paper. Lead with the problem of choosing protection before ground truth is available. Explain how FO-CP searches for harmful label changes through retraining, why the affine theory motivates the radius, and what the experiments establish for networks. The two highest priorities before submission are a precise comparison with the nearest prior work and hand verification of the existing proofs. If there is budget for one new experiment, audit separation at returned network decisions.
 
-The affine theorem protects the clean-label model. End-to-end networks use fitted sensitivities, sample only part of the decision domain when sizing the radius, and use local separation. For those networks, describe a passing separation check as finding no violating relabeling in the search. Physical feasibility requires separate evidence even for an affine model.
+### What the evidence supports
 
-### Changes using existing results
+- **Networks.** At the prescribed 90% target, [observed truth feasibility](tables/prescribed.tex) among returned decisions was 94–100% across five settings. Diet achieved 94/100 with a 95% interval of 87–98%. Keep the denominator and abstentions visible. Fitted sensitivities, sampled lower bounds on scenario maxima and local separation prevent transferring the affine theorem to these runs. Passing separation means the search found no violating relabeling.
+- **Affine models.** [Theorem 1](paper_a_guarantee.tex) protects the model trained on clean labels for any data-selected decision satisfying the robust constraint, with a valid simultaneous radius and noise-independent sensitivities. Fixed splits and frozen features must meet that independence condition. The result needs no correct specification of the physical response. A claim about physical feasibility still needs control of approximation error.
+- **Cost.** Keep [equal feasibility](tables/equal.tex) descriptive. Every method uses truth for interpolation. The largest observed advantage of a competitor over FO-CP is 1.2 cost points on the network reactor at 95%. The paired bootstrap for these differences discarded draws where a comparison was undefined. Keep it out of the manuscript. Retain exact feasibility intervals, paired one-step results and calibration bands.
+- **Separation.** The [one-step ablation](tables/onestep.tex) missed the target on both reactor arms and diet. On grid and pricing, one step saved 3.4 and 4.5 cost points with similar observed feasibility. The comparison changes starts and iterations together. Radius slack is a plausible explanation for the mixed results.
 
-1. **Clarify the abstract.** At the published settings, split conformal fell below 90% on the ODE reactor and diet. C-MICL fell below 90% on both reactor arms and diet, and returned no grid decisions. On grid and pricing the nominal conformal targets are per constraint, while FO-CP targets all four jointly. Keep the strongest comparison on the single-constraint problems.
-2. **Keep the frontier descriptive.** Every method uses truth to locate a point at equal empirical feasibility. Remove the claim that this favors only the baselines. Retain point estimates and cost standard errors at fixed settings. Describe the largest observed cost gap as a sample estimate and recompute it after updating the frontier.
-3. **Reconcile the diet tables.** The [frontier](tables/equal.tex) ends at 94% for FO-CP, yet its [95% prescription](tables/prescribed95.tex) achieves 99% at 4.8% cost and passes the solve rule. Check whether the two radius rules give an ordered family on the same redraws. If so, include the stricter endpoint consistently across settings, then interpolate from unrounded estimates. Otherwise label the cell “outside sweep” and show the separate prescription. The 4.8% cost is measured at 99% feasibility.
-4. **Drop the equal-feasibility bootstrap from the paper.** Remove the paired cost table, its references and significance claims. The [analysis](../experiments/paper_results.py) computes percentiles only where both curves reach the target. At 95% feasibility, that retains about 78% of ODE reactor versus wrapper draws and 81% of pricing versus C-MICL draws (see the equal_paired records in [numbers.json](numbers.json)). Requiring all competitors to reach the target would select an even narrower sample. Keep the exact binomial intervals, paired one-step ablation and calibration bands. Those answer different questions.
-5. **Promote the [one-step ablation](tables/onestep.tex).** One step misses the target on both reactor arms and diet. On grid and pricing it saves 3.4 and 4.5 cost points with similar observed feasibility. Radius slack is a plausible explanation. This comparison changes both starts and iterations, so it cannot identify their separate effects.
-6. **Correct the budget wording.** A proof of optimality under a shorter limit establishes that the solve finished within budget. Tied optima can yield different decisions under different thread counts. Describe the actual configurations and the rerun rule.
+## Closest precedents and novelty
+
+The counterfactual problem minimizes the cost of changing an input subject to a learned prediction threshold. It is a special case of the optimization problem here. Cite the two Carrizosa and Navas-Orozco papers together, and distinguish the following contributions.
+
+| Work | What overlaps | What to distinguish |
+|---|---|---|
+| [EJOR, Robust counterfactual explanations in classification and regression](https://doi.org/10.1016/j.ejor.2026.02.033), §§4–6, Algorithms 1–2 | A mixed-integer master adds cuts from GLMs refitted under adversarial observation weights. The inner search uses Gaussian variable neighborhood search. | They maximize worst-case prediction under a cost budget and a specified distributional ambiguity budget. Exact robustness covers the selected solution within that set. Their heuristic search limits certification, and the budget carries no repeated-sampling clean-label risk level. |
+| [EJCO, Building robust counterfactual explanations with statistical guarantees](https://doi.org/10.1016/j.ejco.2026.100135), §§2–5 | The GLM formulation embeds a one-sided confidence bound in a conic constraint. Equation (8) also proposes a bootstrap formulation for general models. | Proposition 1 gives an asymptotic test at a fixed input against a ground-truth GLM. The experiments and tractable derivation focus on GLMs. The paper does not develop adversarial end-to-end network retraining. |
+| [Jiang et al., PROPLACE](https://proceedings.mlr.press/v222/jiang24a.html), Algorithm 1 | Iteratively adds adversarial neural networks to constrain a decision. | The adversary changes network parameters within prescribed bounds. FO-CP changes training labels and generates attainable networks through the training map. |
+
+### What survives optimizer selection
+
+In EJCO, Equation (17) bounds false rejection for each fixed input. Equation (22) chooses the input using the same fitted coefficients. Remarks 7–8 give a common parameter radius and an ellipsoid equivalent to the pointwise constraint. Those deterministic set comparisons do not establish simultaneous coverage. Describe the scope of the proof precisely. There is no need to challenge the fixed-input result or to attribute a statistical selection error to EJOR.
+
+For ordinary least squares with known isotropic Gaussian noise, both margins reduce to a multiplier times the same prediction standard error. EJCO uses a one-sided normal quantile. Paper A calibrates the multiplier against the supremum of standardized errors over feasible decisions. On the simultaneous event, every robust-feasible decision passes the clean-label limit, including whichever decision the optimizer chooses. With abstention, this bounds the joint probability of returning a decision and violating. It does not give a conditional rate among returned decisions.
+
+### Suggested text for Related Work
+
+> Carrizosa and Navas-Orozco (EJOR, 2026) generate cuts from generalized linear models refitted under adversarial observation weights. Their companion study (EJCO, 2026) embeds a one-sided statistical test in the optimization. Proposition 1 controls the asymptotic error for a fixed input. Selecting the input with the fitted model requires additional justification. For models affine in their labels, we calibrate protection simultaneously over the decision set. For end-to-end networks, we search over label perturbations by differentiating through retraining and evaluate the resulting prescription empirically.
+
+In “The parts of FO-CP”, acknowledge PROPLACE in one sentence. Replace the broad claim about combining components with the specific label-space search, calibration target and scope above. Avoid claiming priority for simultaneous inference, conic margins, cutting planes or refitting per se. Correct the Oztekin et al. description to [Dynamic Constraint Learning](https://arxiv.org/abs/2607.25719).
+
+Keep the literature discussion compact. OptiCL, C-MICL and selected-risk calibration anchor the constraint-learning comparison. Zhou and Kumar are optional as a fixed-decision sensitivity analogy. [Tulabandhula and Rudin](https://arxiv.org/abs/1407.1097) are optional background on plausible model sets. Neither needs a dedicated paragraph or a benchmark. There is no numerical citation target.
 
 ## Highest-value new experiment
 
@@ -26,7 +46,21 @@ The affine theorem protects the clean-label model. End-to-end networks use fitte
 - Count a decision once if any constraint crosses the original violation threshold. Report new violations over audited decisions, the median and maximum increase in worst prediction by constraint in its own units, and extra runtime. For a hit, save the relabeling and confirm it by retraining within the radius.
 - Report clean-model and truth violations separately from search failures. Finding none in this sample gives evidence about this search budget only. If hits recur, evaluate whether adding the discovered cuts changes decisions before recommending more starts.
 
-## Theory worth adding after the proof audit
+## Optional illustration of selection
+
+If space permits, use this example near Theorem 1. It also illustrates the geometry of orthogonal sensitivities, so a separate geometry discussion is unnecessary.
+
+Consider $K$ actions $x=t e_i$ with $t\ge 0$, cost $t$, and a required mean of at least 1. All true slopes equal 1. Suppose $\hat\beta_i=1+sZ_i$ for independent standard normal $Z_i$ and known $s>0$. Under pointwise protection, $t(\hat\beta_i-s z_{1-\alpha})\ge 1$. The optimizer picks the largest slope and abstains if all protected slopes are nonpositive. A returned decision violates exactly when $t<1$, equivalently $\max_i Z_i>z_{1-\alpha}$. Thus
+
+$$
+\Pr(\text{return and violate})=1-(1-\alpha)^K.
+$$
+
+Two alternatives at 10% nominal risk give 19% actual risk. The exact simultaneous multiplier is $\Phi^{-1}((1-\alpha)^{1/K})$. This example isolates selection in a Gaussian special case. It says nothing about the empirical failure rate of either published algorithm.
+
+If a matching ridge run is inexpensive, show the pointwise normal multiplier alongside nominal, scenario and subspace radii in the e-companion. Use the exact fixed-design prediction-noise variance for the penalized fit. Label this an adaptation. Skip a full reimplementation of either GLM algorithm.
+
+## Other work to defer unless inexpensive
 
 ### Unknown isotropic noise scale
 
@@ -40,18 +74,17 @@ On $U\geq\sigma$, every such decision satisfies the known-scale counterpart. A r
 
 For a correctly specified fixed-design Gaussian linear model with ordinary least squares residual sum of squares RSS and positive residual degrees of freedom $\nu=n-\operatorname{rank}(X)$, take $U=\sqrt{\mathrm{RSS}/\chi^2_{\nu,\delta}}$ using the lower-tail quantile. This example does not establish coverage for the network's out-of-fold residual estimator. Include the corollary only if that distinction stays clear.
 
-### Two short remarks
-
-- **Sensitivity geometry.** Under standard Gaussian noise, the supremum of normalized errors has a standard normal law for one common direction, the maximum of $K$ independent standard normals for exactly $K$ orthogonal directions, and a chi law for the complete unit sphere in a $d$-dimensional subspace. These cases explain why protecting more directions can increase cost.
-- **Approximation error.** If an independently justified uniform envelope gives $h^\star(x)\leq f_{\rm clean}(x)+\eta(x)$, tighten the right-hand side to $b-\eta(x)$. The clean-model guarantee then transfers to truth. An average residual does not establish this envelope.
-
-## Optional work
+### Sensitivity and localization
 
 First check whether existing radius sweeps reproduce a scale change of 0.75, 0.9, 1, 1.1 or 1.25. Verify that training, radius construction, separation tolerances and all other uses of the scale agree before relabeling a sweep. Otherwise call it radius sensitivity. If inexpensive, compare conformal methods at 0.025 per constraint on grid and pricing, including abstentions. This aligns nominal risk budgets without establishing coverage after optimization.
 
 Leave localization for a pilot if a noise-independent safe incumbent and fixed objective are available. Restrict both sizing and optimization to the resulting cost sublevel set. Pricing's learned objective complicates that argument. Defer new domains, model families and a general network guarantee.
 
-## Response (Claude, 2026-12-21)
+## Historical record of the first revision
+
+The response below records work on the initial review. The priorities above supersede its outstanding list.
+
+### Response (Claude, 2026-12-21)
 
 Applied to `paper.tex`, `paper_results.py` and the outputs; recorded in the [plan](paper_plan.md), "Codex review".
 
