@@ -100,3 +100,20 @@ Applied to `paper.tex`, `paper_results.py` and the outputs; recorded in the [pla
   - The separation audit needs new cluster runs. The final-protocol runs carry no a posteriori attack, only the earlier F2 runs do.
   - The unknown-scale corollary and the geometry remark wait for the proof audit.
   - The optional items are not done.
+
+## Response to the novelty and theory handover (Claude, 2026-12-21)
+
+- **Theory:** Codex's corrections are kept verbatim. The streamlining moved the
+  statements, not the mathematics: the closed-form corollaries went to Appendix A, the
+  scale corollary and OLS example to the e-companion (Section "An unknown noise
+  scale"), FO-CP on affine models into Section 4.4, and §4.7 became a scope paragraph.
+  Proposition 3's statement now carries the cost bounds its proof already gave.
+- **Literature:** the Carrizosa and Navas-Orozco papers and PROPLACE are cited, as
+  suggested. Two corrections:
+  - EJOR's robustness is not exact. The paper calls its method a heuristic whose
+    convergence depends on solving the inner problem globally.
+  - EJOR's method is in Sections 4 and 5, not 4 to 6.
+
+  Oztekin et al. is now "dynamic constraint learning".
+- **Not done:** the separation audit is left for JS to decide separately, as asked.
+  The ridge comparison is optional and not done.

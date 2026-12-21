@@ -569,3 +569,48 @@ constraint learning with networks (arXiv:2610.35505); dual decomposition for
 neural constraints (AAAI 2026); a 2025 AIChE talk on statistically valid
 surrogate uncertainty (no paper found); safe black-box optimization with
 network constraints via NTK (UAI 2025).
+
+## Robust counterfactual explanations (2026-12-21, from Codex's novelty review)
+
+Checked against the publisher PDFs (open copies on IDUS) and the PMLR page. Zotero:
+J25HE6UR, J63Y3AIV, 4YLZI6KX, all in the collection and tagged
+`codex-novelty-review`.
+
+- **Carrizosa and Navas-Orozco (2026a), EJOR 333:545–554**, "Robust counterfactual
+  explanations in classification and regression" (`carrizosa2026robust`).
+  - Method (Sections 4 and 5): a MILP master with cuts from GLMs refitted under
+    adversarial observation weights on the empirical support, within an ambiguity set
+    of user-chosen size (a KL ball in the experiments). The inner search is a
+    Gaussian variable neighborhood search (Algorithm 1), and Algorithm 2 adds the cuts.
+  - It is a heuristic: "convergence guarantees are conditional upon the global
+    optimality of the inner solutions".
+  - It gives no probability level.
+  - Overlap with us: separation by refitting on perturbed data, inside a cutting-plane
+    loop.
+  - Differences: we perturb labels, not weights; we retrain networks end to end; our
+    radius is sized for a violation probability.
+- **Carrizosa and Navas-Orozco (2026b), EJCO 14:100135**, "Building robust
+  counterfactual explanations with statistical guarantees" (`carrizosa2026building`).
+  - (22c) is a second-order cone constraint built from a one-sided Wald bound of a GLM.
+    For least squares with known σ it is exactly our counterpart with R = z_{1−α}.
+  - Proposition 1 and (17) give an asymptotic test at each fixed x. In (22) the input
+    is then chosen with the same θ̂, and the paper does not discuss that selection.
+  - Remark 7 gives a universal radius z/√λ_min. Remark 8 gives an equivalent parameter
+    ellipsoid of radius z, not χ².
+  - (8) is a bootstrap version for general models, described as intractable.
+  - Experiments are GLMs only.
+  - Overlap: the form of the counterpart for linear models.
+  - Differences: our radius is calibrated to the supremum over the decision set (valid
+    at the selected input, finite-sample for Gaussian noise), and we treat networks.
+- **Jiang, Lan, Leofante, Rago and Toni (2024), PROPLACE, PMLR 222 (ACML 2023):582–597**
+  (`jiang2024proplace`).
+  - Algorithm 1 alternates MILPs and adds worst-case ReLU networks to the master.
+  - The adversary moves weights and biases in an L∞ ball of radius δ, with no
+    statistical calibration of δ.
+  - Differences: FO-CP's adversary moves labels and reaches networks only through the
+    training map.
+
+Verdict: none of the three combines label perturbations, end-to-end network retraining
+in separation, and a radius calibrated to ε at the data-selected decision. The novelty
+paragraphs were rewritten so that they claim no priority for simultaneous inference,
+conic margins, cutting planes or refitting.

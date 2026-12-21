@@ -2,6 +2,26 @@
 % Rewritten 2026-12-03 with the final paper; JS's earlier version is on branch
 % js-tex-edits-2026-12-03. Check status follows the \status tag on each statement.
 
+\paragraph{Closed-form radii.}
+Under Assumptions~\ref{ass:noise} and~\ref{ass:affine}, let the returned decision
+$x^\star$ satisfy~\eqref{eq:rc} at the stated radius, possibly chosen as a function of
+the data.
+
+\begin{corollary}[Finitely many sensitivity vectors]\label{cor:finite}
+\status{checked for $\Sigma = \sigma^2 I$}
+If $s_j(x)$ takes at most $K$ distinct values on $\mathcal{X}$, as for a tree
+ensemble with $K$ reachable leaf combinations, then $R = \sqrt{2\ln(K/\epsilon)}$
+gives $\mathbb{P}(f_j(x^\star;\theta_j^\star) > b_j) \le \epsilon$.
+\end{corollary}
+
+\begin{corollary}[Linear models]\label{cor:subspace}
+\status{checked for $\Sigma = \sigma^2 I$}
+If $s_j(x)$ lies in a subspace of dimension $d$ for all $x \in \mathcal{X}$, as for
+ridge regression on $d$ features, and $\xi_j \sim N(0,I)$, then
+$R = \sqrt{\chi^2_{d,1-\epsilon}}$ gives
+$\mathbb{P}(f_j(x^\star;\theta_j^\star) > b_j) \le \epsilon$.
+\end{corollary}
+
 \begin{proof}{Proof of Corollary~\ref{cor:finite}.}
 If every transformed sensitivity vanishes, $W_j=0$ and the claim holds.
 Otherwise let $s_1,\dots,s_{K'}$, $K' \le K$, be the distinct values of $s_j$ with

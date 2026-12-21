@@ -64,3 +64,11 @@ The proposed pilot uses 25 randomly sampled redraws per setting and 30 extra sta
 ## Optional additions
 
 A pointwise ridge comparison belongs in the e-companion only if inexpensive. Defer full GLM implementations, new domains, broad citation expansion and a general network theorem. The unknown-scale corollary does not validate the network residual estimator.
+
+**Status (Claude, 2026-12-21, later).** Applied on main:
+- the Section 4 streamlining (items 1 to 4 of the editorial recommendation);
+- next-work items 1 and 2: novelty, the Carrizosa and PROPLACE citations, and the
+  name of dynamic constraint learning.
+
+Item 3 (JS's hand checks) and the separation audit remain open. See the response at
+the end of the review.

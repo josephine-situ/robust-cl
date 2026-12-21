@@ -222,7 +222,7 @@ approaches do not model the error of the fitted model under label noise: embedde
 conditional-quantile models \citep{alcantara2023datadriven} hedge the spread of the
 outcome rather than the error of the estimate; \citet{cremer2019datadriven} tune
 per-split margins on embedded trees against a simulator, a precedent for a margin that
-varies with the decision, found empirically; decision-focused constraint learning
+varies with the decision, found empirically; dynamic constraint learning
 \citep{oztekin2026dcl} localizes the surrogate and leaves feasibility certification
 open.
 
@@ -261,16 +261,38 @@ learning. Chance constraints on Gaussian-process surrogates
 \citep{thebelt2022tree} have the same algebraic form with a Bayesian, pointwise
 probability or a tuned multiplier.
 
+\paragraph{Robust counterfactual explanations.}
+Finding the cheapest change to an input that moves a learned prediction past a
+threshold is constraint learning with one learned constraint, and its robust versions
+are the nearest precedents. \citet{carrizosa2026robust} protect a counterfactual
+against shifts of the training distribution: a mixed-integer master adds cuts from
+generalized linear models refitted under adversarial observation weights, which a
+variable neighborhood search finds within an ambiguity set of user-chosen size, so
+separation by refitting on perturbed data has precedent. In a companion paper,
+\citet{carrizosa2026building} embed a one-sided confidence bound of a generalized
+linear model as a conic constraint; for least squares with known Gaussian noise it
+has the form of~\eqref{eq:rc} with a normal quantile as the radius. Its guarantee
+(their Proposition~1) is asymptotic and holds at each fixed input, and the input is
+then chosen with the same fitted coefficients. For models affine in their labels we
+calibrate the radius to the largest normalized error over the decision set, so it
+holds at whichever input the optimizer selects (the two-action example in
+Section~\ref{sec:theorem} shows the difference); for networks trained end to end we
+search over label perturbations by differentiating through retraining, and evaluate
+the prescriptions empirically.
+
 \paragraph{The parts of FO-CP.}
-Each component of FO-CP has precedent, but we found no method that combines them.
-Its separation problem has the bilevel form of label poisoning
+FO-CP's adversary acts on the training labels and reaches a network only by
+retraining it. Each of its components has precedent. Its separation problem has the bilevel form of label poisoning
 \citep{biggio2012poisoning, mei2015using}, solved to protect a constraint instead of
 to attack a model, and its first step is the influence of the training labels on a
 prediction \citep{koh2017understanding}. Its loop is a cutting-set method with a
 local pessimizing oracle \citep{mutapcic2009cutting, bertsimas2010robust}, it
 discretizes the uncertainty set as in semi-infinite programming
 \citep{blankenship1976infinitely}, and it enforces cuts with a tightened right-hand
-side \citep{mitsos2011global}. The closest uses of these tools on a decision attack a
+side \citep{mitsos2011global}. PROPLACE \citep{jiang2024proplace} also adds
+worst-case neural networks to a mixed-integer master one at a time, but its adversary
+moves the network's parameters within a box of set size, so it can return networks
+that no training run on plausible labels would produce. The closest uses of these tools on a decision attack a
 predict-then-optimize pipeline \citep{kinsey2022exploration} or reweight noisy training
 points by their influence on a linear program's decision \citep{zhang2026reduced}; in
 both, the learned quantity is the objective over a known feasible set, and neither
@@ -279,18 +301,23 @@ is scenario optimization \citep{calafiore2006scenario, campi2008exact,
 campi2018general}, which we return to in Section~\ref{sec:discussion}.
 
 \paragraph{What is new.}
-The target is the clean-label model, so no bound on the norm of the true function
-enters the radius, and the claim is correspondingly weaker
-(Section~\ref{sec:problem}). The decisions the protection must cover are a
-mixed-integer feasible set, so sizing the radius means solving each sampled scenario's
-worst-case decision problem. FO-CP imposes the robust constraint on networks trained end
-to end; on models affine in their labels the same constraint has one closed form in
-label space for ridge regression, last-layer networks and tree ensembles. The
-protection is imposed as a robust constraint, so the optimizer's choice inherits it,
-and the same argument certifies any method's decision. We do not claim novelty for
-restricting a band to a region or simulating its width by optimization, for the
-ellipsoidal counterpart of a linear model, or for validity at a selected point from
-protection that holds at every decision.
+For a network trained end to end, FO-CP searches the label perturbations that a noise
+model makes plausible, by differentiating through retraining, and imposes the resulting
+robust constraint by cutting planes over a mixed-integer decision set; its radius is
+sized by sampled retraining, and its prescriptions are evaluated against the truth,
+with no claim of a guarantee. For models affine in their labels the same constraint
+has one closed form in label space, for ridge regression, last-layer networks and tree
+ensembles, and its radius is calibrated to the largest normalized error over the
+decision set, so a decision that satisfies it violates the clean-label constraint with
+probability at most $\epsilon$ however the optimizer chose it; the same argument
+certifies any method's decision. The target is the clean-label model, so no bound on
+the norm of the true function enters the radius, and the claim is correspondingly
+weaker (Section~\ref{sec:problem}). Sizing the radius over a mixed-integer decision
+set means solving each sampled scenario's worst-case decision problem. We do not claim
+novelty for simultaneous inference over a region or simulating a band's width by
+optimization, for conic margins or the ellipsoidal counterpart of a linear model, for
+cutting planes or refitting on perturbed data, or for validity at a selected point
+from protection that holds at every decision.
 
 % ===========================================================================
 \section{Problem}\label{sec:problem}
@@ -435,42 +462,51 @@ most 178 seconds in our runs). A run whose master is proved infeasible abstains.
 % ===========================================================================
 \section{Sizing the radius}\label{sec:radius}
 
-FO-CP needs the radius $R$ of the ellipsoid. We size it from models affine in their
-labels, for which~\eqref{eq:robust} has a closed form and a guarantee at the
-optimizer's decision can be proved (Sections~\ref{sec:affine}
-to~\ref{sec:several}), and carry the same sizing to networks by retraining
-(Section~\ref{sec:radius-c}).
+FO-CP needs the radius $R$ of the ellipsoid, and for a network trained end to end
+there is no formula for it. We take the radius from the one class of models for which
+the robust constraint has a closed form and its effect can be proved: models affine in
+their labels. For these the counterpart is exact (Section~\ref{sec:affine}); any
+decision that satisfies it, including the optimizer's, violates the clean-label
+constraint with probability at most $\mathbb{P}(W > R)$, where $W$ is the largest
+normalized error over the decision set (Section~\ref{sec:theorem}); and sampled noise
+scenarios size $R$ with a finite-sample guarantee, jointly over several constraints
+(Section~\ref{sec:several}). A network linearized in its labels is such a model, with
+the implicit gradient of Section~\ref{sec:focp} as its sensitivity.
+Section~\ref{sec:radius-c} carries the scenario radius to networks by retraining,
+which is how every experiment sizes FO-CP's radius. For networks the guarantee
+becomes a motivation, and the experiments are the evidence.
 
 \input{paper_a_guarantee}
 
-\subsection{FO-CP on affine models}
+\subsection{From affine models to networks}\label{sec:radius-c}
+
+\paragraph{FO-CP on affine models.}
+On a model affine in its labels, FO-CP's separation can be made exact, so the loop
+enforces~\eqref{eq:rc}.
 
 \begin{proposition}[The affine case]\label{prop:focp-affine}
 \status{not checked}
-Under Assumption~\ref{ass:affine}, evaluate the full step from zero using
-the exact gradient, without the network improvement threshold. This solves
-separation exactly. For $\|s_j(x^t)\|_{\Sigma_j}>0$ the resulting cut is
-\[
- f_j(x;\hat\theta_j)+R\,
- \frac{s_j(x)^\top\Sigma_j s_j(x^t)}{\|s_j(x^t)\|_{\Sigma_j}}
- \le b_j-\tau_j.
-\]
-Its left side agrees with~\eqref{eq:rc} at $x^t$. For zero norm use the
-nominal prediction. A decision passing separation at $b$ satisfies~\eqref{eq:rc}.
+Under Assumption~\ref{ass:affine}, let separation evaluate the full step from zero
+along the exact gradient, without the network's improvement threshold. Then
+separation is exact, every cut is implied by~\eqref{eq:rc} at the same right-hand
+side and is tight at the decision that generated it, and a decision that passes
+separation at $b$ satisfies~\eqref{eq:rc}. If the final master is solved to
+optimality, the decision's cost lies between the optima of~\eqref{eq:rc} at $b$ and
+at $b - \tau$.
 \end{proposition}
 
-With this exact affine check the decision is robust feasible. It need
-not be optimal for it, because cuts are enforced at $b_j - \tau_j$. With one label,
+The proof (Appendix~\ref{app:proofs}) gives the cut in closed form: it is the
+counterpart with its norm replaced by a supporting linear function at the decision
+that generated it. The improvement threshold
+must go: on an affine model a full step that raises the prediction by less than
+$0.001\sigma_j$ can still reveal a violation. The tightening makes the decision
+robust feasible but not necessarily optimal. With one label,
 $f(x;y) = (1-x)\,y$, observed label $0$, $\Sigma = 1$, $R = 1$ and $b = 0.5$,
 minimizing $x$ over $[0,1]$ has robust optimum $0.5$, but the first cut requires
-$x \ge 0.5 + \tau$ for $0<\tau\le0.5$. The proof shows that each master is a relaxation of the
-counterpart with $b_j$ replaced by $b_j - \tau_j$, so when the last master is solved to
-optimality the decision's cost lies between the optima of the counterpart at $b_j$ and
-at $b_j - \tau_j$. On a network, the first step from zero is the counterpart of the
-network linearized in its labels.
+$x \ge 0.5 + \tau$ for $0<\tau\le0.5$. On a network, the first step from zero is the
+counterpart of the network linearized in its labels.
 
-\subsection{Radius (c) for networks}\label{sec:radius-c}
-
+\paragraph{Radius (c).}
 Theorem~\ref{thm:selection} sizes $R$ by the largest normalized error over the
 decision set. For a network there is no $s_j(x)$, but there is its linearization: the
 label sensitivity $\tilde s_j(x) = \nabla_y f_j(x; T_j(y))$ at $y = \bar y_j$, given by
@@ -535,30 +571,21 @@ What a practitioner runs, with no ground truth and no held-out calibration rows:
   \item Run FO-CP within the budget and report the decision with its certified level.
 \end{enumerate}
 
-\subsection{Status of the theory}\label{sec:status}
-\begin{itemize}
-  \item \emph{Proved and checked:} Theorem~\ref{thm:selection} and
-    Corollaries~\ref{cor:finite} and~\ref{cor:subspace} for $\Sigma = \sigma^2 I$, and
-    risk allocation across constraints.
-  \item \emph{Drafted with proofs, not yet checked by hand:} the general $\Sigma$,
-    Proposition~\ref{prop:scenario}, Corollary~\ref{cor:joint},
-    Proposition~\ref{prop:certified}, Proposition~\ref{prop:focp-affine}
-    and Corollary~\ref{cor:scale}.
-  \item \emph{Proposition~\ref{prop:focp-affine} gives feasibility only:} on affine
-    models exact separation gives feasibility for~\eqref{eq:rc}. With an
-    optimal final master the cost is bounded
-    by the optimum of~\eqref{eq:rc} at $b_j - \tau_j$, not equal to the optimum at
-    $b_j$.
-  \item \emph{Empirical, with no probability guarantee:} radius (c), the certified
-    level and the protected revenue (Section~\ref{sec:objective}) for networks. Each is
-    justified in the affine setting under the corresponding assumptions above.
-  \item \emph{Open:} a guarantee for FO-CP on networks. Two steps are missing: the
-    separation is local, so a decision that passes has been checked only against the
-    relabelings the search found, and radius (c) lacks a uniform error bound. The
-    experiments are the evidence for FO-CP on networks.
-  \item \emph{Not covered:} the empirical residual estimate of noise scale
-    and the model's approximation error.
-\end{itemize}
+\subsection{Scope of the theory}\label{sec:status}
+For models affine in their labels, under Assumptions~\ref{ass:noise}
+and~\ref{ass:affine}, Theorem~\ref{thm:selection} and the radii that follow from it
+bound the probability of returning a decision that violates the clean-label
+constraint, however the decision was chosen; with abstention this is a joint
+probability, not a rate among the runs that return a decision. With exact separation,
+FO-CP's decision on such a model satisfies~\eqref{eq:rc}
+(Proposition~\ref{prop:focp-affine}). For networks trained end to end, radius (c),
+the certified level and the protected revenue (Section~\ref{sec:objective}) are
+approximations motivated by the first-order expansion, and the experiments are the
+evidence. Two steps of a network guarantee are missing: separation is local, so a
+decision that passes has been checked only against the relabelings the search found,
+and radius (c) has no uniform error bound. No result here covers a noise level
+estimated from residuals, or the model's approximation error, which separates the
+clean-label model from the truth.
 
 % ===========================================================================
 \section{Experimental design}\label{sec:design}
@@ -726,7 +753,7 @@ conformal already overshoots on both instances (Section~\ref{sec:prescribed}).
 
 \subsection{As prescribed}\label{sec:prescribed}
 
-\begin{table}[p]
+\begin{table}[tbp]
 \centering\small
 \caption{Prescriptions at a 90\% target. Truth and Clean give feasibility among
 returned decisions (exact 95\% intervals). Feasible/runs counts abstentions as
@@ -1129,6 +1156,18 @@ that it changes starts and steps together. (l) The budget paragraph no longer sa
 rerun returns the same decision. (m) A decision that passes separation on a network is
 described as one where the search found no violating relabeling.
 
+\textbf{Check status (moved from Section~\ref{sec:status}, 2026-12-21).} Proved and
+checked by JS: Theorem~\ref{thm:selection} and Corollaries~\ref{cor:finite}
+and~\ref{cor:subspace} for $\Sigma = \sigma^2 I$, and risk allocation across
+constraints. Drafted with proofs, revised in Codex's theory audit
+(\texttt{notes/paper\_a\_theory\_audit.md}), not yet checked by hand: the general
+$\Sigma$, Proposition~\ref{prop:scenario}, Corollary~\ref{cor:joint},
+Proposition~\ref{prop:certified}, Proposition~\ref{prop:focp-affine} and
+Corollary~\ref{cor:scale}. Section~4 was streamlined after Codex's handover: the
+closed-form corollaries moved to Appendix~\ref{app:proofs}, the scale corollary to
+Section~\ref{app:scale}, and FO-CP on affine models into
+Section~\ref{sec:radius-c}.
+
 \textbf{All runs in} (R1--R4 and C-MICL with the standardized width, jobs
 31483841--49, 31484295/96; the grid's C-MICL solves that reached 300 s rerun under
 the hour on six cores, job 31528557). Real chemotherapy (R5) is dropped (JS, 2026-12-09).
@@ -1224,6 +1263,36 @@ domain sample plus $0.1\sigma$).
     labels, the theorem's assumption fails and the scenario radius reaches 0.76 against
     the clean-label model.
 \end{itemize}
+
+\section{An unknown noise scale}\label{app:scale}
+
+Under Assumptions~\ref{ass:noise} and~\ref{ass:affine} with $\Sigma_j = \sigma^2 I$,
+the scale can be replaced by an upper confidence bound whose failure probability is
+charged separately to the risk budget.
+
+\begin{corollary}[Unknown noise scale]\label{cor:scale}
+\status{not checked}
+Replace the known scale in $\Sigma_j=\sigma^2 I$ by an upper confidence
+bound $U\ge0$ with $\mathbb P(U<\sigma)\le\delta<\epsilon$.
+Choose $R$ by Corollary~\ref{cor:finite} or~\ref{cor:subspace} at risk $\epsilon-\delta$.
+If the returned decision satisfies
+\[
+ f_j(x;\hat\theta_j)+U R\|s_j(x)\|_2\le b_j,
+\]
+its clean-label violation probability is at most $\epsilon$.
+\end{corollary}
+\begin{proof}{Proof.}
+On $U\ge\sigma$ the displayed inequality implies~\eqref{eq:rc} at the true
+scale. Thus violation requires $U<\sigma$ or $W_j>R$. A union bound gives
+$\delta+(\epsilon-\delta)$ even when $U$ and the decision use the same data.
+\Halmos
+\end{proof}
+For example, under a correctly specified Gaussian linear model with
+independent homoscedastic errors, ordinary least squares gives
+$U=\sqrt{\mathrm{RSS}/\chi^2_{\nu,\delta}}$ for $0<\delta<\epsilon$.
+The residual sum of squares divided by $\sigma^2$ is chi-squared with
+$\nu=n-\operatorname{rank}(Z)>0$ residual degrees of freedom. This argument
+does not cover the out-of-fold network residual estimate.
 
 \section{A 95\% target}\label{app:prescribed95}
 

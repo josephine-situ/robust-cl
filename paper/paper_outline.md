@@ -323,6 +323,13 @@ Kept to about four pages. Proofs in the appendix.
   Floor scenario radii at zero. Exact affine separation evaluates the full
   step even for arbitrarily small improvements. See the [audit](../notes/paper_a_theory_audit.md).
 
+- **Layout (2026-12-21, Claude, from Codex's handover).** 4.1 affine models, 4.2 the
+  guarantee (example, Theorem 1, closed-form radii in one paragraph with the
+  corollaries in Appendix A, scenario radius), 4.3 several constraints and the
+  certified level, 4.4 from affine models to networks (FO-CP on affine models, radius
+  (c), the level for a network), 4.5 the recipe, 4.6 scope. The scale corollary is in
+  the e-companion. Details: `paper_plan.md`, "Section 4 streamlined".
+
 - **Theorem 1.** At any RC-feasible `x*`, however chosen, the violation
   probability is at most `P(W > R)`. **[proved]**
 - **Radii.** The RC at radius `R` protects against every noise scenario in an

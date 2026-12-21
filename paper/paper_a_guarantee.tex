@@ -129,48 +129,18 @@ argument by which simultaneous inference stays valid at a data-selected point
 decision at once holds at the selected one.
 
 \paragraph{Closed-form radii.}
-We retain both assumptions unless stated otherwise. In the next two corollaries
-the returned decision must satisfy~\eqref{eq:rc} at the stated radius. Two bounds on $W_j$
-use the model's structure (proofs in Appendix~\ref{app:proofs}).
-
-\begin{corollary}[Finitely many sensitivity vectors]\label{cor:finite}
-\status{checked for $\Sigma = \sigma^2 I$}
-If $s_j(x)$ takes at most $K$ distinct values on $\mathcal{X}$, as for a tree
-ensemble with $K$ reachable leaf combinations, then $R = \sqrt{2\ln(K/\epsilon)}$
-gives $\mathbb{P}(f_j(x^\star;\theta_j^\star) > b_j) \le \epsilon$.
-\end{corollary}
-
-\begin{corollary}[Linear models]\label{cor:subspace}
-\status{checked for $\Sigma = \sigma^2 I$}
-If $s_j(x)$ lies in a subspace of dimension $d$ for all $x \in \mathcal{X}$, as for
-ridge regression on $d$ features, and $\xi_j \sim N(0,I)$, then
-$R = \sqrt{\chi^2_{d,1-\epsilon}}$ gives
-$\mathbb{P}(f_j(x^\star;\theta_j^\star) > b_j) \le \epsilon$.
-\end{corollary}
-
-\begin{corollary}[Unknown noise scale]\label{cor:scale}
-\status{not checked}
-Replace the known scale in $\Sigma_j=\sigma^2 I$ by an upper confidence
-bound $U\ge0$ with $\mathbb P(U<\sigma)\le\delta<\epsilon$.
-Choose $R$ by either preceding corollary at risk $\epsilon-\delta$.
-If the returned decision satisfies
-\[
- f_j(x;\hat\theta_j)+U R\|s_j(x)\|_2\le b_j,
-\]
-its clean-label violation probability is at most $\epsilon$.
-\end{corollary}
-\begin{proof}{Proof.}
-On $U\ge\sigma$ the displayed inequality implies~\eqref{eq:rc} at the true
-scale. Thus violation requires $U<\sigma$ or $W_j>R$. A union bound gives
-$\delta+(\epsilon-\delta)$ even when $U$ and the decision use the same data.
-\Halmos
-\end{proof}
-For example, under a correctly specified Gaussian linear model with
-independent homoscedastic errors, ordinary least squares gives
-$U=\sqrt{\mathrm{RSS}/\chi^2_{\nu,\delta}}$ for $0<\delta<\epsilon$.
-The residual sum of squares divided by $\sigma^2$ is chi-squared with
-$\nu=n-\operatorname{rank}(Z)>0$ residual degrees of freedom. This argument
-does not cover the out-of-fold network residual estimate.
+Two bounds on $W_j$ use only the model's structure
+(Corollaries~\ref{cor:finite} and~\ref{cor:subspace}, stated and proved in
+Appendix~\ref{app:proofs}). If $s_j(x)$ takes at most $K$ distinct values on
+$\mathcal{X}$, as for a tree ensemble with $K$ reachable leaf combinations,
+$R = \sqrt{2\ln(K/\epsilon)}$ suffices; if it lies in a subspace of dimension $d$, as
+for ridge regression on $d$ features, and the noise is Gaussian,
+$R = \sqrt{\chi^2_{d,1-\epsilon}}$ does. With $\Sigma_j = \sigma^2 I$ and $\sigma$
+unknown, an upper confidence bound on $\sigma$ can take its place, with the bound's
+failure probability charged to the risk budget (Corollary~\ref{cor:scale},
+Section~\ref{app:scale}). That needs a bound with known coverage, which ordinary
+least squares supplies under a correctly specified Gaussian linear model; the
+out-of-fold residual estimate we use for networks has no such guarantee.
 
 \paragraph{The scenario radius.}
 The preceding bounds can be conservative when few sensitivity directions

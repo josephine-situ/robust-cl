@@ -3443,3 +3443,18 @@ selection example (19% vs 10% for two actions) and a proof for an isotropic
 scale upper confidence bound with separate failure risk. Clarified singular
 scale matrices, scenario ranks, joint reports and exact affine separation.
 JS's independent checks remain open. No new network guarantees or runs.
+
+**Later on 2026-12-21: Section 4 streamlined, novelty repositioned (no new runs).**
+Methodology unchanged; the paper's claims are now scoped as the theory allows. For
+networks, FO-CP's novelty is the label-space adversary reached only by retraining,
+with an empirically evaluated radius; for affine models, the radius is calibrated to
+the largest normalized error over the decision set, so it holds at the optimizer's
+choice. The nearest precedents are now cited and distinguished: Carrizosa and
+Navas-Orozco (EJOR 2026) refit GLMs under adversarial observation weights in a cutting
+plane loop with an ambiguity set of user-chosen size; their EJCO 2026 paper embeds a
+one-sided GLM confidence bound, the same form as our counterpart for least squares,
+valid asymptotically at a fixed input; PROPLACE adds worst-case networks whose
+parameters move in a box. Section 4 now reaches networks by p. 13 (was p. 13 of a
+longer section, with the scale corollary and closed-form statements inline). The
+manuscript is 29 pages excluding references. Details: `paper_plan.md`, "Section 4
+streamlined".

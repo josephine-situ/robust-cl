@@ -13,6 +13,27 @@ for the two closed-form radii. The proof review covers singular scale matrices,
 exchangeable ranks, the joint certificate and exact affine separation.
 JS's hand-check markers remain independent. No changes to the network protocol.
 
+**Section 4 streamlined and novelty repositioned (Claude, 2026-12-21, from Codex's
+handover; for JS to confirm).** Codex's mathematical corrections are kept verbatim.
+Layout: Section 4 opens with a preview of why the affine case sizes the network
+radius; the closed-form corollaries (finite, subspace) are summarized in one paragraph
+and stated with their proofs in Appendix A; the unknown-scale corollary and the OLS
+example are e-companion Section "An unknown noise scale", with a main-text sentence
+that it does not cover the out-of-fold residual estimate; "FO-CP on affine models"
+joins radius (c) in Section 4.4 "From affine models to networks"; Section 4.7's
+checklist became "Scope of the theory", and the check status moved to the internal
+box. Novelty: related work gains "Robust counterfactual explanations" (Carrizosa and
+Navas-Orozco, EJOR and EJCO 2026); "The parts of FO-CP" leads with the label-space
+adversary and cites PROPLACE (Jiang et al. 2024); "What is new" leads with networks
+and disclaims priority for simultaneous inference, conic margins, cutting planes and
+refitting on perturbed data; Oztekin et al. is "dynamic constraint learning". One
+correction to Codex's notes: EJOR's method is a heuristic (its convergence is
+conditional on solving a nonconvex inner problem globally, which its Gaussian VNS does
+not guarantee), not exact robustness; the method is in its Sections 4 and 5. Table 2
+is back to a normal float: as a page float it pushed Tables 2 and 4 past the
+references. Manuscript 29 pages excluding references (OR: at most 30; the e-companion
+is separate). The separation audit stays a separate decision for JS.
+
 **Review response (2026-12-16, drafted by Claude from an external review; for JS to
 confirm).** (1) Claims for networks are empirical: radius (c), the certified level and
 the protected revenue are exact for affine models and *motivated* by the first-order
