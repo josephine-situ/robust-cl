@@ -106,11 +106,23 @@ certified level. (f) Abstract: the conformal comparison is restricted to the thr
 single-constraint settings (five of six cases short, 64% to 76%). (g) Approximation
 error: an envelope eta_j(x), justified independently of the data, transfers the
 guarantee to the truth by enforcing the robust constraint at b_j - eta_j(x).
-Not applied, for JS and DB: (1) the separation audit (stronger search at the final
-decisions, 25 redraws per setting, 30 extra starts; new cluster runs). The
-final-protocol runs record no a posteriori attack; only the earlier F2 runs (120-s
-masters) did, where 21 starts flagged 27% to 38% of multistart decisions by a median
-0.03 to 0.06 sigma and none of those violated the clean-label model ("Probes", F2).
+Not applied, for JS and DB: (1) the separation audit. **JS approved it on 2026-12-21;
+running as job 33894740** (`experiments/probe_sepaudit.py`, `submit_sepaudit.sh`): at
+the reported decision of FO-CP as prescribed (radius (c), eps = 0.1, known sigma, the
+protocol), 25 redraws per setting drawn with seed 20261221 before any outcome
+(`sepaudit_picks.json`; no abstention or fallback among them), the original zero start
+replayed, then the zero start and 30 random starts at 50 steps and 8 halvings; no
+masters; hits confirmed by retraining from theta0. Rebuild check (job 33894518): every
+setting reproduces theta0's stored prediction exactly except pricing, off by at most
+3e-4 sd (its fits were re-polished after the protocol rows; later rows match).
+Correction: the final-protocol runs DO record an a posteriori attack on the diet, grid
+and pricing (5 random starts, 20 steps); only the reactor's ran with --no-attack. At
+the reported decisions that attack crosses the limit in 11 of 100 diet decisions
+(by 0.003 to 0.41 sigma), 31 of 100 grid decisions (median 0.04 sd, one at 4.1 sd) and
+43 of 95 pricing decisions (median 0.05 sd, at most 0.68 sd); every flagged decision
+meets the clean-label constraint and all but one diet decision the truth. The earlier
+F2 runs (120-s masters, reactor) flagged 27% to 38% by a median 0.03 to 0.06 sigma, none
+violating the clean-label model ("Probes", F2).
 (2) The unknown-sigma corollary (a union bound over an upper confidence bound U on
 sigma; exact for OLS with a chi-square U, not for the out-of-fold network estimate) and
 the sensitivity-geometry remark, after the proof audit. (3) Optional: conformal at

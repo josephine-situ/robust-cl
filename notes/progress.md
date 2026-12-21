@@ -3458,3 +3458,18 @@ parameters move in a box. Section 4 now reaches networks by p. 13 (was p. 13 of 
 longer section, with the scale corollary and closed-form statements inline). The
 manuscript is 29 pages excluding references. Details: `paper_plan.md`, "Section 4
 streamlined".
+
+**Later on 2026-12-21: separation audit submitted (job 33894740).** JS approved
+Codex's audit of FO-CP's stopping decision. On networks, a reported decision has only
+passed a local search, so the audit asks whether a stronger search finds a relabeling
+inside the radius that pushes the retrained network past the limit. Design: the
+reported decision of FO-CP as prescribed (radius (c), eps = 0.1, known sigma) on all
+five settings, 25 redraws each picked by seed before any outcome, 31 starts at 50
+steps (the method uses 6 at 20), no master solves, every hit confirmed by retraining.
+The committed runs already hold a weaker version of this attack for three settings (5
+starts, 20 steps): it pushes 11% of diet, 31% of grid and 45% of pricing decisions
+past the limit, mostly by a few hundredths of a noise unit (largest 0.41 sigma diet,
+4.1 sd grid, 0.68 sd pricing). Every flagged decision still meets the clean-label
+constraint, and all but one the truth. The reported feasibility rates are judged
+against the truth and do not change; the audit measures how far "passes separation"
+is from the worst case. Details: `paper_plan.md`, "Codex review".
