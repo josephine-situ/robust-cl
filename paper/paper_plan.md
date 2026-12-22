@@ -140,6 +140,11 @@ smoke test 34020374):** same picks, starts (plus the warm audit's hit as a start
 (the warm audit found nothing there), diet k1 by 0.45 sigma. Its rate decides between
 rewriting Section 3.1 to describe continuation and keeping the runs, or switching the
 separation to theta0 and rerunning the network experiments (about 3,000 core-hours).
+**Result (job 34022290, 2026-12-23):** under the theta0 map the stronger search violates
+at 8/11/8/20/8 of 25 decisions (44% overall), median 0.04 to 0.08 noise units, a median
+3% of the decision's nominal margin (90th percentile 11%); 5 of 125 exceed 0.25 units.
+The warm audit's rate was similar (59 decisions, 37 shared), so the gap is the search's
+strength, not the map. Decision pending (JS).
 (2) The unknown-sigma corollary (a union bound over an upper confidence bound U on
 sigma; exact for OLS with a chi-square U, not for the out-of-fold network estimate) and
 the sensitivity-geometry remark, after the proof audit. (3) Optional: conformal at

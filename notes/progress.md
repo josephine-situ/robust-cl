@@ -3503,3 +3503,18 @@ decisions it ran: reactor ODE k4 by 0.15 sigma, where the warm-started audit fou
 and diet k1 by 0.45 sigma. The full rate decides whether the paper describes the
 continuation search and keeps the runs, or the separation switches to theta0 and the
 network experiments are rerun.
+
+**2026-12-23: under the paper's training map, a stronger search breaks the robust
+constraint at 44% of reported decisions, by small amounts (job 34022290).** Ascent
+retrained from theta0 at every trial (the map T of Section 3.1), 31 starts, 50 steps, at
+FO-CP's reported decisions (radius (c), eps = 0.1): violations at 8 of 25 decisions on
+the reactor (ODE), 11 (network truth), 8 on the diet, 20 on the grid and 8 on pricing.
+Median violation 0.04 to 0.08 noise units; 15 of 125 decisions exceed 0.1 and 5 exceed
+0.25 (largest 0.68 sigma reactor net, 0.59 sd grid, 0.45 sigma diet). Measured against
+the protection the robust constraint bought (the nominal prediction's distance from the
+limit), the violation is a median 3% of it (90th percentile 11%). Almost all hits come
+from random starts; the zero (influence) start alone finds 11. The warm-started audit
+found a similar rate (59 decisions; 37 in common), so the gap is the search's strength,
+not the map: rerunning the protocol with theta0 retraining and the same search would
+leave it. Truth judgments do not depend on the search; 3 of the 5 audited decisions that
+fail the truth are among the hits. Summary: `sepaudit0_summary.json`.
