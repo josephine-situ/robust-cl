@@ -3488,7 +3488,7 @@ cuts, are the ends of a continuation path, not T_j(ybar + Delta) retrained from 
 as Section 3.1 of the paper defines it. The radius, the clean-label model and the
 fresh-retrain check all retrain from theta0. The path is also sensitive to rounding:
 replaying the original zero start on another node fails to reproduce the original
-round at 24 of 155 constraints, and at 5 decisions (reactor net k66, diet k51 and k68,
+round at 24 of 275 constraints, and at 5 decisions (reactor net k66, diet k51 and k68,
 pricing k65 and k69) the replayed zero start alone crosses the limit. Truth judgments
 are unaffected (they do not depend on the search); 3 of the 7 audited decisions that
 fail the truth are among the hits. Open: which map the paper states, and whether to
