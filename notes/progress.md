@@ -3493,3 +3493,13 @@ pricing k65 and k69) the replayed zero start alone crosses the limit. Truth judg
 are unaffected (they do not depend on the search); 3 of the 7 audited decisions that
 fail the truth are among the hits. Open: which map the paper states, and whether to
 audit the theta0 map directly. Summary: `results/paper_a/prelim/sepaudit_summary.json`.
+
+**Later on 2026-12-22: second audit under the paper's training map submitted (job
+34022290).** JS approved re-auditing the same 125 decisions with every trial of the
+ascent retrained from theta0, the map the paper defines, so a hit is a violation of the
+robust constraint as stated. Same starts plus the warm audit's hit, 50 steps, 8
+halvings. A two-task smoke test (job 34020374) already finds violations at both
+decisions it ran: reactor ODE k4 by 0.15 sigma, where the warm-started audit found none,
+and diet k1 by 0.45 sigma. The full rate decides whether the paper describes the
+continuation search and keeps the runs, or the separation switches to theta0 and the
+network experiments are rerun.

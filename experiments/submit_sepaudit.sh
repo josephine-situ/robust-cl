@@ -18,6 +18,9 @@
 # the audit. One task per decision: task T audits pick T % 25 of setting T / 25
 # (reactor_ode, reactor_net, wfp, grid, pricing2). Checkpointed per constraint.
 #   sbatch --array=0-124 experiments/submit_sepaudit.sh
+# MAP=theta0 (2026-12-22): the same audit with every trial retrained from theta0
+# (the paper's training map); writes sepaudit0_*. Needs the first audit's files.
+#   MAP=theta0 sbatch --array=0-124 experiments/submit_sepaudit.sh
 #   STAGE=check sbatch --partition=mit_quicktest --time=0:15:00 --array=0 experiments/submit_sepaudit.sh
 
 set -euo pipefail
@@ -37,4 +40,4 @@ if [ "${STAGE:-run}" = check ]; then
 fi
 T="${SLURM_ARRAY_TASK_ID:-0}"
 SETTINGS=(reactor_ode reactor_net wfp grid pricing2)
-python experiments/probe_sepaudit.py --stage run --setting "${SETTINGS[$(( T / 25 ))]}" --index "$(( T % 25 ))"
+python experiments/probe_sepaudit.py --stage run --map "${MAP:-warm}" --setting "${SETTINGS[$(( T / 25 ))]}" --index "$(( T % 25 ))"

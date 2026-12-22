@@ -42,6 +42,17 @@ decision, on the paper's five settings.
                      (constraint units and noise units), reproduction failures,
                      extra runtime. Writes sepaudit_summary.json.
 
+--map theta0 (2026-12-22, after job 33894740). The ascent above, like every
+protocol run, retrains each trial from the current iterate's parameters, so its
+networks are the ends of a continuation path; only 3 of its 59 hits survived
+retraining from theta0 at the same labels. The paper defines the training map T as
+retraining from theta0. With --map theta0, --stage run audits that map: the same
+decision, starts (zero, the same 30 random points) plus the first audit's best
+relabeling where it hit, MAX_STEPS steps and HALVINGS halvings, but every trial
+retrains from theta0 (ascend(warm=False)). Every iterate is then T at labels inside
+the ball, so a hit needs no confirmation. Writes sepaudit0_<setting>_k<k>.json
+(and _z.npz); --stage summary --map theta0 writes sepaudit0_summary.json.
+
 The clean-label and truth judgments of each decision are read from the committed
 run, since the decision does not change. Finding no hit says something about this
 search budget only.
@@ -286,6 +297,69 @@ def stage_run(args):
     _save(name, out)
 
 
+def stage_run0(args):
+    """The audit under the paper's training map (retraining from theta0)."""
+    import torch
+    import probe_focp as F
+    torch.set_num_threads(1)
+    picks = json.load(open(os.path.join(OUT_DIR, "sepaudit_picks.json")))
+    e = picks["settings"][args.setting]
+    if args.index >= len(e["audit"]):
+        print(f"{args.setting}: index {args.index} beyond the {len(e['audit'])} audited picks; nothing to do")
+        return
+    k = e["audit"][args.index]
+    si = SETTINGS.index(args.setting)
+    name = f"sepaudit0_{args.setting}_k{k}.json"
+    path = os.path.join(OUT_DIR, name)
+    out = json.load(open(path)) if os.path.exists(path) else {"setting": args.setting, "redraw": k, "cons": {}}
+    if out.get("done"):
+        print(f"{name}: done")
+        return
+    warm_audit = json.load(open(os.path.join(OUT_DIR, f"sepaudit_{args.setting}_k{k}.json")))
+    x, rec, cons = _context(args.setting, k)
+    out.update(x=x.tolist(), from_round=rec["from_round"], loop_converged=rec["loop_converged"],
+               clean_ok=rec["clean_ok"], truth_ok=rec["truth_ok"], fallback=not rec["loop_converged"],
+               map="theta0", n_start=N_START, max_steps=MAX_STEPS, halvings=HALVINGS, seed=SEED,
+               workers=F.WORKERS, job=os.environ.get("SLURM_JOB_ID", "local"))
+    for ci, c in enumerate(cons):
+        if c["name"] in out["cons"]:
+            continue
+        m, th0, X1 = c["model"], c["theta0"], x[None]
+        sg, lim, u = c["sign"], c["limit"], c["unit"]
+        h0 = float(m.predict(X1, th0)[0])
+        rng = np.random.default_rng([SEED, si, k, ci])          # the first audit's random starts
+        starts = [("zero", np.zeros(m.n))] + [
+            (f"random{j}", c["R"] * g / np.linalg.norm(g)) for j, g in enumerate(rng.standard_normal((N_START, m.n)))]
+        zp = os.path.join(OUT_DIR, f"sepaudit_{args.setting}_k{k}_{c['name']}_z.npz")
+        if os.path.exists(zp):                                   # the warm audit's hit, as one more start
+            starts.append(("audit1", np.load(zp)["z"]))
+        t0 = time.time()
+        best = F.ascend(m, x, c["ybar"], c["sigma"], c["R"], th0, starts, None, sign=sg,
+                        max_steps=MAX_STEPS, halvings=HALVINGS, box=c["box"], warm=False)
+        t_aud = time.time() - t0
+        worst = float(m.predict(X1, best["theta"])[0])
+        hit = bool(sg * (worst - lim) > 0)
+        w1 = warm_audit["cons"][c["name"]]
+        r = {"h0": h0, "h_rec": c["h_rec"], "limit": lim, "sign": sg, "R": c["R"], "orig_worst": c["orig"],
+             "audit_worst": worst, "best_start": best["start"], "z_norm": float(np.linalg.norm(best["z"])),
+             "increase": sg * (worst - c["orig"]), "increase_units": sg * (worst - c["orig"]) / u,
+             "orig_slack_units": -sg * (c["orig"] - lim) / u, "audit_slack_units": -sg * (worst - lim) / u,
+             "warm_audit_worst": w1["audit_worst"], "warm_hit": w1["hit"], "warm_confirmed": w1.get("confirmed"),
+             "unit": u, "unit_name": c["unit_name"], "hit": hit, "time_audit_s": t_aud, "starts": best["starts"]}
+        if hit:
+            np.savez(os.path.join(OUT_DIR, f"sepaudit0_{args.setting}_k{k}_{c['name']}_z.npz"),
+                     z=best["z"], theta=best["theta"])
+        out["cons"][c["name"]] = r
+        _save(name, out)
+        print(f"{args.setting} k{k} {c['name']} [theta0 map]: orig {c['orig']:.4f} audit {worst:.4f} "
+              f"(limit {lim:g}; slack {r['orig_slack_units']:+.3f} -> {r['audit_slack_units']:+.3f} {c['unit_name']}; "
+              f"warm audit {w1['audit_worst']:.4f}) {'HIT' if hit else 'no hit'} via {best['start']} "
+              f"[{t_aud / 60:.1f} min]", flush=True)
+    out["done"] = True
+    out["hit"] = any(r["hit"] for r in out["cons"].values())
+    _save(name, out)
+
+
 def stage_check(args):
     picks = json.load(open(os.path.join(OUT_DIR, "sepaudit_picks.json")))
     bad = 0
@@ -302,12 +376,13 @@ def stage_check(args):
 
 def stage_summary(args):
     picks = json.load(open(os.path.join(OUT_DIR, "sepaudit_picks.json")))
+    pre = "sepaudit0" if args.map == "theta0" else "sepaudit"
     S = {}
     for s in SETTINGS:
         e = picks["settings"][s]
         recs = []
         for k in e["audit"]:
-            p = os.path.join(OUT_DIR, f"sepaudit_{s}_k{k}.json")
+            p = os.path.join(OUT_DIR, f"{pre}_{s}_k{k}.json")
             if os.path.exists(p) and json.load(open(p)).get("done"):
                 recs.append(json.load(open(p)))
         cons = [r for d in recs for r in d["cons"].values()]
@@ -316,21 +391,22 @@ def stage_summary(args):
         S[s] = {"picked": len(e["picked"]), "abstained": len(e["abstained"]), "fallback": len(e["fallback"]),
                 "to_audit": len(e["audit"]), "audited": len(recs),
                 "decisions_hit": len(hits),
-                "decisions_hit_confirmed": sum(any(r.get("confirmed") for r in d["cons"].values()) for d in hits),
+                "decisions_hit_confirmed": (len(hits) if pre == "sepaudit0" else
+                                            sum(any(r.get("confirmed") for r in d["cons"].values()) for d in hits)),
                 "hit_redraws": [d["redraw"] for d in hits],
                 "hit_clean_ok": sum(d["clean_ok"] for d in hits), "hit_truth_ok": sum(d["truth_ok"] for d in hits),
                 "constraints": len(cons), "constraints_hit": sum(r["hit"] for r in cons),
                 "unit": cons[0]["unit_name"] if cons else None,
                 "increase_median": float(np.median(inc)), "increase_max": float(np.max(inc)),
                 "violation_max": float(max([-r["audit_slack_units"] for r in cons if r["hit"]], default=0.0)),
-                "rep_fail": sum(r["rep_fail"] for r in cons),
+                "rep_fail": sum(r.get("rep_fail", False) for r in cons),
                 "audit_min_median": float(np.median([r["time_audit_s"] / 60 for r in cons])) if cons else None}
         print(f"{s}: audited {S[s]['audited']}/{S[s]['to_audit']} (abstained {S[s]['abstained']}, "
               f"fallback {S[s]['fallback']}); hit {S[s]['decisions_hit']} "
               f"(confirmed {S[s]['decisions_hit_confirmed']}); increase median {S[s]['increase_median']:.3f} "
               f"max {S[s]['increase_max']:.3f} {S[s]['unit']}; worst violation {S[s]['violation_max']:.3f}; "
               f"reproduction failures {S[s]['rep_fail']}", flush=True)
-    _save("sepaudit_summary.json", S)
+    _save(f"{pre}_summary.json", S)
 
 
 if __name__ == "__main__":
@@ -339,5 +415,10 @@ if __name__ == "__main__":
     ap.add_argument("--setting", choices=SETTINGS)
     ap.add_argument("--index", type=int, default=0, help="run: position in the setting's audited picks")
     ap.add_argument("--force", action="store_true", help="pick: redraw the picks")
+    ap.add_argument("--map", choices=["warm", "theta0"], default="warm",
+                    help="run/summary: the protocol's warm-started ascent, or retraining from theta0")
     args = ap.parse_args()
-    {"pick": stage_pick, "check": stage_check, "run": stage_run, "summary": stage_summary}[args.stage](args)
+    if args.stage == "run" and args.map == "theta0":
+        stage_run0(args)
+    else:
+        {"pick": stage_pick, "check": stage_check, "run": stage_run, "summary": stage_summary}[args.stage](args)

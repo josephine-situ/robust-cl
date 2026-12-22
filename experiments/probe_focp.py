@@ -395,8 +395,12 @@ def _box(z, ybar, sigma, box):
 
 
 def _ascend_start(model, X, ybar, sigma, R, theta0, name, z0, lam_rel, sign,
-                  max_steps, halvings, min_gain, box=None):
-    """One start of ascend (module level, so a worker process can run it)."""
+                  max_steps, halvings, min_gain, box=None, warm=True):
+    """One start of ascend (module level, so a worker process can run it).
+    warm=True (every protocol run): each trial retrains from the current
+    iterate's parameters, so iterates are the ends of a continuation path.
+    warm=False: each trial retrains from theta0, the training map T of the
+    paper (separation audit, 2026-12-22)."""
     t_start = time.time()
     z = _box(np.array(z0, dtype=float), ybar, sigma, box)
     if np.linalg.norm(z) == 0:
@@ -417,7 +421,7 @@ def _ascend_start(model, X, ybar, sigma, R, theta0, name, z0, lam_rel, sign,
             if nz > R:
                 zn = zn * (R / nz)
             zn = _box(zn, ybar, sigma, box)
-            tn, info = model.train(ybar + sigma * zn, theta)
+            tn, info = model.train(ybar + sigma * zn, theta if warm else theta0)
             if not info["ok"]:
                 continue
             vn = sign * float(model.predict(X, tn)[0])
@@ -462,7 +466,7 @@ def _pool(n):
 
 
 def ascend(model, x, ybar, sigma, R, theta0, starts, lam_rel, sign=SIGN,
-           max_steps=20, halvings=5, min_gain=1e-3, log=None, workers=None, box=None):
+           max_steps=20, halvings=5, min_gain=1e-3, log=None, workers=None, box=None, warm=True):
     """Monotone projected gradient ascent of sign * h(x; T(ybar + sigma z)) over
     ||z|| <= R. Steps: z' = Proj(z + l d), l = inf (the jump R d), R, R/2, ...;
     accept the first z' whose value beats the current by min_gain * sigma.
@@ -470,7 +474,7 @@ def ascend(model, x, ybar, sigma, R, theta0, starts, lam_rel, sign=SIGN,
     keeps the relabeled labels in their bounds (SS2's rates in [0, 1])."""
     X = np.atleast_2d(x)
     workers = WORKERS if workers is None else workers
-    common = (lam_rel, sign, max_steps, halvings, min_gain, box)
+    common = (lam_rel, sign, max_steps, halvings, min_gain, box, warm)
     if workers > 1 and len(starts) > 1:
         futs = [_pool(workers).submit(_ascend_start, model, X, ybar, sigma, R, theta0, name, z0, *common)
                 for name, z0 in starts]

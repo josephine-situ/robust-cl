@@ -123,6 +123,23 @@ the reported decisions that attack crosses the limit in 11 of 100 diet decisions
 meets the clean-label constraint and all but one diet decision the truth. The earlier
 F2 runs (120-s masters, reactor) flagged 27% to 38% by a median 0.03 to 0.06 sigma, none
 violating the clean-label model ("Probes", F2).
+**Result (job 33894740, 2026-12-22): the separation's training map is not the paper's.**
+The ascent (`probe_focp._ascend_start`) retrains each trial from the current iterate's
+parameters, so its networks, every protocol cut, and the a posteriori attacks above are
+ends of a continuation path, not T_j(ybar + Delta) from theta0 as Section 3.1 states (the
+radius, clean-label model and fresh-retrain check do retrain from theta0). Under that
+warm-started map the audit crosses the limit at 10/7/9/16/17 of 25 decisions (reactor
+ODE, reactor net, diet, grid, pricing), mostly by a few hundredths of a noise unit; only
+3 of the 59 hit decisions still violate when retrained from theta0 at the same labels.
+The path is rounding-sensitive (the zero start replayed on another node misses the
+original round at 24 of 275 constraints). Section 3.1 is wrong as written whatever
+follows. **Second audit under the paper's map (JS approved 2026-12-22; job 34022290,
+smoke test 34020374):** same picks, starts (plus the warm audit's hit as a start),
+50 steps and 8 halvings, but every trial retrains from theta0 (`ascend(warm=False)`,
+`--map theta0`; writes `sepaudit0_*`). Smoke test: reactor ODE k4 violates by 0.15 sigma
+(the warm audit found nothing there), diet k1 by 0.45 sigma. Its rate decides between
+rewriting Section 3.1 to describe continuation and keeping the runs, or switching the
+separation to theta0 and rerunning the network experiments (about 3,000 core-hours).
 (2) The unknown-sigma corollary (a union bound over an upper confidence bound U on
 sigma; exact for OLS with a chi-square U, not for the out-of-fold network estimate) and
 the sensitivity-geometry remark, after the proof audit. (3) Optional: conformal at
