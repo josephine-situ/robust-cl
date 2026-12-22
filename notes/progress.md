@@ -3473,3 +3473,23 @@ past the limit, mostly by a few hundredths of a noise unit (largest 0.41 sigma d
 constraint, and all but one the truth. The reported feasibility rates are judged
 against the truth and do not change; the audit measures how far "passes separation"
 is from the worst case. Details: `paper_plan.md`, "Codex review".
+
+**2026-12-22: separation audit results (job 33894740); the separation's training map
+differs from the paper's.** All 125 audits ran (25 reported decisions per setting).
+Under the separation's own oracle, the stronger search (31 starts, 50 steps, steps down
+to R/256) crosses the limit at 10 of 25 decisions on the reactor (ODE), 7 (network
+truth), 9 on the diet, 16 on the grid and 17 on pricing. Most crossings are small
+(median increase over the original round's worst 0.03 to 0.08 noise units; largest
+violation 0.27 sigma reactor, 1.5 sigma diet, 0.62 sd grid, 0.53 sd pricing). But only
+3 of the 59 hits survive retraining from theta0 at the same labels (reactor ODE k39,
+k56; grid k91 v32). The reason: the ascent warm-starts each retraining at the previous
+iterate's parameters (`probe_focp._ascend_start`), so its networks, and the protocol's
+cuts, are the ends of a continuation path, not T_j(ybar + Delta) retrained from theta0
+as Section 3.1 of the paper defines it. The radius, the clean-label model and the
+fresh-retrain check all retrain from theta0. The path is also sensitive to rounding:
+replaying the original zero start on another node fails to reproduce the original
+round at 24 of 155 constraints, and at 5 decisions (reactor net k66, diet k51 and k68,
+pricing k65 and k69) the replayed zero start alone crosses the limit. Truth judgments
+are unaffected (they do not depend on the search); 3 of the 7 audited decisions that
+fail the truth are among the hits. Open: which map the paper states, and whether to
+audit the theta0 map directly. Summary: `results/paper_a/prelim/sepaudit_summary.json`.
